@@ -191,7 +191,7 @@ A later layer wins regardless of specificity, so a theme can override plugin sty
 </section>
 ```
 
-- Shrinking sets `--fit-scale` on `.slot` → `font-size: calc(var(--size-base) * var(--fit-scale))`. **Write sizes and spacing inside slots in em** (anything in px does not shrink)
+- Shrinking sets `--fit-scale` on `.slot` → `font-size: calc(var(--size-base) * var(--fit-scale))`. **Write sizes and spacing inside slots in em** (anything in px does not shrink; see [Sizes that shrink and sizes that stay](#sizes-that-shrink-and-sizes-that-stay))
 - Do not touch `.slot`'s `overflow: hidden`, the grid placement or the size of `.slide` (measurement would break)
 - Steps: the default is `.step-future { visibility: hidden }`. You may show future steps faded instead, but never set `visibility: visible` (it would show through hidden slides)
 - Table of contents: `::agenda` emits `<li data-state="done|current|upcoming">`. Highlight the current section in the theme CSS:
@@ -199,6 +199,49 @@ A later layer wins regardless of specificity, so a theme can override plugin sty
 ```css
 .slide.layout-agenda .slot-body li[data-state="current"] { color: var(--color-accent); font-weight: 700; }
 ```
+
+### Sizes that shrink and sizes that stay
+
+`fit: shrink` changes only one thing: the font size of the slot (`--fit-scale`, in 0.05 steps down to `min-scale`). A length follows the shrink only if it is relative to that font size, so the unit you pick decides how the length behaves:
+
+| Unit | On `.slot` and inside it | Use for |
+|---|---|---|
+| `em` | shrinks with the text | text sizes, margins and padding around content, images and icons that sit in the text flow |
+| `px` (and tokens such as `var(--space-m)`) | stays the same | rules, border widths, corner radii, anything sized to the slide (bands, the footer) |
+| `rem`, `%`, `vw` / `vh` | stays the same (not relative to the slot's font) | avoid for spacing inside slots; `width: 100%` for "full width" is fine |
+| unitless `line-height` | shrinks (it multiplies the font size) | line spacing |
+
+A length that does not shrink takes up the same room at every scale, so the text has to shrink further to make up for it. With the same twelve-item list and an image below it, the body shrank to 70% with the image at `width: 240px` and only to 75% at `width: 6em` (the same size at a 40px base). When you port a theme whose CSS was written in px, decide for each length which column it belongs to; most lengths inside slots should become em (px ÷ `size-base`, e.g. 24px at a 40px base = 0.6em).
+
+An example that ports a theme with a title band, a body with figures, and a footer:
+
+```css
+/* Title band, drawn on the title slot: the radius and the rule stay put;
+   the padding is in em so it tightens with the title. */
+.slide.layout-content .slot-title {
+  background: var(--color-accent);
+  border-radius: 12px;                  /* stays */
+  border-bottom: 4px solid var(--color-fg); /* stays */
+  padding: 0 0.6em;                     /* shrinks with the title (fit-group keeps titles equal) */
+}
+
+/* Body: spacing and figures in em, so a long list and its figure shrink as one unit */
+.slot-body p:has(> img:only-child) { margin: 0.4em 0; }      /* gap shrinks */
+.slot-body p:has(> img:only-child) img { width: 12em; }      /* a figure on its own line shrinks with the text */
+.slot-body li img { height: 1.2em; vertical-align: -0.2em; } /* an icon inside a line of text */
+.slot-body hr { border: 0; border-top: 2px solid var(--color-muted); margin: 0.6em 0; } /* line stays, gap shrinks */
+
+/* Footer: master elements are outside the slots and never shrink. Write them in px */
+.master-el.master-page-number { min-width: 64px; text-align: right; }
+```
+
+Notes:
+
+- `em` on `.slot` itself is already the scaled size (the slot sets its own font size), so padding on `.slot` shrinks too. If a band must keep the same height at every scale, give it a fixed height in px, or draw it as a background on `.slide` instead of on the slot
+- An image that should keep its size whatever the text does (a logo, a photo with a fixed spot) does not belong in a shrinking slot: put it in a placed box (`![](logo.png){x=… y=… w=…}`, sized in logical px) or in the master
+- `max-width: 100%` (the engine default for images) only limits width. A wide image limited by it does not shrink with fit, because its width comes from the slot, not the font. Give it an em width if it should shrink
+- In a box with `fit=shrink` the scale is on `.box-inner`, so a box style's own `padding` / `border` (on `.box`) stays; lengths inside the box content shrink
+- Check the result with `slider doctor --fit-below 1`, which lists every slot that shrank and by how much; a px length that should have been em usually shows up as a slot that shrinks more than its text suggests
 
 ### Fonts
 
