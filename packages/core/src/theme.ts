@@ -323,6 +323,12 @@ function resolveThemePath(spec: string, themeDir: string, fallbackDirs: string[]
   return require.resolve(spec, { paths: [themeDir, ...fallbackDirs] });
 }
 
+/** The `format()` hint for a font file, by extension (none when unknown: the browser sniffs it). */
+function fontFormat(file: string): string {
+  const f = ({ ".woff2": "woff2", ".woff": "woff", ".otf": "opentype", ".ttf": "truetype", ".ttc": "collection" } as Record<string, string>)[path.extname(file).toLowerCase()];
+  return f ? ` format("${f}")` : "";
+}
+
 export function themeToCss(
   loaded: LoadedTheme,
   size: { width: number; height: number },
@@ -362,7 +368,7 @@ export function themeToCss(
       }
       const url = registerAsset(assets, file);
       fontFaces.push(
-        `@font-face {\n  font-family: ${JSON.stringify(font.family)};\n  src: url(${JSON.stringify(url)}) format("woff2");\n` +
+        `@font-face {\n  font-family: ${JSON.stringify(font.family)};\n  src: url(${JSON.stringify(url)})${fontFormat(file)};\n` +
           (font.weight !== undefined ? `  font-weight: ${font.weight};\n` : "") +
           (font.style ? `  font-style: ${font.style};\n` : "") +
           `  font-display: block;\n}\n`,
