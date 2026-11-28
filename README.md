@@ -122,6 +122,7 @@ make help                  # other targets
 | math | `$...$` / `$$...$$` |
 | variables | `{{title}}`, `{{slide.number}}`, `{{section.title}}` |
 | start a chapter at any slide | `::slide{section="Chapter 2"}` (later slides inherit `{{section.title}}`) |
+| a section inside a chapter | `::slide{section="2.1 Method" level=2}` (indented in `::agenda`) |
 | split files | `::include{src=sections/02.md}` |
 | components | write `components/<name>.md`, call it with `:::name{...}` |
 | place a figure | `![](fig.png){x=1120 y=360 w=640}` (`anchor`, `col=8..12 row=2..5`, `reserve=right`, `wrap=right`); `:::box{x y w}` … `:::` for anything else |

@@ -33,6 +33,10 @@
   font-weight: 700;
   border-left-color: var(--color-accent);
 }
+/* sections inside a chapter (::slide{level=2}): indented, smaller; the enclosing chapter stays dark */
+.slide.layout-agenda .slot-body li[data-level="2"] { padding-left: 1.7em; font-size: 0.85em; }
+.slide.layout-agenda .slot-body li[data-level="3"] { padding-left: 2.7em; font-size: 0.8em; }
+.slide.layout-agenda .slot-body li[data-state="ancestor"] { color: var(--color-fg); }
 .slot-inner blockquote .ps-caption { margin-top: 0.4em; }
 
 /* diagrams (plugin-diagram): process nodes in one colour; colours come from the `diagram:` section */

@@ -121,6 +121,7 @@ make help                  # ほかのターゲット
 | 数式 | `$...$` / `$$...$$` |
 | 変数 | `{{title}}`、`{{slide.number}}`、`{{section.title}}` |
 | 任意のスライドで章を開始 | `::slide{section="第2章"}`(以降のスライドが `{{section.title}}` を引き継ぐ) |
+| 章の中の節 | `::slide{section="2.1 方法" level=2}`(`::agenda` では字下げして表示) |
 | ファイル分割 | `::include{src=sections/02.md}` |
 | コンポーネント | `components/<name>.md` に書いて `:::name{...}` で呼ぶ |
 | 図の配置 | `![](fig.png){x=1120 y=360 w=640}`(`anchor`、`col=8..12 row=2..5`、`reserve=right`、`wrap=right`)。画像以外は `:::box{x y w}` … `:::` |

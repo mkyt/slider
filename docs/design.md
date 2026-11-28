@@ -79,7 +79,7 @@ A paragraph style {.lead}
 
 - Separator: `---` after the frontmatter (only `---` in the source; `***` and others do not count)
 - Slide settings: a leading leaf directive `::slide{...}`
-  - `layout`, `#id`, `bg`, `footer=false`, `hidden`, `toc="short name"`, `section` / `section="Title"` (start a section here, §4.1), token overrides, etc.
+  - `layout`, `#id`, `bg`, `footer=false`, `hidden`, `toc="short name"`, `section` / `section="Title"` (start a section here, §4.1), `level=2` (the section is inside the previous chapter, §4.1), token overrides, etc.
 - Speaker notes: `::notes[...]` or `:::notes`
 
 ### 2.3 Slot assignment
@@ -374,18 +374,21 @@ Instead of special-casing the table of contents and the like, three general mech
 ```ts
 {
   ...meta, meta: { title, author, date, ... },   // frontmatter (also spread at the top level)
-  outline: { sections: [{ id, title, tocTitle, index, number, slideIndex, page, state }] },
-  section: { id, title, tocTitle, index, number, slideIndex, page },  // current section (index=-1 if none)
+  outline: { sections: [{ id, title, tocTitle, index, number, level, parent, slideIndex, page, state }] },
+  section: { id, title, tocTitle, index, number, level, parent, slideIndex, page },  // current section (index=-1 if none)
   slide: { index, number, total, id },
 }
 ```
 
-- A section starts at a non-hidden slide with `layout=section`, **or at any non-hidden slide with a `section` attribute** (`::slide{layout=agenda section="Chapter 2"}`). `title` is the `section=` value, else the slide's title (bare `section`; no title → `section-title` warning). `id` is `::slide{#id}` or `section-<number>`; `tocTitle` is `toc=` or the title
+- A section starts at a non-hidden slide with `layout=section`, **or at any non-hidden slide with a `section` attribute** (`::slide{layout=agenda section="Chapter 2"}`). `title` is the `section=` value, else the slide's title (bare `section`; no title → `section-title` warning). `id` is `::slide{#id}` or `section-<index + 1>`; `tocTitle` is `toc=` or the title
   - Why: decks converted from other tools often switch chapters at a repeated table-of-contents slide rather than a divider slide. Without the attribute, the footer's chapter name needed a class on every slide mapped to a name in CSS, which breaks when slides move. With it, the slides after the start inherit `{{section.title}}` as usual
   - Rejected: a separate "chapter" concept next to sections (two notions of the same thing for templates and the outline); an attribute that sets the name only on the slide itself (still one per slide); new layouts per use (the section start is independent of the look)
 - The title comes from the source **before** component expansion (`:::title` or the first heading); components that produce section headings are not handled
 - Each slide belongs to the preceding section. **Slides inserted with an insert rule's `before:` belong to the section they are inserted before** (so in a table of contents before a section, the section about to start is current)
-- `state` is `done | current | upcoming` relative to the current section (before the first section everything is upcoming)
+- **Levels**: `::slide{level=2}` on a slide that starts a section makes it a section inside the previous level-1 section (and so on; a level deeper than one below the open sections is clamped). `level` is 1 by default; `parent` is the id of the enclosing section ("" at the top); `number` counts the sections of the same level under the same parent (chapter 3, then 3's sections 1, 2, …). The current section (`{{section.title}}`, the footer) is the deepest one. `level` on a slide that does not start a section, or a value that is not an integer ≥ 1, gives a `section-level` warning
+  - Why: lecture decks have chapters with sections, and the repeated table of contents shows both with the current one marked (seen when porting a Marp deck: "3. Diagnosis and treatment" with four sections under it, the footer naming the section). Without levels, a deck component had to emit the id and the theme indented by id prefix
+  - Rejected: a separate `subsection` attribute (fixes the depth at two and duplicates `section`); nested lists in `::agenda` (templates have no computation to group by parent; `data-level` on a flat list is enough for CSS, and counters can number it); deriving levels from heading depth (`#` is the slide title on every slide)
+- `state` is `done | current | ancestor | upcoming` relative to the current section (before the first section everything is upcoming). `ancestor` marks the sections that enclose the current one (its chapter), which are before it in the deck but not done
 - Available to templates (text, components, master elements) and plugins (`ctx.deck`). Also exposed without `state` as `CompiledDeck.outline`
 
 ### 4.2 Components (logic-less templates)
@@ -401,7 +404,7 @@ params:
 # {{title}}
 
 {{#each outline.sections}}
-- {{tocTitle}} {data-state={{state}}}
+- {{tocTitle}} {data-state={{state}} data-level={{level}}}
 {{/each}}
 ```
 

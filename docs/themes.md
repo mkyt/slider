@@ -215,10 +215,14 @@ A later layer wins regardless of specificity, so a theme can override plugin sty
 - Shrinking sets `--fit-scale` on `.slot` → `font-size: calc(var(--size-base) * var(--fit-scale))`. **Write sizes and spacing inside slots in em** (anything in px does not shrink; see [Sizes that shrink and sizes that stay](#sizes-that-shrink-and-sizes-that-stay))
 - Do not touch `.slot`'s `overflow: hidden`, the grid placement or the size of `.slide` (measurement would break)
 - Steps: the default is `.step-future { visibility: hidden }`. You may show future steps faded instead, but never set `visibility: visible` (it would show through hidden slides)
-- Table of contents: `::agenda` emits `<li data-state="done|current|upcoming">`. Highlight the current section in the theme CSS:
+- Table of contents: `::agenda` emits `<li data-state="done|current|ancestor|upcoming" data-level="1|2|…">` (`ancestor` = the chapter that encloses the current section; `data-level` from `::slide{level=2}`). Highlight the current section and indent the levels in the theme CSS; CSS counters can number the chapters:
 
 ```css
 .slide.layout-agenda .slot-body li[data-state="current"] { color: var(--color-accent); font-weight: 700; }
+.slide.layout-agenda .slot-body li[data-level="2"] { padding-left: 1.7em; font-size: 0.85em; }
+.slide.layout-agenda .slot-body ul { counter-reset: chapter; }
+.slide.layout-agenda .slot-body li[data-level="1"] { counter-increment: chapter; }
+.slide.layout-agenda .slot-body li[data-level="1"]::before { content: counter(chapter) ". "; }
 ```
 
 ### Sizes that shrink and sizes that stay

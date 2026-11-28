@@ -65,17 +65,22 @@ export interface OutlineSection {
   title: string;
   /** `::slide{toc="..."}`, or the title */
   tocTitle: string;
-  /** 0-based */
+  /** 0-based, over all sections */
   index: number;
-  /** 1-based */
+  /** 1-based, among the sections of the same level under the same parent */
   number: number;
+  /** 1 = chapter; `::slide{level=2}` = a section inside the previous level-1 section, and so on */
+  level: number;
+  /** id of the enclosing section (the nearest earlier one with a lower level), "" at the top */
+  parent: string;
   /** data-index of the section slide */
   slideIndex: number;
   /** page number of the section slide */
   page: number;
 }
 
-export type SectionState = "done" | "current" | "upcoming";
+/** `ancestor`: a section that encloses the current one (its chapter) */
+export type SectionState = "done" | "current" | "ancestor" | "upcoming";
 
 /** Map of served URL path → absolute file path */
 export type AssetMap = Record<string, string>;

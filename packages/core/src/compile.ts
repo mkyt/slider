@@ -68,7 +68,7 @@ export interface CompileOptions {
   sourceLines?: boolean;
 }
 
-const SLIDE_ATTRS = new Set(["layout", "id", "class", "bg", "footer", "hidden", "toc", "section"]);
+const SLIDE_ATTRS = new Set(["layout", "id", "class", "bg", "footer", "hidden", "toc", "section", "level"]);
 
 export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   const file = path.resolve(opts.file);
@@ -215,10 +215,28 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   }
   const outline: OutlineSection[] = [];
   const sectionOfDraft = new Map<Draft, OutlineSection>();
+  /** open sections by level (index 0 = level 1) and the count of sections per level under them */
+  const open: OutlineSection[] = [];
+  const counts: number[] = [];
   for (const [index, d] of visible.entries()) {
     // a section starts at a `layout=section` slide, or at any slide with `section` / `section="Title"`
     const named = d.attrs.section;
-    if ((d.layout !== "section" && named === undefined) || isTrue(d.attrs.hidden)) continue;
+    const starts = d.layout === "section" || named !== undefined;
+    if (d.attrs.level !== undefined && !starts) {
+      diagnostics.push({ severity: "warning", code: "section-level", message: "`level` has no effect: this slide does not start a section (add `section` or `layout=section`)", slide: index, source: d.source });
+    }
+    if (!starts || isTrue(d.attrs.hidden)) continue;
+    let level = 1;
+    if (d.attrs.level !== undefined) {
+      const n = Number(d.attrs.level);
+      if (Number.isInteger(n) && n >= 1) level = n;
+      else diagnostics.push({ severity: "warning", code: "section-level", message: `invalid section level "${d.attrs.level}" (an integer >= 1); using 1`, slide: index, source: d.source });
+    }
+    // a level deeper than the open ones nests under the deepest open section
+    level = Math.min(level, open.length + 1);
+    open.length = level - 1;
+    counts.length = level;
+    counts[level - 1] = (counts[level - 1] ?? 0) + 1;
     const title = interpolate(named || d.title, { ...meta, meta }).trim();
     if (!title) {
       diagnostics.push({ severity: "warning", code: "section-title", message: "this slide starts a section but has no title; write `section=\"Title\"`", slide: index, source: d.source });
@@ -228,10 +246,13 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
       title,
       tocTitle: d.attrs.toc || title,
       index: outline.length,
-      number: outline.length + 1,
+      number: counts[level - 1]!,
+      level,
+      parent: open[level - 2]?.id ?? "",
       slideIndex: index,
       page: numbers[index]!,
     };
+    open[level - 1] = entry;
     outline.push(entry);
     sectionOfDraft.set(d, entry);
   }
@@ -266,11 +287,21 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
 
   for (const [index, d] of visible.entries()) {
     const cur = sectionOf[index];
+    const ancestors = new Set<string>();
+    for (let s = cur; s?.parent; s = outline.find((o) => o.id === s!.parent)) ancestors.add(s.parent);
     const sections = outline.map((s) => ({
       ...s,
-      state: (!cur ? "upcoming" : s.index < cur.index ? "done" : s.index === cur.index ? "current" : "upcoming") as SectionState,
+      state: (!cur
+        ? "upcoming"
+        : s.index === cur.index
+          ? "current"
+          : ancestors.has(s.id) && s.index < cur.index
+            ? "ancestor"
+            : s.index < cur.index
+              ? "done"
+              : "upcoming") as SectionState,
     }));
-    const section = cur ? { ...cur } : { id: "", title: "", tocTitle: "", index: -1, number: 0, slideIndex: -1, page: 0 };
+    const section = cur ? { ...cur } : { id: "", title: "", tocTitle: "", index: -1, number: 0, level: 0, parent: "", slideIndex: -1, page: 0 };
     const ctx: TemplateContext = {
       ...meta,
       meta,
