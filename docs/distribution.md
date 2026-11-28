@@ -97,5 +97,6 @@ It would only wrap the npm package and handle Node and Chromium twice. **Rejecte
 - [x] Guidance when Chromium is missing, and `slider setup`
 - [x] `slider --version`, CHANGELOG, a version bump script
 - [x] Name (`slider-cli`, command `slider`) and license (MIT)
-- [ ] First publish
+- [x] First publish (0.1.0)
+- [x] Publishing from GitHub Actions with npm trusted publishing (`.github/workflows/release.yml`)
 - [ ] Freeze the plugin API (after writing one external plugin; design.md §7.1)

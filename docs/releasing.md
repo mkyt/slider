@@ -27,13 +27,26 @@ pnpm release:pack
 # 3. Check it as a user would (npm install into a temporary directory, then init / doctor / build / export)
 pnpm release:smoke                  # add -- --no-render to skip the checks that need Chromium
 
-# 4. Record and publish
+# 4. Record and push the tag: GitHub Actions publishes (below)
 git commit -am "Release x.y.z" && git tag vx.y.z
-npm publish ./release/<name>-<version>.tgz      # npm login first; scoped names need --access public
-git push && git push --tags
+git push && git push origin vx.y.z
 ```
 
 - `pnpm test` and `pnpm typecheck` must pass; look at an export of `pnpm slider styleguide` (there are no visual regression tests yet)
+- Steps 2–3 are optional locally (the workflow repeats them), but catch problems before a tag exists
+
+### Publishing from GitHub Actions
+
+`.github/workflows/release.yml` runs on a pushed `v*` tag: it checks that the tag equals the version in `packages/cli/package.json` and that CHANGELOG.md has its section, then build → typecheck → test → pack → smoke (with Chromium) → `npm publish` → a GitHub release with the CHANGELOG section and the tarball.
+
+- It uses **npm trusted publishing** (OIDC): no npm token is stored in GitHub. One-time setup on npmjs.com: package `slider-cli` → Settings → Trusted publishing → GitHub Actions, organization/user `mkyt`, repository `slider`, workflow `release.yml`. Provenance is attached automatically
+- If the workflow fails before `npm publish`, fix it, then move the tag (`git tag -f vx.y.z && git push -f origin vx.y.z`). Once npm has the version, never move the tag; release a patch instead
+- `.github/workflows/ci.yml` runs build, typecheck and tests on every push to main and on pull requests
+
+### Publishing by hand
+
+`npm publish ./release/<name>-<version>.tgz` after `npm login` (scoped names need `--access public`). See the pitfalls below.
+
 - Published versions cannot be taken back (npm unpublish only within 72 hours, with restrictions). Fix mistakes with a patch release
 
 ## Package contents (`scripts/pack.mjs`)
