@@ -68,7 +68,10 @@ export const MasterElementSchema = z
     x: z.number().default(0),
     y: z.number().default(0),
     style: z.string().optional(),
+    /** Template. For `page-number` the default is "{{slide.number}}" */
     content: z.string().optional(),
+    /** Extra class names (space-separated), for theme CSS that styles one element */
+    class: z.string().optional(),
   })
   .strict();
 

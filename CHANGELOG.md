@@ -23,6 +23,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 - **`::slide{section="Title"}` starts a section at any slide** (not only `layout=section`): it appears in `outline.sections` / `::agenda`, and the following slides get it as `{{section.title}}` (e.g. in the footer). Bare `section` uses the slide's title. Typical use: a repeated table of contents that switches chapters, `::slide{layout=agenda section="Chapter 2"}`
 - **`block-attrs` warning**: a trailing `{…}` that looks like attributes but was not read (no space before `{`, or a `:name` inside such as `frame=slot:body` in the image shorthand) is reported with the fix, instead of staying in the text silently
 - **Placed slots in themes**: a slot spec takes `x y w h anchor frame` (logical px, as for boxes) to sit anywhere on the slide instead of in grid cells, e.g. a title in a header band of fixed height: `title: { frame: slide, x: 0, y: 0, h: 120 }`
+- **Master elements**: `class` adds class names (style one footer part without `:nth-child`), and `content` on a `page-number` sets its format (`"{{slide.number}} / {{slide.total}}"`)
 
 ### Fixed
 

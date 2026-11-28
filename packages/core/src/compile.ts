@@ -1055,11 +1055,13 @@ function masterHast(elements: MasterElement[], ctx: TemplateContext, onMissing: 
   const slideFrame: ElementContent[] = [];
   const contentFrame: ElementContent[] = [];
   for (const el of elements) {
-    const text = el.type === "page-number" ? String((ctx.slide as { number: number }).number) : interpolate(el.content ?? "", ctx, onMissing);
+    const template = el.content ?? (el.type === "page-number" ? "{{slide.number}}" : "");
+    const text = interpolate(template, ctx, onMissing);
     if (!text.trim()) continue;
+    const classes = ["master-el", `master-${el.type}`, ...(el.style ? [`ps-${el.style}`] : []), ...(el.class?.split(/\s+/).filter(Boolean) ?? [])];
     const node = h(
       "div",
-      { className: ["master-el", `master-${el.type}`, ...(el.style ? [`ps-${el.style}`] : [])], style: anchorCss(el.anchor, el.x, el.y) },
+      { className: classes, style: anchorCss(el.anchor, el.x, el.y) },
       [{ type: "text", value: text }],
     );
     (el.frame === "content" ? contentFrame : slideFrame).push(node);

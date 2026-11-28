@@ -170,7 +170,8 @@ The left and right columns of `two-col` / `compare` are always computed from `ra
 | `anchor` | `top-left` / `top` / `top-right` / `left` / `center` / `right` / `bottom-left` / `bottom` / `bottom-right` (`bottom-center` etc. are aliases). An unknown value gives a `theme-anchor` warning when the theme is loaded and uses `top-left` |
 | `x` / `y` | offset from the anchor (logical px; negative values move inward from the right / bottom) |
 | `style` | paragraph style |
-| `content` | contents of a `text` element (a template: `{{section.title}}`, `{{title}}` etc.) |
+| `content` | a template: the contents of a `text` element (`{{section.title}}`, `{{title}}` etc.); for `page-number` the format (default `{{slide.number}}`, e.g. `"{{slide.number}} / {{slide.total}}"`) |
+| `class` | extra class names (space-separated) to style one element: `.master-el.foot-course { … }` |
 
 They are hidden on `title` / `section` layouts by default (a slide can set `footer=true|false`).
 

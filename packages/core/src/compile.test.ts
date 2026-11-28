@@ -260,3 +260,19 @@ describe("placed slots (theme)", () => {
     expect(d.diagnostics.map((x) => x.code)).toContain("theme-anchor");
   });
 });
+
+describe("master elements", () => {
+  it("take a class and a page-number format", async () => {
+    const { mkdtempSync, writeFileSync, mkdirSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(path.join(tmpdir(), "slider-master-"));
+    mkdirSync(path.join(dir, "themes", "m"), { recursive: true });
+    writeFileSync(
+      path.join(dir, "themes", "m", "theme.yaml"),
+      'name: m\nmaster:\n  elements:\n    - { type: text, content: "{{title}}", class: "foot foot-1" }\n    - { type: page-number, content: "{{slide.number}} / {{slide.total}}" }\n',
+    );
+    const d = await compileDeck({ file: path.join(dir, "deck.md"), source: "---\ntheme: m\ntitle: Deck\n---\n\n# A\n\n---\n\n# B\n", builtinThemes });
+    expect(d.html).toContain('class="master-el master-text foot foot-1"');
+    expect(d.html).toContain(">2 / 2</div>");
+  });
+});

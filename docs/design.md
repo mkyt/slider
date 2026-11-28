@@ -345,6 +345,8 @@ diagram: { palette: [...] }
 highlight: { tokens: { keyword: var(--color-accent) } }
 ```
 
+- **Master elements** (`master.elements`): `type` (`page-number` / `text`), `frame`, `anchor`, `x` / `y`, `style`, `content` (a template; for `page-number` the default is `{{slide.number}}`, so `"{{slide.number}} / {{slide.total}}"` changes the format) and `class` (extra class names)
+  - Why `class`: a footer of several parts (deck title, course, chapter) styled separately needed `.master-el:nth-child(n)`, which breaks when an element is added or removed. Rejected: an `id` (the element is repeated on every slide)
 - `layouts.<name>.css` emits per-layout declarations (e.g. `--size-base: 48px`) on `.slide.layout-<name>`
 - **Placed slots**: a slot spec with any of `x y w h anchor frame` is placed in logical px, like a box (§2.4): offsets from `anchor` (default `top-left`) of `frame` — the grid area of `col` / `row` when given, else the content area; `frame: slide` is the whole slide. `w` / `h` default to the frame's size. The slot stays in `.slide-content` (absolutely positioned), so fit, `reserve` and the editor treat it like any slot. An unknown `anchor` gives `theme-anchor`
   - Why: a theme ported from Marp / Beamer has a header band of fixed height (e.g. 122px) with the title inside it. Slots could only take grid cells, and the grid's rows are the deck's (§2.4), so the theme could not say "120px from the top": porting took a band drawn with `.slide::before`, a zero top margin and padding to push the title into it
