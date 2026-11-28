@@ -39,7 +39,7 @@ title: 発表タイトル
 
 必要なもの: Node.js 22 以上。
 
-**npm から**(未公開):
+**npm から**:
 
 ```sh
 npm install -g slider-cli
