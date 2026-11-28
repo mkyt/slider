@@ -218,3 +218,23 @@ describe("unread attribute blocks", () => {
     expect(await codes("# T\n\n{{title}}\n\ntext {.lead}\n\n`{.x}`\n")).toEqual([]);
   });
 });
+
+describe("image paths", () => {
+  it("warns when the path differs in case from the file (case-insensitive file systems)", async () => {
+    const { mkdtempSync, writeFileSync, mkdirSync, existsSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(path.join(tmpdir(), "slider-case-"));
+    mkdirSync(path.join(dir, "img"));
+    writeFileSync(path.join(dir, "img", "Fig.png"), "");
+    const deck = path.join(dir, "deck.md");
+    const d = await compileDeck({ file: deck, source: "# T\n\n![](img/fig.png)\n", builtinThemes });
+    const msgs = d.diagnostics.filter((x) => x.code === "image-missing").map((x) => x.message);
+    if (!existsSync(path.join(dir, "img", "fig.png"))) {
+      expect(msgs[0]).toContain("not found"); // case-sensitive file system
+      return;
+    }
+    expect(msgs[0]).toContain("img/fig.png → img/Fig.png");
+    expect(d.files).toContain(path.join(dir, "img", "Fig.png"));
+    expect(d.slides[0]!.slots[1]!.html).toContain("img/Fig.png");
+  });
+});

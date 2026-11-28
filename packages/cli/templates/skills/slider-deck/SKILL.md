@@ -80,4 +80,4 @@ Text that does not fit its slot is shrunk automatically (fit, down to `min-scale
 - `frame=slot:<name>` contains `:name`, which is read as a text directive: use it in the `:::box{frame=slot:body …}` form, not in the image shorthand
 - `{{name}}` is replaced by frontmatter values (`title`, `author`, …) or `slide.number`. Undefined names become empty with a warning. To write `{{` literally, use `` `{{` ``
 - A text directive has the form `:name[label]`. Text like `Note:this` with characters right after a colon is not a call
-- Image paths are relative to the file they are in. Put images in `images/`
+- Image paths are relative to the file they are in, and must match the file name's case (macOS finds `fig.png` for `Fig.png`; Linux does not) Put images in `images/`

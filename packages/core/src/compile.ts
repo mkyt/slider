@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -1184,11 +1184,34 @@ function resolveDeckUrl(url: string, deckDir: string, prefix: string, warn: (m: 
     warn(`image outside the deck directory is not served: ${url}`);
     return url;
   }
-  refs?.files.add(abs);
-  const served = prefix + path.relative(deckDir, abs).split(path.sep).map(encodeURIComponent).join("/");
+  // case-insensitive file systems (macOS, Windows) find `Fig.png` as `fig.png`; Linux does not
+  const real = existsSync(abs) ? onDiskCase(deckDir, abs) : abs;
+  if (real !== abs) {
+    warn(`image path differs in case from the file: ${url} → ${path.relative(deckDir, real).split(path.sep).join("/")} (breaks on case-sensitive file systems)`);
+  }
+  refs?.files.add(real);
+  const served = prefix + path.relative(deckDir, real).split(path.sep).map(encodeURIComponent).join("/");
   if (!existsSync(abs)) warn(`image not found: ${url}`);
-  else if (refs) refs.assets[served] = abs;
+  else if (refs) refs.assets[served] = real;
   return served;
+}
+
+/** `abs` (an existing path under `dir`) spelled as the directory entries spell it. */
+function onDiskCase(dir: string, abs: string): string {
+  let cur = dir;
+  for (const seg of path.relative(dir, abs).split(path.sep)) {
+    if (seg === "." || seg === "") continue;
+    let names: string[] = [];
+    try {
+      names = readdirSync(cur);
+    } catch {
+      return abs;
+    }
+    // only case counts here (a name in another Unicode normalization form is the same file)
+    const exact = names.some((n) => n.normalize() === seg.normalize()) ? seg : names.find((n) => n.normalize().toLowerCase() === seg.normalize().toLowerCase());
+    cur = path.join(cur, exact ?? seg);
+  }
+  return cur;
 }
 
 function backgroundCss(bg: string, deckDir: string, prefix: string, tokens: Set<string>, refs?: DeckRefs): string {

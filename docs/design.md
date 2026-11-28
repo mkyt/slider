@@ -251,6 +251,9 @@ Elements get `data-step=n`. The renderer's state is (slide, step).
 - Source maps keep (file, position): nodes from an included file have `position.file`, so diagnostics and `SlideOutput.source` point at that file and line
 - Expansion happens on the mdast before slide splitting (`::include` works at any depth, but only `---` directly under the root breaks slides)
 - Relative image URLs in included files (`![]()`, `[id]: url`, `::slide{bg=x.png}`) are rewritten relative to the deck. Files outside the deck directory are not served (warning)
+- An image path that matches a file only when case is ignored (`img/fig.png` for `img/Fig.png`) gives an `image-missing` warning naming the file on disk, and the file is served and watched under its real name (so `doctor` does not also call it unused)
+  - Why: macOS and Windows find the file, so the deck looks right while writing and the image is missing on Linux (CI, a server). Seen when porting a deck that referred to `hippocrates.jpg` for `Hippocrates.jpg`
+  - Names that differ only in Unicode normalization (NFC / NFD) are treated as the same file
 - Attributes other than `src` are parameters: only those `{{name}}` in the included text whose name is a parameter are replaced (the others stay ordinary template variables)
 
 ---
