@@ -236,6 +236,25 @@ The template syntax is only `{{var}}`, `{{#each list}}…{{/each}}` (`this` / `@
 
 Built-in component: `::agenda` (table of contents; `title` param, default "Contents"; e.g. `::agenda{title=目次}` for another language).
 
+## Porting from Marp
+
+| Marp | slider |
+|---|---|
+| `<!-- _class: title -->` | `::slide{layout=title}` (slots `:::subtitle` / `:::meta`) |
+| `<!-- header: Text -->` | `# Text` (the title slot; the theme draws the band) |
+| `<!-- footer: … -->` switching chapters | `::slide{section="Chapter"}` on the slide where the chapter starts; the theme's master shows `{{section.title}}` |
+| a hand-written table of contents | `::slide{layout=agenda section="Chapter"}` + `::agenda`; sections inside a chapter: `level=2` |
+| `paginate: true` | the theme's master `page-number` |
+| line breaks (Marp's `breaks: true`) | the same by default (`breaks: false` to join lines) |
+| `![w:200](x.png)` / `![h:170](x.png)` | `![](x.png){w=200}` / `![](x.png){h=170}` (logical px of 1920×1080: Marp's 1280×720 sizes × 1.5) |
+| `<style>` + `img[alt~=x] { position: absolute; … }` | `![](x.png){frame=slide anchor=top-right x=-30 y=105 w=645 reserve=right}`; a small figure the text flows around: `![](x.png){wrap=right w=300}` |
+| an image centered on a slide of its own | `:::box{frame=slot:body anchor=center w=1500}` + the image + `:::` |
+| `{.class}` (markdown-it-attrs) | ` {.class}` with a space before `{`; the class must be a paragraph style of the theme |
+| `<table>` with inline styles | a GFM table; size it with a box style (`:::box{style=compact}`) |
+| `<br>` for spacing | a blank line (a new paragraph) |
+| a theme naming an OS font | `fonts: - { system: "Family" }` in theme.yaml |
+| images in `../img/` | images must be inside the deck directory (a symlink to the folder works) |
+
 ## Reserved names (not usable for components or plugins)
 
 `slide`, `notes`, `include`, `box`, `cols`, `col`, `stack`, `grid`, `steps`, `step`, and the slot names. `cols` / `stack` / `grid` are **not implemented**.
