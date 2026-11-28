@@ -29,7 +29,8 @@ if (!m) fail("CHANGELOG.md has no `## [Unreleased]` section");
 if (!m[1].trim()) fail("the Unreleased section of CHANGELOG.md is empty; write the changes first");
 if (changelog.includes(`## [${next}]`)) fail(`CHANGELOG.md already has ${next}`);
 
-const date = new Date().toISOString().slice(0, 10);
+const now = new Date();
+const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; // local date, not UTC
 writeFileSync(changelogFile, changelog.replace("## [Unreleased]\n", `## [Unreleased]\n\n## [${next}] - ${date}\n`));
 pkg.version = next;
 writeFileSync(cliFile, JSON.stringify(pkg, null, 2) + "\n");

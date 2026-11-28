@@ -6,7 +6,9 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ## [Unreleased]
 
-The first public release (planned as 0.1.0).
+## [0.1.0] - 2026-11-29
+
+The first public release.
 
 ### Added
 

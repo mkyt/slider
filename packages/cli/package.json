@@ -39,9 +39,21 @@
     "name": "slider-cli",
     "license": "MIT",
     "author": "Masahiro Kiyota",
-    "repository": { "type": "git", "url": "git+https://github.com/mkyt/slider.git" },
+    "repository": {
+      "type": "git",
+      "url": "git+https://github.com/mkyt/slider.git"
+    },
     "homepage": "https://github.com/mkyt/slider#readme",
-    "bugs": { "url": "https://github.com/mkyt/slider/issues" },
-    "keywords": ["slides", "presentation", "markdown", "cli", "pdf", "pptx"]
+    "bugs": {
+      "url": "https://github.com/mkyt/slider/issues"
+    },
+    "keywords": [
+      "slides",
+      "presentation",
+      "markdown",
+      "cli",
+      "pdf",
+      "pptx"
+    ]
   }
 }
