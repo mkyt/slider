@@ -238,3 +238,25 @@ describe("image paths", () => {
     expect(d.slides[0]!.slots[1]!.html).toContain("img/Fig.png");
   });
 });
+
+describe("placed slots (theme)", () => {
+  it("places a slot in px on the slide frame, outside the grid", async () => {
+    const { mkdtempSync, writeFileSync, mkdirSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(path.join(tmpdir(), "slider-slot-"));
+    mkdirSync(path.join(dir, "themes", "band"), { recursive: true });
+    writeFileSync(
+      path.join(dir, "themes", "band", "theme.yaml"),
+      "name: band\nlayouts:\n  content:\n    slots:\n      title: { frame: slide, x: 0, y: 0, h: 120 }\n      foot: { anchor: nowhere }\n",
+    );
+    const d = await compileDeck({ file: path.join(dir, "deck.md"), source: "---\ntheme: band\n---\n\n# T\n\nbody\n", builtinThemes });
+    const title = /<div class="slot slot-title"[^>]*style="([^"]*)"/.exec(d.html)![1]!;
+    expect(title).toContain("position:absolute");
+    expect(title).toContain("left:calc(0px - var(--margin-left))");
+    expect(title).toContain("top:calc(0px - var(--margin-top))");
+    expect(title).toContain("width:calc(100% + var(--margin-left) + var(--margin-right))");
+    expect(title).toContain("height:120px");
+    expect(/<div class="slot slot-body"[^>]*style="grid-column:1 \/ 13;grid-row:2 \/ 7"/.test(d.html)).toBe(true);
+    expect(d.diagnostics.map((x) => x.code)).toContain("theme-anchor");
+  });
+});

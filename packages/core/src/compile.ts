@@ -27,6 +27,8 @@ import {
   parseRange,
   parseRatio,
   splitColumns,
+  isPlacedSlot,
+  placedSlotCss,
   type LoadedTheme,
   type SlotSpec,
   type MasterElement,
@@ -377,7 +379,9 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
             dataMinScale: String(minScale),
             dataFitGroup: fitGroup ? `${d.layout}/${slotName}` : undefined,
             dataValign: valign,
-            style: `grid-column:${area.col[0]} / ${area.col[1] + 1};grid-row:${area.row[0]} / ${area.row[1] + 1}`,
+            style: isPlacedSlot(spec)
+              ? placedSlotCss(spec, area).join(";")
+              : `grid-column:${area.col[0]} / ${area.col[1] + 1};grid-row:${area.row[0]} / ${area.row[1] + 1}`,
           },
           [h("div", { className: ["slot-inner", `ps-${styleName}`] }, hast.children as ElementContent[])],
         ),

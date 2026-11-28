@@ -22,6 +22,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 - **`slider doctor --fit-below <scale>`** (e.g. `0.9` or `90%`): lists every slot / box that fit shrank below the scale as `fit-shrunk` notes (slide, title, slot, scale, source line), for evening out text sizes. Without the option, doctor prints a one-line summary when anything was shrunk
 - **`::slide{section="Title"}` starts a section at any slide** (not only `layout=section`): it appears in `outline.sections` / `::agenda`, and the following slides get it as `{{section.title}}` (e.g. in the footer). Bare `section` uses the slide's title. Typical use: a repeated table of contents that switches chapters, `::slide{layout=agenda section="Chapter 2"}`
 - **`block-attrs` warning**: a trailing `{…}` that looks like attributes but was not read (no space before `{`, or a `:name` inside such as `frame=slot:body` in the image shorthand) is reported with the fix, instead of staying in the text silently
+- **Placed slots in themes**: a slot spec takes `x y w h anchor frame` (logical px, as for boxes) to sit anywhere on the slide instead of in grid cells, e.g. a title in a header band of fixed height: `title: { frame: slide, x: 0, y: 0, h: 120 }`
 
 ### Fixed
 

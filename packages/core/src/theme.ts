@@ -25,6 +25,17 @@ export const SlotSpecSchema = z
     valign: z.enum(["top", "center", "bottom"]).optional(),
     /** Template used when the slot has no content, e.g. "{{author}}" */
     content: z.string().optional(),
+    /**
+     * Placement in logical px instead of grid cells alone (design §3.2): offsets from `anchor` of
+     * `frame` (the grid area of `col` / `row`, else the content area; or the whole slide).
+     * Width and height default to the frame's.
+     */
+    x: z.number().optional(),
+    y: z.number().optional(),
+    w: z.number().positive().optional(),
+    h: z.number().positive().optional(),
+    anchor: z.string().optional(),
+    frame: z.enum(["content", "slide"]).optional(),
   })
   .strict();
 
@@ -164,6 +175,18 @@ export function loadTheme(dir: string, diagnostics: Diagnostic[]): LoadedTheme {
     // fall back to an empty theme so the deck still renders
     return { theme: ThemeSchema.parse({ name: path.basename(dir) }), dir, file };
   }
+  for (const [name, layout] of Object.entries(parsed.data.layouts)) {
+    for (const [slot, spec] of Object.entries(layout.slots)) {
+      if (spec.anchor === undefined || readAnchor(spec.anchor)) continue;
+      diagnostics.push({
+        severity: "warning",
+        code: "theme-anchor",
+        message: `${file}: layouts.${name}.slots.${slot}: unknown anchor "${spec.anchor}" (${ANCHOR_NAMES}); using top-left`,
+        source: { file },
+      });
+      spec.anchor = "top-left";
+    }
+  }
   parsed.data.master.elements.forEach((el, i) => {
     if (readAnchor(el.anchor)) return;
     diagnostics.push({
@@ -180,6 +203,43 @@ export function loadTheme(dir: string, diagnostics: Diagnostic[]): LoadedTheme {
 // ---------------------------------------------------------------------------
 // Geometry helpers
 // ---------------------------------------------------------------------------
+
+/** True when a slot spec places the slot in px (`x y w h anchor frame`) rather than by grid cells alone. */
+export function isPlacedSlot(spec: SlotSpec): boolean {
+  return ["x", "y", "w", "h", "anchor", "frame"].some((k) => spec[k as keyof SlotSpec] !== undefined);
+}
+
+/**
+ * CSS of a placed slot. The slot stays a child of `.slide-content` (fit, reserve and the editor find
+ * it there) and is absolutely positioned: in its grid area when `col` / `row` are given, else in the
+ * content area; `frame: slide` extends the frame by the margins to the whole slide.
+ */
+export function placedSlotCss(spec: SlotSpec, area: { col: [number, number]; row: [number, number] }): string[] {
+  const [v, hz] = readAnchor(spec.anchor ?? "top-left") ?? ["top", "left"];
+  const x = spec.x ?? 0;
+  const y = spec.y ?? 0;
+  const out = ["position:absolute"];
+  if (spec.frame === "slide") {
+    // offsets from the slide's edges, expressed against the content area (the containing block)
+    const edge = (len: number, margin: string) => `calc(${len}px - var(--margin-${margin}))`;
+    const mid = (len: number, a: string, b: string) => `calc(50% + (var(--margin-${b}) - var(--margin-${a})) / 2 + ${len}px)`;
+    out.push(hz === "left" ? `left:${edge(x, "left")}` : hz === "right" ? `right:${edge(-x, "right")}` : `left:${mid(x, "left", "right")}`);
+    out.push(v === "top" ? `top:${edge(y, "top")}` : v === "bottom" ? `bottom:${edge(-y, "bottom")}` : `top:${mid(y, "top", "bottom")}`);
+    out.push(`width:${spec.w !== undefined ? `${spec.w}px` : "calc(100% + var(--margin-left) + var(--margin-right))"}`);
+    out.push(`height:${spec.h !== undefined ? `${spec.h}px` : "calc(100% + var(--margin-top) + var(--margin-bottom))"}`);
+  } else {
+    if (spec.col !== undefined || spec.row !== undefined) {
+      out.push(`grid-column:${area.col[0]} / ${area.col[1] + 1}`, `grid-row:${area.row[0]} / ${area.row[1] + 1}`);
+    }
+    out.push(hz === "left" ? `left:${x}px` : hz === "right" ? `right:${-x}px` : `left:calc(50% + ${x}px)`);
+    out.push(v === "top" ? `top:${y}px` : v === "bottom" ? `bottom:${-y}px` : `top:calc(50% + ${y}px)`);
+    out.push(`width:${spec.w !== undefined ? `${spec.w}px` : "100%"}`, `height:${spec.h !== undefined ? `${spec.h}px` : "100%"}`);
+  }
+  const tx = hz === "center" ? "-50%" : "0";
+  const ty = v === "center" ? "-50%" : "0";
+  if (tx !== "0" || ty !== "0") out.push(`transform:translate(${tx},${ty})`);
+  return out;
+}
 
 export function parseRange(v: string | number | undefined, fallback: [number, number]): [number, number] {
   if (v === undefined) return fallback;

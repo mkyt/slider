@@ -331,6 +331,7 @@ layouts:
       title: { col: 1..12, row: 1, style: title, fit: shrink }
       body:  { col: 1..12, row: 2..6, style: body, fit: shrink, min-scale: 0.6, fit-group: true }
       # also valign: top|center|bottom, content: "{{author}}" (a template used when the slot is empty)
+      # placed in px instead (a header band): title: { frame: slide, x: 0, y: 0, h: 120, style: title }
   two-col:
     params: { ratio: { default: "1:1" } }
     slots:
@@ -345,6 +346,9 @@ highlight: { tokens: { keyword: var(--color-accent) } }
 ```
 
 - `layouts.<name>.css` emits per-layout declarations (e.g. `--size-base: 48px`) on `.slide.layout-<name>`
+- **Placed slots**: a slot spec with any of `x y w h anchor frame` is placed in logical px, like a box (§2.4): offsets from `anchor` (default `top-left`) of `frame` — the grid area of `col` / `row` when given, else the content area; `frame: slide` is the whole slide. `w` / `h` default to the frame's size. The slot stays in `.slide-content` (absolutely positioned), so fit, `reserve` and the editor treat it like any slot. An unknown `anchor` gives `theme-anchor`
+  - Why: a theme ported from Marp / Beamer has a header band of fixed height (e.g. 122px) with the title inside it. Slots could only take grid cells, and the grid's rows are the deck's (§2.4), so the theme could not say "120px from the top": porting took a band drawn with `.slide::before`, a zero top margin and padding to push the title into it
+  - Rejected: letting the theme set the grid's rows (the deck decides the grid, and a band would still be a whole number of rows); fixed-height rows in the grid template (one more grid concept for themes and boxes alike); placing slots outside `.slide-content` (fit, reserve and the editor look for slots there)
 - Layouts and slots missing from the theme get the engine's default geometry (the left/right columns of `two-col` / `compare` are always computed from `ratio`: left = round(columns × a/(a+b)), at least one column on each side)
 
 The schema is defined with zod; a JSON Schema generated from it drives editor completion.

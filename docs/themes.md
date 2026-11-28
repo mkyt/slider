@@ -138,6 +138,26 @@ Slot specification (`SlotSpecSchema`):
 | `fit-group` | `true` aligns the same slot of the same layout across the deck to the smallest scale (e.g. equal title sizes) |
 | `valign` | `top` / `center` / `bottom` |
 | `content` | template used when the slot is empty (`"{{author}}"` etc.) |
+| `x` / `y` / `w` / `h` | place the slot in logical px instead of by cells alone (see below) |
+| `anchor` | reference point that `x y` offset from (same names as boxes and master elements; default `top-left`) |
+| `frame` | `content` (default: the grid area of `col` / `row`, else the area inside the margins) / `slide` (the whole slide) |
+
+A slot with any of `x y w h anchor frame` is **placed**: absolutely positioned in its frame, `w` / `h` defaulting to the frame's size. Use it for things the grid cannot express, such as a title inside a header band of fixed height that spans the whole width:
+
+```yaml
+grid: { gap: 24, margin: [150, 84, 94, 84] }    # the body starts below the band
+layouts:
+  content:
+    slots:
+      title: { frame: slide, x: 0, y: 0, h: 120, style: title, valign: center, fit: shrink }
+      body: { col: 1..12, row: 1..6, style: body, fit: shrink }
+```
+
+```css
+.slide.layout-content .slot-title { background: var(--color-accent); border-radius: 0 0 32px 32px; padding: 0 32px; }
+```
+
+A placed slot still fits (`fit: shrink`) and still counts for `reserve` and box overlap checks.
 
 The left and right columns of `two-col` / `compare` are always computed from `ratio` (left = round(columns × a/(a+b)), at least one column on each side).
 
