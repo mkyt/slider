@@ -47,6 +47,7 @@ Longer notes. Markdown works here
 | `layout` | see the table below. Default `content` |
 | `#id` | the slide's id (`{{slide.id}}`, the section id) |
 | `toc` | short name of the section in the table of contents |
+| `section="Title"` | start a section at this slide whatever its layout (bare `section`: the slide's title). The following slides get it as `{{section.title}}`; use it when chapters switch at a table-of-contents or other non-divider slide |
 | `bg` | background: a token name (`color-accent`) or an image file |
 | `footer=false` | hide the master elements (page number, footer). `title` / `section` have none by default |
 | `hidden` | leave out of exports (visible, hatched, in dev) |

@@ -118,6 +118,7 @@ make help                  # other targets
 | diagram | `:::diagram{type=process\|cards\|matrix\|cycle\|hierarchy}` + a list, ` ```mermaid ` |
 | math | `$...$` / `$$...$$` |
 | variables | `{{title}}`, `{{slide.number}}`, `{{section.title}}` |
+| start a chapter at any slide | `::slide{section="Chapter 2"}` (later slides inherit `{{section.title}}`) |
 | split files | `::include{src=sections/02.md}` |
 | components | write `components/<name>.md`, call it with `:::name{...}` |
 | place a figure | `![](fig.png){x=1120 y=360 w=640}` (`anchor`, `col=8..12 row=2..5`, `reserve=right`, `wrap=right`); `:::box{x y w}` … `:::` for anything else |

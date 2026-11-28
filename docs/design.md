@@ -74,7 +74,7 @@ A paragraph style {.lead}
 
 - Separator: `---` after the frontmatter (only `---` in the source; `***` and others do not count)
 - Slide settings: a leading leaf directive `::slide{...}`
-  - `layout`, `#id`, `bg`, `footer=false`, `hidden`, `toc="short name"`, token overrides, etc.
+  - `layout`, `#id`, `bg`, `footer=false`, `hidden`, `toc="short name"`, `section` / `section="Title"` (start a section here, §4.1), token overrides, etc.
 - Speaker notes: `::notes[...]` or `:::notes`
 
 ### 2.3 Slot assignment
@@ -363,7 +363,9 @@ Instead of special-casing the table of contents and the like, three general mech
 }
 ```
 
-- A section is a non-hidden slide with `layout=section`. `id` is `::slide{#id}` or `section-<number>`; `tocTitle` is `toc=` or the title
+- A section starts at a non-hidden slide with `layout=section`, **or at any non-hidden slide with a `section` attribute** (`::slide{layout=agenda section="Chapter 2"}`). `title` is the `section=` value, else the slide's title (bare `section`; no title → `section-title` warning). `id` is `::slide{#id}` or `section-<number>`; `tocTitle` is `toc=` or the title
+  - Why: decks converted from other tools often switch chapters at a repeated table-of-contents slide rather than a divider slide. Without the attribute, the footer's chapter name needed a class on every slide mapped to a name in CSS, which breaks when slides move. With it, the slides after the start inherit `{{section.title}}` as usual
+  - Rejected: a separate "chapter" concept next to sections (two notions of the same thing for templates and the outline); an attribute that sets the name only on the slide itself (still one per slide); new layouts per use (the section start is independent of the look)
 - The title comes from the source **before** component expansion (`:::title` or the first heading); components that produce section headings are not handled
 - Each slide belongs to the preceding section. **Slides inserted with an insert rule's `before:` belong to the section they are inserted before** (so in a table of contents before a section, the section about to start is current)
 - `state` is `done | current | upcoming` relative to the current section (before the first section everything is upcoming)

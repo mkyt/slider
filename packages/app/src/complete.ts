@@ -25,7 +25,7 @@ interface DirectiveInfo {
 /** Attributes written without a value (`::slide{hidden}`) */
 const FLAGS = new Set(["hidden"]);
 
-const SLIDE_ATTRS: Record<string, string[]> = { layout: [], class: [], bg: [], footer: ["false"], hidden: ["true"], toc: [] };
+const SLIDE_ATTRS: Record<string, string[]> = { layout: [], class: [], bg: [], footer: ["false"], hidden: ["true"], toc: [], section: [] };
 
 function directives(data: CompletionData, layout: string): DirectiveInfo[] {
   const v = data.vocabulary;

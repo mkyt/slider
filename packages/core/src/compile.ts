@@ -66,7 +66,7 @@ export interface CompileOptions {
   sourceLines?: boolean;
 }
 
-const SLIDE_ATTRS = new Set(["layout", "id", "class", "bg", "footer", "hidden", "toc"]);
+const SLIDE_ATTRS = new Set(["layout", "id", "class", "bg", "footer", "hidden", "toc", "section"]);
 
 export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   const file = path.resolve(opts.file);
@@ -212,8 +212,13 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   const outline: OutlineSection[] = [];
   const sectionOfDraft = new Map<Draft, OutlineSection>();
   for (const [index, d] of visible.entries()) {
-    if (d.layout !== "section" || isTrue(d.attrs.hidden)) continue;
-    const title = interpolate(d.title, { ...meta, meta }).trim();
+    // a section starts at a `layout=section` slide, or at any slide with `section` / `section="Title"`
+    const named = d.attrs.section;
+    if ((d.layout !== "section" && named === undefined) || isTrue(d.attrs.hidden)) continue;
+    const title = interpolate(named || d.title, { ...meta, meta }).trim();
+    if (!title) {
+      diagnostics.push({ severity: "warning", code: "section-title", message: "this slide starts a section but has no title; write `section=\"Title\"`", slide: index, source: d.source });
+    }
     const entry: OutlineSection = {
       id: d.attrs.id || `section-${outline.length + 1}`,
       title,

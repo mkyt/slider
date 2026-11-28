@@ -48,7 +48,7 @@ Text that does not fit its slot is shrunk automatically (fit, down to `min-scale
 | Content | layout |
 |---|---|
 | cover | `title` |
-| chapter divider (used by the table of contents and the footer's section name) | `section` (`toc="short name"`) |
+| chapter divider (used by the table of contents and the footer's section name) | `section` (`toc="short name"`); or `section="Chapter"` on any slide (e.g. a table of contents) to start a section there |
 | ordinary body (the default; no need to write it) | `content` |
 | text and a figure, two topics | `two-col` (`ratio=1:1\|2:1\|1:2`) |
 | comparing A and B (with headings) | `compare` |

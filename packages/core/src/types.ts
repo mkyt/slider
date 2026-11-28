@@ -57,10 +57,11 @@ export interface SlideOutput {
   source: SourcePosition;
 }
 
-/** A section of the deck: a (non-hidden) slide with `layout=section` (design §4.1). */
+/** A section of the deck: starts at a (non-hidden) slide with `layout=section` or a `section` attribute (design §4.1). */
 export interface OutlineSection {
   /** `::slide{#id}`, or `section-<number>` */
   id: string;
+  /** `::slide{section="..."}`, or the slide's title */
   title: string;
   /** `::slide{toc="..."}`, or the title */
   tocTitle: string;

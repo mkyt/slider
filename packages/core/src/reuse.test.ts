@@ -81,6 +81,28 @@ describe("deck context", () => {
     expect(d.slides[2]!.slots[0]!.html).toContain("in one One current/upcoming");
     expect(d.slides[4]!.slots[0]!.html).toContain("in two done/current");
   });
+  it("starts a section at any slide with a section attribute", async () => {
+    const src = [
+      '::slide{layout=agenda section="Chapter 1" #c1}\n\n# Contents\n\n::agenda',
+      "# a {{section.title}}",
+      "::slide{section}\n\n# Chapter 2",
+      "# b {{section.title}}",
+      '::slide{layout=section section="Three" toc="3"}\n\n# Long title',
+      "::slide{section}\n\n:::box{x=0 y=0 w=10 h=10}\nno title\n:::",
+    ].join("\n\n---\n\n");
+    const { d, codes, body } = await deck({ "deck.md": src });
+    expect(d.outline.sections.map((s) => [s.id, s.title, s.tocTitle, s.slideIndex])).toEqual([
+      ["c1", "Chapter 1", "Chapter 1", 0],
+      ["section-2", "Chapter 2", "Chapter 2", 2],
+      ["section-3", "Three", "3", 4],
+      ["section-4", "", "", 5],
+    ]);
+    expect(body(0)).toContain('<li data-state="current">Chapter 1</li>');
+    expect(d.slides[1]!.slots[0]!.html).toContain("a Chapter 1");
+    expect(d.slides[3]!.slots[0]!.html).toContain("b Chapter 2");
+    expect(codes).toContain("section-title");
+    expect(codes).not.toContain("unknown-slide-attr");
+  });
   it("exposes the outline to plugins", async () => {
     let seen: unknown;
     const spy = definePlugin({ name: "spy", transform: { inlineCode: (_n, ctx) => ((seen = ctx.deck.outline.sections.map((s) => s.state)), undefined) } });
