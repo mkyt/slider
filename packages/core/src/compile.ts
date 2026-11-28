@@ -131,7 +131,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   const processor = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).use(remarkGfm).use(remarkDirective);
   for (const a of registry.active) for (const r of a.plugin.remark ?? []) processor.use(r as never);
   processor.use(remarkBlockAttrs);
-  const parseMd = async (src: string) => (await processor.run(processor.parse(src))) as Root;
+  const parseMd = async (src: string) => (await processor.run(processor.parse(src), src)) as Root;
   const sources = new Map<string, string>([[file, source]]);
   const tree = await parseMd(source);
   const top: Root = { type: "root", children: tree.children.filter((n) => n.type !== "yaml") };
@@ -898,6 +898,8 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
       return;
     }
     if (node.type === "paragraph" || node.type === "heading" || node.type === "listItem") {
+      const issue = (node.data as { blockAttrsIssue?: string } | undefined)?.blockAttrsIssue;
+      if (issue) p.diagnostics.push({ severity: "warning", code: "block-attrs", message: issue, slide: p.slide, source: pos(p.file, node) });
       const attrs = (node.data as { blockAttrs?: BlockAttrs } | undefined)?.blockAttrs;
       if (attrs) {
         const classes = attrs.classes.map((c) => {

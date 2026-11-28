@@ -17,6 +17,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 - **Dragging boxes in the editor** (`slider dev --edit`): placed boxes in the preview can be moved and resized; the box's attributes in the source are rewritten (`x y w h` in logical px rounded to 8px, or `%` when written in `%`; grid boxes get `col` / `row`; `wrap` boxes move vertically and switch sides). Smart guides snap to the slide, the content area, slots, grid lines and other boxes (Alt: no snapping, Escape: cancel). The edit is undoable in the editor (⌘Z)
 - **`slider doctor --fit-below <scale>`** (e.g. `0.9` or `90%`): lists every slot / box that fit shrank below the scale as `fit-shrunk` notes (slide, title, slot, scale, source line), for evening out text sizes. Without the option, doctor prints a one-line summary when anything was shrunk
 - **`::slide{section="Title"}` starts a section at any slide** (not only `layout=section`): it appears in `outline.sections` / `::agenda`, and the following slides get it as `{{section.title}}` (e.g. in the footer). Bare `section` uses the slide's title. Typical use: a repeated table of contents that switches chapters, `::slide{layout=agenda section="Chapter 2"}`
+- **`block-attrs` warning**: a trailing `{…}` that looks like attributes but was not read (no space before `{`, or a `:name` inside such as `frame=slot:body` in the image shorthand) is reported with the fix, instead of staying in the text silently
 
 ### Fixed
 

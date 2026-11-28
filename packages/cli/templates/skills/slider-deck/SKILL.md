@@ -75,7 +75,8 @@ Text that does not fit its slot is shrunk automatically (fit, down to `min-scale
 - A slide break is **a line with only `---`**, with blank lines around it (the `---` closing the frontmatter is not a break). `***` does not break slides
 - `::slide{...}` goes at the **start** of the slide
 - When nesting containers, **the outer one gets more colons**: `::::right`, inside it `:::diagram` … `:::`, then `::::`
-- The paragraph style `{.lead}` goes at the **end** of the paragraph after a space (at the end of its last line, or alone on the line right after it). With a blank line in between it becomes a separate paragraph and has no effect
+- The paragraph style `{.lead}` goes at the **end** of the paragraph after a space (at the end of its last line, or alone on the line right after it). With a blank line in between it becomes a separate paragraph and has no effect. Without the space (`（注）{.caption}`) the braces stay in the text and doctor reports `block-attrs`
+- `frame=slot:<name>` contains `:name`, which is read as a text directive: use it in the `:::box{frame=slot:body …}` form, not in the image shorthand
 - `{{name}}` is replaced by frontmatter values (`title`, `author`, …) or `slide.number`. Undefined names become empty with a warning. To write `{{` literally, use `` `{{` ``
 - A text directive has the form `:name[label]`. Text like `Note:this` with characters right after a colon is not a call
 - Image paths are relative to the file they are in. Put images in `images/`

@@ -199,6 +199,9 @@ An annotation (no row end → the height follows the content)
 
 - Paragraph styles: `{.lead}` at the end of a paragraph (a custom remark plugin). Attributes `{.x #id key=value}` work too
   - The attributes of a list item's **first paragraph** go on the `<li>` (`- item {data-state=done}`; tight lists have no paragraph element)
+  - A trailing `{…}` that looks like attributes (`.x`, `#x` or `key=` inside) but was not read gives a `block-attrs` warning with the reason: no space before `{` (`（注）{.caption}`; an image or link right before needs none, `![](x.png){w=50%}`), or `:name` inside, which remark-directive has already parsed as a text directive (`![](x.png){frame=slot:body}`; the `:::box{frame=slot:body}` form works)
+    - Why: the braces otherwise stay in the text with no other sign (or, for an image, the figure silently stays in the flow and only an `overflow` warning shows). Seen when porting a Marp deck, whose markdown-it-attrs reads `）{.small}`
+    - Rejected: reading `{` without a space before it (braces in ordinary text such as `f(x){…}` would turn into attributes); parsing the attribute block before remark-directive (a second tokenizer for one case; the container form already covers it)
 - Character styles: `:accent[text]` (a text directive)
 - No raw values (colors, sizes) in the text; refer to names. Raw HTML / `<style>` is allowed as an escape hatch
 

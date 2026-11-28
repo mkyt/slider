@@ -97,7 +97,7 @@ Option B
 
 ## Styles
 
-- Paragraph styles: ` {.lead}` at the end of a paragraph, heading or list item. `{.x #id key=value}` also works
+- Paragraph styles: ` {.lead}` at the end of a paragraph, heading or list item, **after a space**. `{.x #id key=value}` also works. An unread `{…}` gives a `block-attrs` warning
   - Attributes of a list item's first paragraph go on the `<li>`: `- item {data-state=done}`
 - Character styles: `:accent[emphasis]`
 
@@ -194,7 +194,7 @@ Source: … {.caption}
 - A box with a placement attribute (`x y anchor frame col row reserve wrap`) leaves the flow and is drawn at that position. A box holding only an image: the image fills the box width (with `h` too: `fit=contain` (default) / `cover` / `fill`)
 - `x y w h`: logical px (the slide is 1920×1080 for 16:9, 1440×1080 for 4:3) or `%` of the frame. Without `h` the height follows the content
 - `anchor=top-left` (default) / `top` / `top-right` / `left` / `center` / `right` / `bottom-left` / `bottom` / `bottom-right`: `x y` are offsets from that point (`anchor=bottom-right x=-40 y=-40` = 40px in from the corner; `bottom-center` etc. also work)
-- `frame=content` (default; inside the margins) / `slide` (whole slide, for bleeds) / `slot:<name>`
+- `frame=content` (default; inside the margins) / `slide` (whole slide, for bleeds) / `slot:<name>` (the full `:::box{…}` form only: in the image shorthand `:name` is read as a directive)
 - Grid cells instead of px: `col=8..12 row=2..5` (12×6 grid by default; `row=2` without an end = height follows the content)
 - `z=-1` puts the box behind the text; otherwise later boxes are on top
 - Text next to a figure: `reserve=right` (shrinks the overlapped slot on that side so text clears the box) or `wrap=right y=40 w=600` (text wraps around it; `gap=s|m|l`, `shape=alpha|circle|ellipse`, `target=<slot>`). Without either, a box over text gives a `box-overlap` warning; `overlap=allow` silences it (stamps, labels)

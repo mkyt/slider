@@ -52,12 +52,41 @@ export function extractTrailingAttrs(node: Paragraph | Heading): BlockAttrs | un
   return attrs;
 }
 
+/**
+ * A trailing `{...}` that looks like attributes but was not read as such (design §2.5). Without
+ * this, the braces stay in the text with no other sign; the reason says how to fix it.
+ */
+const LOOKS_LIKE_ATTRS = /(^|[\s\S])\{(\s*(?:[.#][\w-]|[\w-]+=)[^{}\n]*)\}\s*$/;
+
+function unreadAttrsReason(node: Paragraph | Heading, source: string): string | undefined {
+  const end = node.position?.end.offset;
+  if (!source || end === undefined) return undefined;
+  const line = source.slice(source.lastIndexOf("\n", end - 1) + 1, end);
+  const m = LOOKS_LIKE_ATTRS.exec(line);
+  if (!m) return undefined;
+  const block = `{${m[2]}}`;
+  if (/:[A-Za-z]/.test(m[2]!)) {
+    return `"${block}" was not read as attributes: ":name" inside it is parsed as a directive; write the value as a container (":::box{...}") instead`;
+  }
+  // `![](x.png){...}` (an image or link right before) needs no space
+  if (m[1] && !/[\s)]/.test(m[1])) return `"${block}" was not read as attributes: put a space before "{"`;
+  return `"${block}" was not read as attributes: it contains Markdown syntax`;
+}
+
 export function remarkBlockAttrs() {
-  return (tree: Root) => {
+  return (tree: Root, file?: { value?: unknown }) => {
+    const source = typeof file?.value === "string" ? file.value : "";
     visit(tree, (node) => {
       if (node.type !== "paragraph" && node.type !== "heading") return;
       const attrs = extractTrailingAttrs(node);
-      if (!attrs) return;
+      if (!attrs) {
+        const reason = unreadAttrsReason(node, source);
+        if (reason) {
+          node.data ??= {};
+          (node.data as { blockAttrsIssue?: string }).blockAttrsIssue = reason;
+        }
+        return;
+      }
       node.data ??= {};
       (node.data as { blockAttrs?: BlockAttrs }).blockAttrs = attrs;
     });

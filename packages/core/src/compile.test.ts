@@ -190,3 +190,18 @@ describe("reference definitions", () => {
     expect(d.diagnostics.map((x) => `${x.code}:${x.source?.line}`)).toEqual(["unused-definition:11", "undefined-reference:3"]);
   });
 });
+
+describe("unread attribute blocks", () => {
+  const codes = async (src: string) => (await compile(src)).diagnostics.filter((x) => x.code === "block-attrs").map((x) => x.message);
+  it("warns when there is no space before {", async () => {
+    const [m] = await codes("# T\n\n（注）{.caption}\n");
+    expect(m).toContain("put a space");
+  });
+  it("warns when a directive breaks the attribute block", async () => {
+    const [m] = await codes("# T\n\n![](x.png){frame=slot:body w=100}\n");
+    expect(m).toContain(":::box");
+  });
+  it("leaves template variables and read attributes alone", async () => {
+    expect(await codes("# T\n\n{{title}}\n\ntext {.lead}\n\n`{.x}`\n")).toEqual([]);
+  });
+});
