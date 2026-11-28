@@ -38,6 +38,7 @@ import { expandIncludes, type IncludeEnv } from "./include.js";
 import { ComponentRegistry, expandComponents } from "./components.js";
 import { fileOf, stampPosition } from "./source-map.js";
 import { assignSteps, countSteps, stepOf } from "./steps.js";
+import { boxProperties, boxSpecOf, isBox, isMediaBox, parseAnchor, parseBox, placeCss, wrapSpacerHtml, type BoxSpec } from "./box.js";
 import { resolvePlugins, RESERVED_DIRECTIVES, type ActivePlugin, type PluginRegistry, type SliderPlugin, type TransformContext, type TransformHandler } from "./plugin.js";
 import type { AssetMap, CompiledDeck, OutlineSection, SectionState, DeckGrid, DeckSize, Diagnostic, GridArea, SlideOutput, SlotOutput } from "./types.js";
 
@@ -270,7 +271,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     };
     const onMissing = (name: string, n?: { position?: unknown }) =>
       diagnostics.push({ severity: "warning", code: "template-missing", message: `unknown template variable {{${name}}}`, slide: index, source: pos(file, n as RootContent) });
-    const prep: PrepareCtx = { ctx, onMissing, theme: loaded, deckDir, deckUrlPrefix, diagnostics, slide: index, file, refs, registry, meta, sink, definitions, srcOf };
+    const prep: PrepareCtx = { ctx, onMissing, theme: loaded, deckDir, deckUrlPrefix, diagnostics, slide: index, file, refs, registry, meta, sink, definitions, srcOf, grid };
 
     // components (design §4.2), then slot assignment (so a component may provide the title)
     const expanded: Root = { type: "root", children: structuredClone(d.nodes) as Root["children"] };
@@ -286,6 +287,8 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
       warned,
     });
     assignSteps(expanded, { diagnostics, slide: index, file });
+    // placed boxes leave the flow before slot assignment (design §2.4)
+    const placed = extractBoxes(expanded, grid, (m, n) => diagnostics.push({ severity: "warning", code: "box", message: m, slide: index, source: pos(file, n) }));
     const { slots: draftSlots, notes: draftNotes } = assignSlots(expanded.children, d.layout, diagnostics, file);
 
     const classes = ["slide", `layout-${d.layout}`];
@@ -309,9 +312,29 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     const slotHasts: HastRoot[] = [];
     const contentEl = h("div", { className: ["slide-content"] }, []);
     const themeLayout = theme?.layouts[d.layout];
+    const specOf = (slotName: string): SlotSpec => ({ ...DEFAULT_SLOT_SPECS[d.layout]?.[slotName], ...themeLayout?.slots[slotName] });
+    const areaOf = (slotName: string) =>
+      slotArea(d.layout, slotName, specOf(slotName), d.params, grid, (m) =>
+        diagnostics.push({ severity: "warning", code: "layout-param", message: m, slide: index, source: d.source }),
+      );
+
+    // wrap boxes float at the start of their slot's flow (design §6.2)
+    for (const b of placed.filter((b) => b.spec.mode === "wrap").reverse()) {
+      let target = b.spec.target ?? b.slot ?? contract.defaultSlot;
+      if (target && !contract.slots.includes(target)) {
+        diagnostics.push({ severity: "warning", code: "box", message: `box: layout "${d.layout}" has no slot "${target}" to wrap; using "${contract.defaultSlot ?? "(none)"}"`, slide: index, source: pos(file, b.node) });
+        target = contract.defaultSlot;
+      }
+      if (!target) {
+        diagnostics.push({ severity: "warning", code: "box", message: `box: layout "${d.layout}" has no slot to wrap; box dropped`, slide: index, source: pos(file, b.node) });
+        continue;
+      }
+      if (!draftSlots.has(target)) draftSlots.set(target, []);
+      draftSlots.get(target)!.unshift({ type: "html", value: wrapSpacerHtml(b.spec) }, b.node);
+    }
 
     for (const slotName of contract.slots) {
-      const spec: SlotSpec = { ...DEFAULT_SLOT_SPECS[d.layout]?.[slotName], ...themeLayout?.slots[slotName] };
+      const spec = specOf(slotName);
       let nodes = draftSlots.get(slotName);
       if ((!nodes || nodes.length === 0) && spec.content) {
         const text = interpolate(spec.content, ctx, (n) => onMissing(n)).trim();
@@ -319,9 +342,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
       }
       if (!nodes || nodes.length === 0) continue;
 
-      const area = slotArea(d.layout, slotName, spec, d.params, grid, (m) =>
-        diagnostics.push({ severity: "warning", code: "layout-param", message: m, slide: index, source: d.source }),
-      );
+      const area = areaOf(slotName);
       const styleName = spec.style ?? (slotName === "title" ? "title" : "body");
       if (theme && !theme["paragraph-styles"][styleName]) {
         diagnostics.push({ severity: "info", code: "unknown-paragraph-style", message: `theme has no paragraph style "${styleName}" (slot ${d.layout}.${slotName})`, slide: index });
@@ -356,6 +377,29 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
       );
     }
 
+    // overlay / reserve boxes: absolutely placed over the content area or the slide
+    const slideBoxes: ElementContent[] = [];
+    let boxIndex = 0;
+    for (const b of placed.filter((b) => b.spec.mode !== "wrap")) {
+      const frame = b.spec.frame;
+      let area: GridArea | undefined;
+      if (b.spec.col || b.spec.row) {
+        area = { col: b.spec.col ?? [1, grid.cols], row: b.spec.row ?? [1, grid.rows] };
+      } else if (frame.kind === "slot") {
+        if (contract.slots.includes(frame.slot)) area = areaOf(frame.slot);
+        else {
+          diagnostics.push({ severity: "warning", code: "box", message: `box: layout "${d.layout}" has no slot "${frame.slot}"; placed in the content area`, slide: index, source: pos(file, b.node) });
+          b.spec.frame = { kind: "content" };
+        }
+      }
+      b.node.data = { ...b.node.data, sliderBoxArea: area, sliderBoxIndex: boxIndex++ } as never;
+      const root: Root = { type: "root", children: [b.node] };
+      await prepareMdast(root, prep);
+      const hast = toSlotHast(root);
+      slotHasts.push(hast);
+      (b.spec.frame.kind === "slide" ? slideBoxes : contentEl.children).push(...(hast.children as ElementContent[]));
+    }
+
     const steps = countSteps(slotHasts);
     const slideEl = h(
       "section",
@@ -377,6 +421,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     if (showMaster && theme?.master.elements.length) {
       slideEl.children.push(masterHast(theme.master.elements, ctx, (n) => onMissing(n)));
     }
+    if (slideBoxes.length) slideEl.children.push(h("div", { className: ["slide-boxes"] }, slideBoxes));
 
     let notesHtml: string | undefined;
     if (draftNotes.length) {
@@ -736,6 +781,7 @@ interface PrepareCtx {
   definitions: Definition[];
   /** `data-src` value for a position (editor support; undefined = off) */
   srcOf?: (file: string, line: number | undefined) => string | undefined;
+  grid: DeckGrid;
 }
 
 interface PluginJob {
@@ -756,6 +802,7 @@ const DECLINED = "sliderDeclined";
 async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
   const charStyles = p.theme?.theme["char-styles"] ?? {};
   const paraStyles = p.theme?.theme["paragraph-styles"] ?? {};
+  const boxStyles = p.theme?.theme["box-styles"] ?? {};
   const jobs: PluginJob[] = [];
 
   visit(root, (node, index, parent) => {
@@ -807,6 +854,29 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
         p.diagnostics.push({ severity: "warning", code: "unknown-char-style", message: `theme has no char style "${d.name}"`, slide: p.slide, source: pos(p.file, d) });
       }
       d.data = { hName: "span", hProperties: directiveProps(d.attributes, [`cs-${d.name}`]) };
+      return;
+    }
+    if (node.type === "containerDirective" && node.name === "box" && !declined) {
+      const spec =
+        boxSpecOf(node) ??
+        parseBox(node.attributes, p.grid, (m) => p.diagnostics.push({ severity: "warning", code: "box", message: m, slide: p.slide, source: pos(p.file, node) }));
+      if (spec.style && !boxStyles[spec.style]) {
+        p.diagnostics.push({ severity: "info", code: "unknown-box-style", message: `theme has no box style "${spec.style}"; kept as class bs-${spec.style}`, slide: p.slide, source: pos(p.file, node) });
+      }
+      const data = (node.data ?? {}) as { sliderBoxArea?: GridArea; sliderBoxIndex?: number };
+      const media = isMediaBox(node);
+      const props = boxProperties(spec, {
+        area: data.sliderBoxArea,
+        index: data.sliderBoxIndex,
+        media,
+        imageUrl: spec.shape === "alpha" ? firstImageUrl(node, p) : undefined,
+        step: stepOf(node),
+      });
+      if (spec.shape === "alpha" && !media) {
+        p.diagnostics.push({ severity: "warning", code: "box", message: "box: shape=alpha needs a box holding a single image", slide: p.slide, source: pos(p.file, node) });
+      }
+      node.data = { ...node.data, hName: "div", hProperties: props };
+      node.children = [{ type: BOX_INNER, data: { hProperties: { className: ["box-inner"] } }, children: node.children } as never];
       return;
     }
     if (node.type === "containerDirective" && node.name === "step" && stepOf(node) !== undefined) {
@@ -986,34 +1056,58 @@ function masterHast(elements: MasterElement[], ctx: TemplateContext, onMissing: 
   return h("div", { className: ["master"] }, children);
 }
 
-/** Absolute placement relative to an anchor point of the frame. */
+/** Absolute placement relative to an anchor point of the frame (master elements). */
 export function anchorCss(anchor: string, x: number, y: number): string {
-  const [v, hz] = parseAnchor(anchor);
-  const css: string[] = [];
-  const tx = hz === "center" ? "-50%" : "0";
-  const ty = v === "center" ? "-50%" : "0";
-  if (hz === "left") css.push(`left:${x}px`);
-  else if (hz === "right") css.push(`right:${-x}px`);
-  else css.push(`left:calc(50% + ${x}px)`);
-  if (v === "top") css.push(`top:${y}px`);
-  else if (v === "bottom") css.push(`bottom:${-y}px`);
-  else css.push(`top:calc(50% + ${y}px)`);
-  if (tx !== "0" || ty !== "0") css.push(`transform:translate(${tx},${ty})`);
-  return css.join(";");
+  return placeCss(parseAnchor(anchor), { n: x, unit: "px" }, { n: y, unit: "px" }).join(";");
 }
 
-function parseAnchor(anchor: string): ["top" | "center" | "bottom", "left" | "center" | "right"] {
-  const parts = anchor.split("-");
-  let v: "top" | "center" | "bottom" = "top";
-  let hz: "left" | "center" | "right" = "left";
-  if (anchor === "center") return ["center", "center"];
-  for (const p of parts) {
-    if (p === "top" || p === "bottom") v = p;
-    else if (p === "left" || p === "right") hz = p;
-  }
-  if (parts.length === 1 && (parts[0] === "top" || parts[0] === "bottom")) hz = "center";
-  if (parts.length === 1 && (parts[0] === "left" || parts[0] === "right")) v = "center";
-  return [v, hz];
+/** mdast node for `.box-inner` (the measured content of a box). */
+const BOX_INNER = "sliderBoxInner";
+
+interface PlacedBox {
+  node: ContainerDirective & RootContent;
+  spec: BoxSpec;
+  /** slot container the box was written in (`:::right` ... `::::box{wrap=left}`) */
+  slot?: string;
+}
+
+/**
+ * Take placed boxes (design §2.4) out of the slide's flow, at any depth except inside another
+ * box (a box placed inside a box is positioned relative to it) and inside notes. A box inside a
+ * step container inherits its step.
+ */
+function extractBoxes(root: Root, grid: DeckGrid, warn: (m: string, n: RootContent) => void): PlacedBox[] {
+  const out: PlacedBox[] = [];
+  const walk = (parent: { children: RootContent[] }, slot: string | undefined, step: number | undefined, top: boolean) => {
+    for (let i = 0; i < parent.children.length; i++) {
+      const n = parent.children[i]!;
+      if (n.type === "containerDirective" && n.name === "notes") continue;
+      if (isBox(n)) {
+        const box = n as ContainerDirective & RootContent;
+        const spec = parseBox(box.attributes, grid, (m) => warn(m, box));
+        const inherit = spec.placed && step !== undefined && stepOf(box) === undefined;
+        box.data = { ...box.data, sliderBox: spec, ...(inherit ? { sliderStep: step } : {}) } as never;
+        if (spec.placed) {
+          out.push({ node: box, spec, slot });
+          parent.children.splice(i--, 1);
+        }
+        continue;
+      }
+      if (!("children" in n) || !Array.isArray(n.children)) continue;
+      const inSlot = top && n.type === "containerDirective" && ALL_SLOT_NAMES.has(n.name) ? n.name : slot;
+      walk(n as { children: RootContent[] }, inSlot, stepOf(n) ?? step, false);
+    }
+  };
+  walk(root, undefined, undefined, true);
+  return out;
+}
+
+function firstImageUrl(box: ContainerDirective, p: PrepareCtx): string | undefined {
+  let url: string | undefined;
+  visit(box, "image", (img) => {
+    url ??= resolveDeckUrl(img.url, p.deckDir, p.deckUrlPrefix, () => {});
+  });
+  return url;
 }
 
 /**

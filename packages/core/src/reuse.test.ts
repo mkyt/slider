@@ -97,19 +97,22 @@ describe("components", () => {
       "components/badge.md": "---\nparams:\n  color: { default: gray }\n---\n:mark[{{children}}]{data-color={{color}}}\n",
     });
     const html = body(0);
-    expect(html).toContain('<div data-style="callout" class="d-box"><p><strong>Note</strong></p><p>Body <strong>bold</strong></p>');
+    expect(html).toContain('<div class="box bs-callout"><div class="box-inner"><p><strong>Note</strong></p><p>Body <strong>bold</strong></p>');
     expect(html).toContain("<strong>Inner</strong></p><p>Nested</p>");
     expect(html).toContain('<span data-data-color="red" class="cs-mark">new</span>');
     expect(codes).not.toContain("component-cycle");
   });
   it("drops attributes whose param is unset and puts children inline with {.attrs}", async () => {
-    const { body } = await deck({
+    const { d } = await deck({
       "deck.md": "# T\n\n:::figure{src=a.png x=10}\nCaption\n:::\n",
       "a.png": "",
       "components/figure.md":
         "---\nparams:\n  src: { required: true }\n  x: {}\n  y: {}\n  cite: {}\n---\n:::box{x={{x}} y={{y}} style=figure}\n![]({{src}})\n\n{{#if children}}{{children}} {.caption}{{/if}}\n\n{{#if cite}}Source: {{cite}}{{/if}}\n:::\n",
     });
-    expect(body(0)).toBe('<div data-x="10" data-style="figure" class="d-box"><p><img src="/@deck/a.png" alt=""></p><p class="ps-caption">Caption</p></div>');
+    // x is set, y is not: a placed box at (10, 0) in the content area
+    expect(d.html).toContain(
+      '<div class="box box-placed bs-figure" data-frame="content" data-box="0" style="left:10px;top:0px"><div class="box-inner"><p><img src="/@deck/a.png" alt=""></p><p class="ps-caption">Caption</p></div></div>',
+    );
   });
   it("warns about params, cycles and shadowed plugin directives", async () => {
     const shout = definePlugin({ name: "shout", directives: { shout: { kind: "leaf" } }, transform: { directive: () => undefined } });

@@ -151,10 +151,18 @@ An annotation (no row end → the height follows the content)
 | `anchor` | reference point: `top-left` (default) / `center` / `bottom-right` etc. `x y` are offsets from it |
 | `frame` | reference area: `content` (default; the area inside the margins) / `slide` (the whole slide, for bleeds) / `slot:<name>` |
 | `col=a..b row=c..d` | cells of the standard grid (1-based, inclusive) |
-| `z` | stacking order (default: source order) |
-| `fit=shrink` | only with a fixed height |
+| `z` | stacking order (default: source order). Negative = behind the slot text (slides isolate their stacking context) |
+| `fit=shrink` | text fit, only with a fixed height (same quantized search as slots) |
+| `fit=contain\|cover\|fill` | for a box holding a single image with a fixed `h` (`object-fit`; default `contain`) |
+| `style` | a theme box style (`box-styles` → `.bs-<name>`) |
+| `overlap=allow` | no overlap warning (stamps, labels meant to sit on text) |
 
-- A `box` with placement attributes is not subject to slot assignment
+- A `box` with placement attributes (`x y anchor frame col row reserve wrap`) is not subject to slot assignment. It is taken out at any depth (also from a slot container or a `:::step`, whose step it inherits), except inside another box: a placed box inside a box is positioned relative to that box
+- **A `box` without placement attributes is a block container in the flow** (`div.box`, `style=` for the look; `w` / `h` set its size). This is the general block container components use for framed output (`callout`). Rejected: a separate name (`:::frame`) for the in-flow container — one name with "placement attributes decide" is easier to learn, and a component can switch between the two by passing `x` / `y` through
+- A box holding exactly one image (and nothing else) is a **media box**: the image fills the box width (`w` only → height follows the aspect ratio; `h` only → width follows; both → `object-fit`)
+- Grid placement uses the content grid itself: the box is an absolutely positioned grid item, so its containing block is the grid area (`x y w h anchor` then work inside those cells; default width 100%, and full height when `row` has an end). `frame=slot:<name>` uses the slot's grid area the same way (a slot the layout lacks warns and falls back to `content`)
+- Placed boxes are drawn after the slots (on top). `frame=slide` boxes go into a `.slide-boxes` layer above the master elements
+- Unknown attributes warn and pass through as `data-*`; invalid values warn and fall back (never stop rendering)
 - The standard grid is **decided by the deck, not the theme**. Default 12 columns × 6 rows; `grid: 24x12` changes it per deck. The theme decides only the margins and the gap
 
 #### Figures and text
@@ -177,7 +185,9 @@ An annotation (no row end → the height follows the content)
 
 - `y` of `wrap` is the distance from the top of the target slot; `anchor=bottom` measures from the bottom
 - `shape=alpha` wraps along the image's transparency (`shape-outside`); `circle` / `polygon` also work
-- `target` names the slot to wrap (default: the overlapped slot)
+- `target` names the slot to wrap (default: the slot container the box was written in, else the layout's default slot — the slot is decided at compile time, before anything is measured)
+- `x` is ignored with `wrap` (the box sits at the edge); `y` is px only
+- `reserve` targets every slot whose rectangle the box overlaps (or `target`). **Several boxes reserving the same side of a slot: the one reaching furthest in wins** (max of the paddings), not the sum — the boxes overlap the same strip of text. `gap` (default `m`) is kept between the text and the box
 - Wrapping on both sides of a centered figure is impossible (Chromium does not implement CSS Exclusions); use three `cols` instead
 
 #### Image adjustments
@@ -296,6 +306,8 @@ paragraph-styles:
   lead:  { font-size: 1.2em, color: var(--color-accent) }
 char-styles:
   accent: { color: var(--color-accent), font-weight: 700 }
+box-styles:            # :::box{style=callout} → .bs-callout
+  callout: { background: "color-mix(in srgb, var(--color-accent) 8%, transparent)", padding: 0.6em 0.9em }
 master:
   background: var(--color-bg)
   elements:
@@ -489,14 +501,17 @@ insert:
 </div>
 ```
 
-  - `anchor=bottom` measures the slot height to compute the spacer height
+  - `anchor=bottom` measures the slot height to compute the spacer height (before fit, and again after fit because a caption inside the box may shrink)
   - spacer and box are in px, so fit (text scale) does not affect them
+- `reserve` is implemented as padding on the slot (in logical px, so fit does not change it); overflow checks measure the slot's content box
 
 ### 6.3 Overlap detection
 
 - Intersect text line rectangles (`Range.getClientRects()`) with `overlay` box rectangles
 - Also check overflow after `wrap` / `reserve`
 - The preview highlights overlaps in red; the CLI warns
+- Render warnings: `box-overlap` (placed box over slot text; not for `overlap=allow`), `box-outside` (a box not in `frame=slide` extends past the slide), `box-overflow` (content taller than a fixed `h`), `box-reserve` (a reserving box overlaps no slot)
+- Hidden step content still counts (its box keeps its place), so the warning describes the final state
 
 ### 6.4 The ready protocol
 
@@ -837,8 +852,6 @@ slider/
 ## 12. Open questions
 
 - The exact specification of the paragraph attribute syntax `{.lead}` (how far the remark plugin goes)
-- How `reserve` combines when several boxes reserve the same side
 - Theme search path (besides the deck-local `./themes/` and built-ins, a `~/.slider/themes`?)
 - Types for component params (string only as of M4)
-- A general block container (a component needs `:::box` to output a styled frame, but it is not implemented and gives an unknown-directive warning; to be designed together with placement, §2.4)
 - A fit strategy for tables

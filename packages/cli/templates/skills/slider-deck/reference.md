@@ -174,6 +174,25 @@ Flowcharts, sequence diagrams, state diagrams and so on. Colors come from the th
 - `![alt text](images/fig.svg)`. Paths are relative to the file. Avoid remote images (doctor warns)
 - Reference links `[text][id]` + `[id]: https://...` apply to the whole deck
 
+## Placing figures (box)
+
+```markdown
+:::box{x=1120 y=360 w=640}
+![Pipeline](images/pipeline.svg)
+:::
+```
+
+- A box with a placement attribute (`x y anchor frame col row reserve wrap`) leaves the flow and is drawn at that position. A box holding only an image: the image fills the box width (with `h` too: `fit=contain` (default) / `cover` / `fill`)
+- `x y w h`: logical px (the slide is 1920×1080 for 16:9, 1440×1080 for 4:3) or `%` of the frame. Without `h` the height follows the content
+- `anchor=top-left` (default) / `top` / `top-right` / `left` / `center` / `right` / `bottom-left` / `bottom` / `bottom-right`: `x y` are offsets from that point (`anchor=bottom-right x=-40 y=-40` = 40px in from the corner)
+- `frame=content` (default; inside the margins) / `slide` (whole slide, for bleeds) / `slot:<name>`
+- Grid cells instead of px: `col=8..12 row=2..5` (12×6 grid by default; `row=2` without an end = height follows the content)
+- `z=-1` puts the box behind the text; otherwise later boxes are on top
+- Text next to a figure: `reserve=right` (shrinks the overlapped slot on that side so text clears the box) or `wrap=right y=40 w=600` (text wraps around it; `gap=s|m|l`, `shape=alpha|circle|ellipse`, `target=<slot>`). Without either, a box over text gives a `box-overlap` warning; `overlap=allow` silences it (stamps, labels)
+- Text in a fixed-size box: `h=300 fit=shrink`
+- Inside `:::step` (with a longer fence: `::::step` … `:::box{…}` … `:::` … `::::`) the box appears at that step
+- Without placement attributes, `:::box{style=callout}` is a framed block in the flow. `minimal` has `callout`, `card`, `stamp`, `caption`
+
 ## Variables
 
 `{{title}}`, `{{author}}` (any frontmatter key), `{{slide.number}}` / `{{slide.total}}`, `{{section.title}}` / `{{section.number}}`. Undefined → empty string + warning.
@@ -207,4 +226,4 @@ Built-in component: `::agenda` (table of contents; `title` param, default "Conte
 
 ## Reserved names (not usable for components or plugins)
 
-`slide`, `notes`, `include`, `box`, `cols`, `col`, `stack`, `grid`, `steps`, `step`, and the slot names. `box` / `cols` / `stack` / `grid` are **not implemented**.
+`slide`, `notes`, `include`, `box`, `cols`, `col`, `stack`, `grid`, `steps`, `step`, and the slot names. `cols` / `stack` / `grid` are **not implemented**.

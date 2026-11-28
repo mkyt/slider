@@ -55,6 +55,7 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
     width: var(--slide-width);
     height: var(--slide-height);
     overflow: hidden;
+    isolation: isolate;
     visibility: hidden;
     background: var(--color-bg);
     color: var(--color-fg);
@@ -107,6 +108,28 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
   .slot-inner > :last-child { margin-bottom: 0; }
 
   .master { position: absolute; inset: 0; pointer-events: none; }
+
+  /* boxes (design §2.4 / §6.2). Placed boxes are positioned in the content grid (or the slide);
+     grid placement uses the abspos grid-area containing block. */
+  .box { position: relative; }
+  .box:not(.box-placed, .box-wrap) { margin: 0 0 0.6em; }
+  .box-placed { position: absolute; min-width: 0; }
+  .slide-boxes { position: absolute; inset: 0; pointer-events: none; }
+  .slide-boxes > .box { pointer-events: auto; }
+  .box-inner { display: flow-root; min-width: 0; }
+  .box-inner > :first-child { margin-top: 0; }
+  .box-inner > :last-child { margin-bottom: 0; }
+  .box[data-fit="shrink"] { --fit-scale: 1; overflow: hidden; }
+  .box[data-fit="shrink"] > .box-inner { font-size: calc(1em * var(--fit-scale)); }
+  .box[data-media] img { display: block; width: 100%; height: auto; max-width: none; }
+  .box[data-media] > .box-inner > p { margin: 0; }
+  .box[data-media][data-h] > .box-inner,
+  .box[data-media][data-h] > .box-inner > p { height: 100%; }
+  .box[data-media][data-h] img { height: 100%; object-fit: var(--box-object-fit, contain); }
+  .box[data-media][data-h]:not([data-w]) img { width: auto; }
+  .box[data-media][data-h]:not([data-w]) > .box-inner,
+  .box[data-media][data-h]:not([data-w]) > .box-inner > p { width: max-content; }
+  .box-wrap { position: relative; }
   .master-content { position: absolute; top: var(--margin-top); right: var(--margin-right); bottom: var(--margin-bottom); left: var(--margin-left); }
   .master-el { position: absolute; white-space: nowrap; }
 
@@ -131,6 +154,8 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
      visibility: visible here — it would show through non-current slides). */
   .step-future { visibility: hidden; }
 
+  :root:not(.mode-export) .box.is-overlapping,
+  :root:not(.mode-export) .box.is-overflowing { outline: 6px dashed rgba(255, 0, 0, 0.6); outline-offset: -3px; }
   :root:not(.mode-export) .slot.is-overflowing { outline: 6px solid rgba(255, 0, 0, 0.6); outline-offset: -6px; }
 `;
 }

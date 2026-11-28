@@ -108,8 +108,11 @@ function readConfig(): RendererConfig {
 
 function overflows(slot: HTMLElement, inner: HTMLElement): boolean {
   // offsetHeight / scrollWidth are layout px (unaffected by the stage transform).
+  // clientHeight includes padding (a `reserve` box pads the slot): measure the content box.
+  const cs = getComputedStyle(slot);
+  const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
   return (
-    inner.offsetHeight > slot.clientHeight + OVERFLOW_TOLERANCE ||
+    inner.offsetHeight > slot.clientHeight - pad + OVERFLOW_TOLERANCE ||
     inner.scrollWidth > inner.clientWidth + OVERFLOW_TOLERANCE
   );
 }
@@ -148,13 +151,15 @@ function fitSlot(slot: HTMLElement, inner: HTMLElement, minScale: number): { sca
 
 function runFit(root: ParentNode, warnings: RenderWarning[], baked?: Record<string, number>): FitResult[] {
   const results: FitResult[] = [];
-  const slots = [...root.querySelectorAll<HTMLElement>(".slot")];
+  // slots, and placed boxes with a fixed height (fit=shrink, or just checked for overflow)
+  const slots = [...root.querySelectorAll<HTMLElement>(".slot, .box-placed[data-h]")].filter((el) =>
+    el.querySelector(":scope > .slot-inner, :scope > .box-inner"),
+  );
   for (const slot of slots) {
-    const inner = slot.querySelector<HTMLElement>(":scope > .slot-inner");
-    if (!inner) continue;
+    const inner = slot.querySelector<HTMLElement>(":scope > .slot-inner, :scope > .box-inner")!;
     const slideEl = slot.closest<HTMLElement>(".slide");
     const slide = Number(slideEl?.dataset.index ?? -1);
-    const name = slot.dataset.slot ?? "";
+    const name = slot.dataset.slot ?? `box-${slot.dataset.box ?? ""}`;
     const group = slot.dataset.fitGroup || undefined;
     if (slot.dataset.fit !== "shrink") {
       setScale(slot, 1);
@@ -191,15 +196,146 @@ function runFit(root: ParentNode, warnings: RenderWarning[], baked?: Record<stri
     const slot = slots[i]!;
     slot.classList.toggle("is-overflowing", r.overflow);
     if (r.overflow) {
+      const box = slot.classList.contains("box");
       warnings.push({
-        code: "overflow",
-        message: `slide ${r.slide + 1}: slot "${r.slot}" overflows even at scale ${r.scale}`,
+        code: box ? "box-overflow" : "overflow",
+        message: box
+          ? `slide ${r.slide + 1}: ${boxLabel(slot)} content overflows its height${slot.dataset.fit === "shrink" ? ` even at scale ${r.scale}` : " (fit=shrink to shrink it)"}`
+          : `slide ${r.slide + 1}: slot "${r.slot}" overflows even at scale ${r.scale}`,
         slide: r.slide,
         slot: r.slot,
       });
     }
   });
   return results;
+}
+
+// ---------------------------------------------------------------------------
+// boxes (design §6.2 / §6.3)
+// ---------------------------------------------------------------------------
+
+interface Rect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+function boxLabel(box: HTMLElement): string {
+  const src = box.dataset.src;
+  return src ? `box (${src})` : `box ${Number(box.dataset.box ?? 0) + 1}`;
+}
+
+/** Rect in the slide's logical px (the stage transform divided out). */
+function logicalRect(el: Element, slide: HTMLElement): Rect {
+  const s = slide.getBoundingClientRect();
+  const k = slide.offsetWidth / (s.width || 1);
+  const r = el.getBoundingClientRect();
+  return { left: (r.left - s.left) * k, top: (r.top - s.top) * k, right: (r.right - s.left) * k, bottom: (r.bottom - s.top) * k };
+}
+
+const intersects = (a: Rect, b: Rect, tol = 0.5) =>
+  a.left < b.right - tol && b.left < a.right - tol && a.top < b.bottom - tol && b.top < a.bottom - tol;
+
+function slotsOf(slide: HTMLElement, box: HTMLElement, boxRect: Rect): HTMLElement[] {
+  const all = [...slide.querySelectorAll<HTMLElement>(":scope > .slide-content > .slot")];
+  const target = box.dataset.target;
+  if (target) return all.filter((s) => s.dataset.slot === target);
+  return all.filter((s) => intersects(logicalRect(s, slide), boxRect));
+}
+
+/**
+ * `reserve`: pad the side of each overlapped slot (or `target`) so its text clears the box.
+ * Several boxes on the same side of a slot: the one reaching furthest in wins (max).
+ * `wrap` with anchor=bottom: size the spacer so the box ends `y` above the slot's bottom.
+ */
+function layoutBoxes(root: HTMLElement, warnings: RenderWarning[]) {
+  for (const slide of root.querySelectorAll<HTMLElement>(":scope > .slide")) {
+    const pads = new Map<HTMLElement, Record<string, number>>();
+    for (const box of slide.querySelectorAll<HTMLElement>(".box-placed[data-reserve]")) {
+      const side = box.dataset.reserve!;
+      const b = logicalRect(box, slide);
+      const gap = parseFloat(getComputedStyle(box).getPropertyValue("--box-gap")) || 0;
+      const targets = slotsOf(slide, box, b);
+      if (!targets.length) {
+        warnings.push({ code: "box-reserve", message: `slide ${Number(slide.dataset.index) + 1}: ${boxLabel(box)} reserves space but overlaps no slot`, slide: Number(slide.dataset.index) });
+      }
+      for (const slot of targets) {
+        const r = logicalRect(slot, slide);
+        const need = side === "right" ? r.right - b.left : side === "left" ? b.right - r.left : side === "top" ? b.bottom - r.top : r.bottom - b.top;
+        const p = pads.get(slot) ?? {};
+        p[side] = Math.max(p[side] ?? 0, need + gap);
+        pads.set(slot, p);
+      }
+    }
+    for (const [slot, p] of pads) {
+      for (const [side, v] of Object.entries(p)) {
+        const prop = `padding${side[0]!.toUpperCase()}${side.slice(1)}` as "paddingLeft";
+        slot.style[prop] = `${Math.max(0, Math.round(v))}px`;
+      }
+    }
+  }
+  sizeWrapSpacers(root);
+}
+
+function sizeWrapSpacers(root: HTMLElement) {
+  for (const spacer of root.querySelectorAll<HTMLElement>(".wrap-spacer[data-anchor=bottom]")) {
+    const box = spacer.nextElementSibling as HTMLElement | null;
+    const slot = spacer.closest<HTMLElement>(".slot");
+    if (!box || !slot) continue;
+    const cs = getComputedStyle(slot);
+    const avail = slot.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+    const y = Number(spacer.dataset.y ?? 0);
+    const mb = parseFloat(getComputedStyle(box).marginBottom) || 0;
+    spacer.style.height = `${Math.max(0, avail - box.offsetHeight - mb - y)}px`;
+  }
+}
+
+/** Overlay boxes over slot text (§6.3), and boxes that leave the slide. */
+function detectOverlaps(root: HTMLElement, warnings: RenderWarning[]) {
+  for (const slide of root.querySelectorAll<HTMLElement>(":scope > .slide")) {
+    const n = Number(slide.dataset.index);
+    const W = slide.offsetWidth;
+    const H = slide.offsetHeight;
+    for (const box of slide.querySelectorAll<HTMLElement>(".box-placed")) {
+      if (box.parentElement?.closest(".box")) continue; // positioned inside another box
+      const b = logicalRect(box, slide);
+      if (box.dataset.frame !== "slide" && (b.left < -1 || b.top < -1 || b.right > W + 1 || b.bottom > H + 1)) {
+        warnings.push({ code: "box-outside", message: `slide ${n + 1}: ${boxLabel(box)} extends past the slide`, slide: n });
+      }
+      if (box.dataset.overlap === "allow") continue;
+      const hit = new Set<string>();
+      for (const slot of slide.querySelectorAll<HTMLElement>(":scope > .slide-content > .slot")) {
+        if (!intersects(logicalRect(slot, slide), b)) continue;
+        if (textHits(slot, slide, b)) hit.add(slot.dataset.slot ?? "");
+      }
+      box.classList.toggle("is-overlapping", hit.size > 0);
+      if (hit.size) {
+        warnings.push({
+          code: "box-overlap",
+          message: `slide ${n + 1}: ${boxLabel(box)} overlaps text in slot ${[...hit].map((s) => `"${s}"`).join(", ")} (reserve / wrap, or overlap=allow)`,
+          slide: n,
+        });
+      }
+    }
+  }
+}
+
+function textHits(slot: HTMLElement, slide: HTMLElement, b: Rect): boolean {
+  const s = slide.getBoundingClientRect();
+  const k = slide.offsetWidth / (s.width || 1);
+  const walker = document.createTreeWalker(slot, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+    if (!t.nodeValue?.trim()) continue;
+    if (t.parentElement?.closest(".box")) continue;
+    range.selectNodeContents(t);
+    for (const r of range.getClientRects()) {
+      const lr = { left: (r.left - s.left) * k, top: (r.top - s.top) * k, right: (r.right - s.left) * k, bottom: (r.bottom - s.top) * k };
+      if (intersects(lr, b, 1)) return true;
+    }
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -542,11 +678,12 @@ function start(): SliderApi {
     };
     await runClients("mount", await clients, stage, mode, warnings);
     reapplySteps();
-    // layoutBoxes() — overlay / reserve / wrap (later milestone)
+    layoutBoxes(stage, warnings);
     const fitScales = runFit(stage, warnings, config.fit);
+    sizeWrapSpacers(stage); // the box's caption may have shrunk with the slot
     await runClients("measure", await clients, stage, mode, warnings);
     reapplySteps();
-    // detectOverlaps() — later milestone
+    detectOverlaps(stage, warnings);
     await new Promise((r) => requestAnimationFrame(() => r(undefined)));
     const result = { fitScales, warnings };
     for (const w of warnings) console.warn(`[slider] ${w.code}: ${w.message}`);

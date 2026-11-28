@@ -119,6 +119,8 @@ make help                  # ほかのターゲット
 | 変数 | `{{title}}`、`{{slide.number}}`、`{{section.title}}` |
 | ファイル分割 | `::include{src=sections/02.md}` |
 | コンポーネント | `components/<name>.md` に書いて `:::name{...}` で呼ぶ |
+| 図の配置 | `:::box{x=1120 y=360 w=640}` + `![](fig.png)` + `:::`(`anchor`、`col=8..12 row=2..5`、`reserve=right`、`wrap=right`) |
+| 枠付きのブロック | `:::box{style=callout}` … `:::` |
 
 レイアウトは `title` / `section` / `content`(既定)/ `two-col` / `compare` / `media` / `statement` / `agenda` / `blank`。詳しくは [デッキの書き方(AI 向けスキル)](packages/cli/templates/skills/slider-deck/reference.md) と [設計書 §2](docs/design.md#2-syntax)。完全な例は [examples/demo.md](examples/demo.md)。
 
@@ -150,7 +152,7 @@ make help                  # ほかのターゲット
 ## 制限
 
 - 描画は Chromium 系前提(他のブラウザではプレビューに警告)
-- 自由配置(`:::box`)・フローコンテナ(`cols` / `stack` / `grid`)は未実装
+- フローコンテナ(`cols` / `stack` / `grid`)は未実装。エディタでの box のドラッグも未実装
 - PPTX はスライドの画像を貼ったもの(編集はできない)
 - プラグイン API は暫定(変わりうる)
 

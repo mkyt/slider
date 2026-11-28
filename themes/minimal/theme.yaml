@@ -28,6 +28,11 @@ char-styles:
   accent: { color: var(--color-accent), font-weight: 700 }
   muted: { color: var(--color-muted) }
   mark: { background: "linear-gradient(transparent 60%, #fde68a 60%)" }
+box-styles:
+  callout: { background: "color-mix(in srgb, var(--color-accent) 8%, transparent)", border-left: 0.15em solid var(--color-accent), padding: 0.6em 0.9em, border-radius: 0.2em }
+  card: { background: var(--color-bg), border: "2px solid color-mix(in srgb, var(--color-fg) 15%, transparent)", padding: 0.6em 0.9em, border-radius: 0.4em, box-shadow: "0 0.2em 0.8em rgb(0 0 0 / 0.08)" }
+  stamp: { color: var(--color-accent), border: 0.08em solid currentColor, padding: 0.1em 0.5em, font-weight: 700, letter-spacing: 0.08em, border-radius: 0.15em }
+  caption: { font-size: 0.6em, color: var(--color-muted) }
 master:
   background: var(--color-bg)
   elements:

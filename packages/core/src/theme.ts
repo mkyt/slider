@@ -68,6 +68,8 @@ export const ThemeSchema = z
     tokens: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
     "paragraph-styles": z.record(z.string(), CssDecls).default({}),
     "char-styles": z.record(z.string(), CssDecls).default({}),
+    /** `:::box{style=<name>}` → `.bs-<name>` (design §2.4) */
+    "box-styles": z.record(z.string(), CssDecls).default({}),
     master: z
       .object({
         background: z.string().optional(),
@@ -297,6 +299,9 @@ export function themeToCss(
   }
   for (const [name, d] of Object.entries(theme["char-styles"])) {
     out += `  .cs-${cssIdent(name)} {\n${decls(d)}\n  }\n`;
+  }
+  for (const [name, d] of Object.entries(theme["box-styles"])) {
+    out += `  .bs-${cssIdent(name)} {\n${decls(d)}\n  }\n`;
   }
   if (theme.master.background) {
     out += `  .slide {\n    background: ${theme.master.background};\n  }\n`;

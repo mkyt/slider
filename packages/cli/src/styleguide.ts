@@ -98,7 +98,7 @@ ${params2 ? `\n::notes[${params2}]` : ""}${name === "blank" ? "\n::notes[blank: 
 
 # Styles
 
-Paragraph styles, character styles, tokens`);
+Paragraph styles, character styles, box styles, tokens`);
   const para = Object.keys(theme["paragraph-styles"]);
   for (const [i, chunk] of chunks(para, 6).entries()) {
     add(`# Paragraph styles${chunks(para, 6).length > 1 ? ` (${i + 1})` : ""}
@@ -110,6 +110,12 @@ ${chunk.map((s) => `\`.${s}\` ${SAMPLE} {.${s}}`).join("\n\n")}`);
     add(`# Character styles
 
 ${chars.map((c) => `- \`:${c}[…]\` — a :${c}[${c} sample] inside body text`).join("\n")}`);
+  }
+  const boxes = Object.keys(theme["box-styles"]);
+  if (boxes.length) {
+    add(`# Box styles
+
+${boxes.map((b) => `:::box{style=${b}}\n\`:::box{style=${b}}\` — a ${b} box\n:::`).join("\n\n")}`);
   }
   const tokens = Object.entries(theme.tokens);
   if (tokens.length) {
