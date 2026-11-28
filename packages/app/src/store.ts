@@ -179,6 +179,15 @@ export class Store {
 
   // ---- editing & saving --------------------------------------------------------
 
+  /** A change made outside the editor view (e.g. dragging a box in the preview); undoable. */
+  edit(doc: Doc, change: { from: number; to: number; insert: string }) {
+    this.update(doc, { changes: change, userEvent: "input.preview" });
+    if (doc.path === this.active && this.view) return; // the view's change listener did the rest
+    doc.dirty = doc.state.doc.toString() !== doc.base.text;
+    if (doc.dirty && this.autosave && !doc.conflict) this.schedule(doc.path);
+    this.emit();
+  }
+
   private changed(state: EditorState) {
     const doc = this.doc;
     if (!doc) return;

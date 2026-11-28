@@ -44,6 +44,7 @@ packages/
     templates/         init templates (including AGENTS.md), example plugin, AI writing skill
                        (skills/slider-deck, also linked from the repository's .agents/skills/)
   app/               editor (Vite + Preact + CodeMirror 6 → dist/, served by the dev server at /@app/)
+    src/boxdrag.ts     dragging / resizing placed boxes in the preview (DOM); boxedit.ts is its pure part
   plugin-math/       KaTeX
   plugin-highlight/  Shiki (css-variables theme)
   plugin-diagram/    :::diagram (process / cards / matrix / cycle / hierarchy)
@@ -112,7 +113,7 @@ pnpm slider <cmd>   # run the built CLI (e.g. pnpm slider doctor examples/demo.m
 | `renderer/src/steps.test.ts` | pure functions of the step state |
 | `plugin-*/src/index.test.ts` | transform output |
 | `cli/src/*.test.ts` | serving, notes to text, styleguide, doctor, init, release readiness |
-| `app/src/app.test.ts` | source mapping, completion |
+| `app/src/app.test.ts` | source mapping, completion, box editing (attribute blocks, coordinates, snapping) |
 
 Things that need Chromium (fit, render warnings, export) are not unit tested; they are checked by exporting the demo and the style guide. There are no visual regression tests yet.
 

@@ -4,6 +4,7 @@ import { EditorState } from "@codemirror/state";
 import { diffText, parseSrc, slideAt } from "./source.js";
 import { layoutAt, sliderCompletions } from "./complete.js";
 import type { Vocabulary } from "./protocol.js";
+import { diffAttrs, findBoxAttrs, fmtCells, fmtLen, nearestTrack, parseAnchor, parseCells, placeFromRect, rectFromPlace, snapAxis, tracksOf, updateAttrBlock } from "./boxedit.js";
 
 describe("source mapping", () => {
   it("parses data-src (paths may contain colons)", () => {
@@ -71,5 +72,57 @@ describe("completion", () => {
     const state = EditorState.create({ doc: "::slide{layout=two-col}\n\nx\n\n---\n\ny" });
     expect(layoutAt(state, 3)).toBe("two-col");
     expect(layoutAt(state, state.doc.length)).toBe("content");
+  });
+});
+
+describe("box editing", () => {
+  const deck = ["# Slide", "", ":::box{x=1120 y=360 w=640 .note #fig}", "![](a.png)", ":::", "", "![Fig](b.png){x=10 y=20 reserve=right}", "", "::::box[cap]{x=\"10%\" style=card}", "::::"].join("\n");
+  it("finds the attribute block of a directive or the image shorthand", () => {
+    const d = findBoxAttrs(deck, 3)!;
+    expect(d.kind).toBe("directive");
+    expect(deck.slice(d.from, d.to)).toBe("{x=1120 y=360 w=640 .note #fig}");
+    expect(d.attrs).toEqual({ x: "1120", y: "360", w: "640" });
+    const i = findBoxAttrs(deck, 7)!;
+    expect(i.kind).toBe("image");
+    expect(deck.slice(i.from, i.to)).toBe("{x=10 y=20 reserve=right}");
+    expect(findBoxAttrs(deck, 9)!.attrs).toEqual({ x: "10%", style: "card" });
+    expect(findBoxAttrs(deck, 1)).toBeUndefined();
+    expect(findBoxAttrs(deck, 4)).toBeUndefined(); // no attribute block on the image line
+  });
+  it("rewrites attributes in place, appends new ones, keeps other tokens", () => {
+    expect(updateAttrBlock("{x=1120 y=360 w=640 .note #fig}", { x: "1000", h: "200", w: null })).toBe("{x=1000 y=360 .note #fig h=200}");
+    expect(updateAttrBlock('{label="a b" x=1}', { label: "c d" })).toBe('{label="c d" x=1}');
+    expect(diffAttrs({ x: "8", w: "640" }, { x: "8", y: "0", w: "648" }, { x: "0", y: "0" })).toEqual({ w: "648" });
+  });
+  it("converts between a rect and x / y for an anchor", () => {
+    const frame = { width: 1000, height: 500 };
+    const r = { left: 600, top: 300, width: 200, height: 100 };
+    for (const a of ["top-left", "bottom-right", "center", "top", "right"]) {
+      const anchor = parseAnchor(a);
+      const p = placeFromRect(r, frame, anchor);
+      expect(rectFromPlace(p.x, p.y, r, frame, anchor)).toEqual({ left: 600, top: 300 });
+    }
+    expect(placeFromRect(r, frame, parseAnchor("bottom-right"))).toEqual({ x: -200, y: -100 });
+    expect(placeFromRect(r, frame, parseAnchor("center"))).toEqual({ x: 200, y: 100 });
+  });
+  it("rounds to 8px (or 0.5%), exact when snapped", () => {
+    expect(fmtLen(1123, "px", 0)).toBe("1120");
+    expect(fmtLen(1123.4, "px", 0, true)).toBe("1123");
+    expect(fmtLen(-37, "px", 0)).toBe("-40");
+    expect(fmtLen(333, "%", 1000)).toBe("33.5%");
+    expect(fmtLen(333, "%", 1000, true)).toBe("33.3%");
+  });
+  it("snaps to the closest guide within the threshold", () => {
+    expect(snapAxis([100, 150, 200], [205, 400], 6)).toEqual({ delta: 5, at: 205 });
+    expect(snapAxis([100], [110], 6)).toBeUndefined();
+  });
+  it("finds grid cells", () => {
+    const t = tracksOf(0, [100, 100, 100], 20);
+    expect(t[1]).toEqual({ start: 120, end: 220 });
+    expect(nearestTrack(t, 130, "start")).toBe(2);
+    expect(nearestTrack(t, 330, "end", 2)).toBe(3);
+    expect(parseCells("2..9", 6)).toEqual([2, 6]);
+    expect(fmtCells(3, 3, false)).toBe("3");
+    expect(fmtCells(3, 4, false)).toBe("3..4");
   });
 });

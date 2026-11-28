@@ -32,7 +32,7 @@ title: Talk title
 - **Shrink on overflow** (fit), **step-by-step reveal**, **presenter view**, math (KaTeX), code highlighting (Shiki), diagram templates, Mermaid
 - **Reuse** with includes, components and insert rules (even the table of contents is a Markdown template)
 - **One rendering path**: preview, presentation and export render the same page with the same renderer, so what you see is what gets exported
-- **Browser-based editor** (CodeMirror + live preview, jumping between source and slides, completion)
+- **Browser-based editor** (CodeMirror + live preview, jumping between source and slides, completion, dragging and resizing placed boxes with smart guides)
 - **Degrades gracefully**: unknown syntax or missing theme definitions produce warnings, and rendering continues
 - Good Japanese typesetting out of the box (bundled Noto Sans JP, phrase-aware line breaking)
 
@@ -153,7 +153,7 @@ The agent reads the skill, writes the deck, and checks it with `slider doctor` a
 ## Limitations
 
 - Rendering assumes Chromium (other browsers get a warning in the preview)
-- Flow containers (`cols` / `stack` / `grid`) are not implemented yet; boxes cannot be dragged in the editor yet
+- Flow containers (`cols` / `stack` / `grid`) are not implemented yet
 - PPTX export pastes one image per slide (not editable)
 - The plugin API is provisional and may change
 

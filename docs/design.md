@@ -779,11 +779,15 @@ Published to npm as **one package, `slider-cli`** (command `slider`, MIT). Every
 - Presenter view: a separate window synced over BroadcastChannel (current and next slide, notes, timer). Can be opened from the GUI toolbar
   - **Implemented in the renderer in M5** (not waiting for the GUI): `p` in the presentation opens `?mode=presenter` in a new window. Same page, same renderer: the stage goes into a frame on the left; on the right a preview of the "next position" (the next step of the same slide or step 0 of the next slide; a clone of the rendered slide) and the notes (`+` / `-` for font size, localStorage); at the bottom the slide number, step, elapsed time (click to pause, `r` to reset, kept across live reloads in sessionStorage) and a clock
   - Dev's live reload also works in the presenter view (without the warning overlay)
-- Not implemented: dragging and resizing boxes (placement is hard to decide without seeing the empty space, so the GUI is the main path for it)
-  - Free movement + smart guides (snap to other elements' edges and centers, slot edges, grid lines)
-  - Written back in logical px, rounded to 8px. Grid-placed boxes write back `col` / `row`
-  - `wrap` boxes snap to the left / right edge; only `y` is free
-  - Inside flow containers, dragging = reordering (swapping source order)
+- **Dragging and resizing placed boxes** (placement is hard to decide without seeing the empty space, so the GUI is the main path for it). `packages/app/src/boxdrag.ts` (DOM, on the preview's document) + `boxedit.ts` (pure: attribute blocks, coordinates, snapping)
+  - Only boxes whose `data-src` line holds their attribute block can be edited: `:::box{…}` or the image shorthand `![](…){…}`. A box from a component (its attributes live in a template) shows a dashed, handle-less selection
+  - A press selects the box (and still jumps to the source); moving 3 screen px starts a drag. The element moves live with inline styles; on release the editor rewrites the attribute block (one replacement, undoable with ⌘Z) and the normal save → rebuild → reload path follows. The selection survives the reload (found again by `data-src`)
+  - Free boxes: smart guides snap the moving edges (or edges and center) to the slide, the content area, slots, grid lines and other boxes' edges and centers (6 screen px). Values are written for the box's own `anchor` and frame (the frame is measured with a probe element in the same grid area): logical px rounded to 8px, or `%` (0.5% steps) when the value was written in `%`; snapped values are written exactly. A value that did not move is kept as written. Alt disables snapping; Escape cancels
+  - Resizing: edges and corners. `n` / `s` set `h`; without `h` the height follows the content, so corners only change `w`. A media box without `h` keeps its aspect ratio (no `n` / `s` handles)
+  - Grid boxes (`col` / `row`) snap to cells and keep their span when moved; resizing vertically gives `row` an end (the box then fills the cells). An axis the box does not specify (`col` without `row`) stays unspecified
+  - `wrap` boxes: only `y` is free (8px steps); the side (`wrap=left|right`) follows the half of the slot the box's center is over. Width / height handles on the sides and bottom
+  - Rejected: writing every value in px (a deck that chose `%` for aspect-ratio independence would lose it); editing the compiled HTML and mapping back (the attribute block is the single source)
+  - Not yet: keyboard nudging, multiple selection, reordering inside flow containers (dragging = swapping source order, once flow containers exist)
 - Future: completion from the zod schemas (plugin options, themes), incremental rendering
 - If it ever becomes a desktop app: Electron (to stay on Chromium; Tauri renders with WebKit and differs)
 

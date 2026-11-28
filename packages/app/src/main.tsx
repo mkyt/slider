@@ -10,7 +10,8 @@ import { EditorSelection, type EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { Preview } from "./preview.js";
 import type { BuildMessage } from "./protocol.js";
-import { slideAt, formatPosition } from "./source.js";
+import { slideAt, formatPosition, type SrcRef } from "./source.js";
+import { findBoxAttrs, updateAttrBlock } from "./boxedit.js";
 import { loadPref, savePref, Store, type Doc, type Problem } from "./store.js";
 import "./style.css";
 
@@ -89,6 +90,30 @@ function openWindow(mode?: "presenter") {
   if (mode === "presenter") window.open(`/?mode=presenter${hash}`, "slider-presenter", "popup=yes,width=1400,height=860");
   else window.open(`/${hash}`, "slider-deck");
 }
+
+// ---- boxes in the preview (design §9) ---------------------------------------------
+
+const absPath = (rel: string) => (store.files ? `${store.files.dir}/${rel}` : rel);
+
+/** The source of a box: its file (opened if needed) and its attribute block. */
+async function boxSource(src: SrcRef) {
+  const doc = store.findDoc(absPath(src.rel)) ?? store.findDoc(src.rel) ?? (await store.open(absPath(src.rel)));
+  if (!doc) return undefined;
+  const text = store.stateOf(doc).doc.toString();
+  const block = findBoxAttrs(text, src.line);
+  return block && { doc, text, block };
+}
+
+const boxHooks = {
+  attrs: async (src: SrcRef) => (await boxSource(src))?.block.attrs,
+  edit: (src: SrcRef, changes: Record<string, string | null>) => {
+    void boxSource(src).then((s) => {
+      if (!s) return;
+      const insert = updateAttrBlock(s.text.slice(s.block.from, s.block.to), changes);
+      store.edit(s.doc, { from: s.block.from, to: s.block.to, insert });
+    });
+  },
+};
 
 // ---- components ------------------------------------------------------------------
 
@@ -217,6 +242,7 @@ function PreviewPane() {
         if (store.view) followCursor(store.view.state);
       },
       onKey: (e) => handleGlobalKey(e),
+      boxes: boxHooks,
     });
     preview.reload();
   }, []);

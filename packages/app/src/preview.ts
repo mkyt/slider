@@ -7,6 +7,7 @@
  */
 import { formatPosition, parseSrc, type Anchor, type SrcRef } from "./source.js";
 import type { PreviewApi, RenderWarning } from "./protocol.js";
+import { BoxDrag, type BoxDragHooks } from "./boxdrag.js";
 
 export interface PreviewHooks {
   /** Click on an element with a source position */
@@ -17,6 +18,8 @@ export interface PreviewHooks {
   onReady(warnings: RenderWarning[], ok: boolean): void;
   /** Keyboard shortcuts pressed inside the preview */
   onKey(e: KeyboardEvent): boolean;
+  /** Dragging / resizing placed boxes (design §9) */
+  boxes: BoxDragHooks;
 }
 
 const READY_TIMEOUT = 8000;
@@ -32,6 +35,7 @@ export class Preview {
   private pending: HTMLIFrameElement | undefined;
   private programmatic = 0;
   private generation = 0;
+  private boxDrag: BoxDrag | undefined;
 
   constructor(
     private host: HTMLElement,
@@ -87,6 +91,8 @@ export class Preview {
     const style = doc.createElement("style");
     style.textContent = PREVIEW_CSS;
     doc.head?.append(style);
+    // keeps the selected box across reloads (it is found again by its data-src)
+    this.boxDrag = new BoxDrag(doc, this.hooks.boxes, this.boxDrag?.selectedSrc);
     doc.addEventListener("click", (e) => {
       const el = (e.target as Element | null)?.closest?.("[data-src]");
       const src = parseSrc(el?.getAttribute("data-src"));
