@@ -56,11 +56,11 @@ describe("slot assignment", () => {
 
 describe("styles", () => {
   it("paragraph attrs and char styles", async () => {
-    const d = await compile("# T\n\nlead text {.lead}\n\n:accent[x] 注意:This\n");
+    const d = await compile("# T\n\nlead text {.lead}\n\n:accent[x] Note:This\n");
     const body = d.slides[0]!.slots[1]!.html;
     expect(body).toContain('<p class="ps-lead">lead text</p>');
     expect(body).toContain('<span class="cs-accent">x</span>');
-    expect(body).toContain("注意:This");
+    expect(body).toContain("Note:This");
   });
   it("slide token overrides go to the slide layer", async () => {
     const d = await compile('::slide{color-accent="#f00"}\n\n# T\n');

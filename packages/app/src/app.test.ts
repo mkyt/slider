@@ -64,7 +64,7 @@ describe("completion", () => {
   it("paragraph and char styles; nothing in the frontmatter or after a bare colon", () => {
     expect(complete("text {.|")).toEqual(["lead", "small"]);
     expect(complete("text :ac|")).toEqual(["accent", "mark", "quote"]);
-    expect(complete("注意:|")).toBeNull();
+    expect(complete("Note:|")).toBeNull();
     expect(complete("---\ntheme: x\n::sl|\n---\n")).toBeNull();
   });
   it("layoutAt stops at the slide break", () => {

@@ -203,7 +203,7 @@ params:
 Calls: `:::quote{by="Alan Kay"}` … `:::` (block), `::name{...}` (no content), `:name[label]{...}` (inline).
 The template syntax is only `{{var}}`, `{{#each list}}…{{/each}}` (`this` / `@index` / `@number` / `@first` / `@last`), `{{#if x}}…{{else}}…{{/if}}` and `{{children}}` (no computation).
 
-Built-in component: `::agenda` (table of contents; `title` param, default "目次", i.e. "Contents" in Japanese — pass `title=Contents` for English).
+Built-in component: `::agenda` (table of contents; `title` param, default "Contents"; e.g. `::agenda{title=目次}` for another language).
 
 ## Reserved names (not usable for components or plugins)
 

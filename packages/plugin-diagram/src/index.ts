@@ -2,10 +2,10 @@
  * plugin-diagram: SmartArt-like diagrams from a bullet list (design §7.2).
  *
  *   :::diagram{type=process steps}
- *   - 収集
- *     ログを集める
- *   - 解析
- *   - 報告
+ *   - Collect
+ *     gather the logs
+ *   - Analyze
+ *   - Report
  *   :::
  *
  * Each top-level list item is a node: the first line is the label, the rest (following lines,

@@ -364,7 +364,7 @@ User-defined directives written in Markdown. Their features are **only variables
 <!-- components/agenda.md -->
 ---
 params:
-  title: { default: "目次" }
+  title: { default: "Contents" }
 ---
 # {{title}}
 
@@ -422,7 +422,7 @@ Caption (optional)
 - Expanded **per slide** (because state differs per slide), before slot assignment (so a component can output a heading = title). Nested calls are fine; self-expansion is a `component-cycle` error
 - Positions of the expansion map to the call site, and the GUI treats it as atomic. Relative image URLs in the output are relative to the deck
 - Highlighting the current position in a table of contents is done in theme CSS (`li[data-state=current]` etc.)
-- Built-in: `agenda` (`title` param, default "目次" — "Contents" in Japanese)
+- Built-in: `agenda` (`title` param, default "Contents")
 
 ### 4.3 Insert rules
 
@@ -813,7 +813,7 @@ slider/
   themes/
     minimal/           # built-in theme (workspace package @slider/theme-minimal)
   examples/
-    demo.md            # golden deck with math, Japanese text, fit, images and diagrams
+    demo.md            # golden deck with math, CJK text, fit, images and diagrams
   scripts/             # pack.mjs / smoke.mjs / version.mjs (release)
   README.md / README.ja.md / HACKING.md / CHANGELOG.md / LICENSE
   docs/                # design.md, themes.md, plugins.md, distribution.md, releasing.md

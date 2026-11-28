@@ -8,7 +8,7 @@ size: 16:9
 insert:
   - before: { layout: section }
     slide: { layout: agenda }
-    body: "::agenda{title=Contents}"
+    body: "::agenda"
 ---
 
 ::slide{layout=title}

@@ -11,24 +11,24 @@ const body = (d: Awaited<ReturnType<typeof compile>>, i = 0) => d.slides[i]!.slo
 
 describe("plugin-diagram", () => {
   it("turns list items into nodes: first line = label, rest = body", async () => {
-    const d = await compile("# T\n\n:::diagram{type=process}\n- 収集 **速く**\n  ログを集める\n\n  - 詳細\n- 解析\n- 報告 {.x}\n:::\n");
+    const d = await compile("# T\n\n:::diagram{type=process}\n- Collect **fast**\n  gather the logs\n\n  - details\n- Analyze\n- Report {.x}\n:::\n");
     const html = body(d);
     expect(html).toContain('<div class="dg dg-process" data-edges="0>1 1>2" data-dir="row" style="--dg-count: 3">');
-    expect(html).toContain('<div class="dg-node" data-index="0" data-level="1" data-palette="1"><div class="dg-label">収集 <strong>速く</strong></div>');
-    expect(html).toMatch(/<div class="dg-body"><p>ログを集める<\/p>\s*<ul>\s*<li>詳細<\/li>/);
-    expect(html).toContain('<div class="dg-node x" data-index="2" data-level="1" data-palette="3"><div class="dg-label">報告</div></div>');
+    expect(html).toContain('<div class="dg-node" data-index="0" data-level="1" data-palette="1"><div class="dg-label">Collect <strong>fast</strong></div>');
+    expect(html).toMatch(/<div class="dg-body"><p>gather the logs<\/p>\s*<ul>\s*<li>details<\/li>/);
+    expect(html).toContain('<div class="dg-node x" data-index="2" data-level="1" data-palette="3"><div class="dg-label">Report</div></div>');
     expect(d.diagnostics).toEqual([]);
     expect(d.plugins).toEqual([{ name: "diagram", client: expect.stringMatching(/client\.js$/) }]);
     expect(d.css).toMatch(/@layer plugin \{[\s\S]*\.dg-process/);
   });
 
   it("cards and matrix set their grid; matrix axis labels", async () => {
-    const d = await compile("# T\n\n:::diagram{type=cards}\n- a\n- b\n- c\n- d\n- e\n:::\n\n---\n\n# U\n\n:::diagram{type=matrix x=\"重要度 →\" y=緊急度}\n- a\n- b\n- c\n- d\n:::\n");
+    const d = await compile("# T\n\n:::diagram{type=cards}\n- a\n- b\n- c\n- d\n- e\n:::\n\n---\n\n# U\n\n:::diagram{type=matrix x=\"Importance →\" y=Urgency}\n- a\n- b\n- c\n- d\n:::\n");
     expect(body(d)).toContain('style="--dg-count: 5; --dg-cols: 3; --dg-rows: 2"');
     const m = body(d, 1);
     expect(m).toContain('data-axis-x="" data-axis-y=""');
     expect(m).toContain("--dg-cols: 2; --dg-rows: 2; --dg-axis-row: 3");
-    expect(m).toContain('<div class="dg-axis dg-axis-x">重要度 →</div><div class="dg-axis dg-axis-y">緊急度</div>');
+    expect(m).toContain('<div class="dg-axis dg-axis-x">Importance →</div><div class="dg-axis dg-axis-y">Urgency</div>');
     expect(m).not.toContain("data-edges");
   });
 

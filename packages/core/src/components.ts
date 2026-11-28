@@ -192,7 +192,7 @@ export async function expandComponents(parent: Parent, env: ExpandEnv, stack: st
 
 function lookupComponent(d: Directive, env: ExpandEnv): ComponentDef | undefined {
   if (env.reserved.has(d.name)) return undefined;
-  // `注意:This` is not a call: a text directive needs a label or attributes
+  // `Note:This` is not a call: a text directive needs a label or attributes
   if (d.type === "textDirective" && d.children.length === 0 && Object.keys(d.attributes ?? {}).length === 0) return undefined;
   const def = env.registry.get(d.name);
   if (def && env.pluginDirectives.has(d.name) && !env.warned.has(d.name)) {

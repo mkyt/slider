@@ -1,12 +1,12 @@
 ---
 theme: minimal
-title: slider デモ
+title: slider demo
 author: slider
 date: 2026-11-28
 size: 16:9
 math:
   macros: { "\\R": "\\mathbb{R}" }
-# 各セクションの前に目次を自動挿入する(組み込みの agenda コンポーネント)
+# Insert a table of contents before every section (the built-in agenda component)
 insert:
   - before: { layout: section }
     slide: { layout: agenda }
@@ -17,33 +17,33 @@ insert:
 
 # {{title}}
 
-## Markdown で書いて、Chromium で描いて、PDF と PNG に書き出す
+## Write in Markdown, render in Chromium, export to PDF and PNG
 
 ---
 
-::slide{layout=section toc="書き方"}
+::slide{layout=section toc="Writing"}
 
-# 本文・数式・自動縮小
-
----
-
-# レイアウト省略時は content
-
-本文はテーマの `body` スタイルで描画されます。:accent[文字スタイル] や :mark[マーカー] は名前で参照します。
-
-段落スタイルは段落末尾に書きます。 {.lead}
-
-- 構造は本体、見た目はテーマ
-- 欠けていても壊れない(警告とフォールバック)
-- 描画パスは 1 本
-
-::notes[発表者ノートはここに書く。描画されない。]
+# Text, math and shrinking
 
 ---
 
-# 数式(KaTeX)
+# Without a layout, a slide is content
 
-インライン数式 $e^{i\pi} + 1 = 0$ と、ディスプレイ数式:
+Body text is drawn with the theme's `body` style. :accent[Character styles] and :mark[highlights] are referred to by name.
+
+A paragraph style goes at the end of the paragraph. {.lead}
+
+- Structure in the deck, looks in the theme
+- Missing pieces do not break anything (warning and fallback)
+- One rendering path
+
+::notes[Speaker notes go here. They are not drawn on the slide.]
+
+---
+
+# Math (KaTeX)
+
+Inline math $e^{i\pi} + 1 = 0$ and display math:
 
 $$
 \int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi},
@@ -51,59 +51,59 @@ $$
 f : \R^n \to \R,\quad \nabla f(x) = \left(\frac{\partial f}{\partial x_1}, \dots, \frac{\partial f}{\partial x_n}\right)
 $$
 
-ベイズの定理 $P(A \mid B) = \dfrac{P(B \mid A)\,P(A)}{P(B)}$ も本文中に書けます。
+Bayes' theorem $P(A \mid B) = \dfrac{P(B \mid A)\,P(A)}{P(B)}$ works inside body text too.
 
 ---
 
-# はみ出す本文は自動で縮小される(fit)
+# Overflowing text is shrunk automatically (fit)
 
-日本語の組版はブラウザ標準の範囲で行います。`word-break: auto-phrase` によって文節の途中で改行されにくくなり、見出しは `text-wrap: balance` で行の長さが揃います。
+Typesetting stays within what browsers do. Headings use `text-wrap: balance` for even line lengths, and CJK text such as 日本語の組版 uses the bundled Noto Sans JP with `word-break: auto-phrase`.
 
-- 一つ目の項目。スライドの本文がスロットに収まらないとき、renderer はスケール変数を二分探索します
-- 二つ目の項目。スケールは 0.05 刻みに量子化され、計測誤差によるちらつきを防ぎます
-- 三つ目の項目。下限(`min-scale`)でも収まらなければ警告を出します
-- 四つ目の項目。`fit-group` を指定したスロットは、デッキ内で同じスケールに揃えられます
-  - ネストした項目もまとめて縮小されます
-  - em 単位で指定した余白も一緒に縮みます
-- 五つ目の項目。計測は `visibility: hidden` でレイアウトされた全スライドに対して行います
-- 六つ目の項目。fit の結果は `fit-report.json` に書き出されます
+- The first item. When the body does not fit its slot, the renderer binary-searches a scale variable
+- The second item. Scales are quantized to steps of 0.05, which avoids flicker from measurement noise
+- The third item. If the text still overflows at the lower bound (`min-scale`), a warning is shown
+- The fourth item. Slots with `fit-group` get the same scale across the deck
+  - Nested items shrink along with the rest
+  - Spacing given in em shrinks too
+- The fifth item. Every slide is measured while laid out under `visibility: hidden`
+- The sixth item. The fit results are written to `fit-report.json`
 
-最後の段落。ここまでが 1 枚のスライドに収まっていれば fit が効いています。 {.lead}
+The last paragraph. If everything up to here fits on one slide, fit is working. {.lead}
 
 ---
 
-::slide{layout=section toc="レイアウトと拡張"}
+::slide{layout=section toc="Layouts and plugins"}
 
-# レイアウトとプラグイン
+# Layouts and plugins
 
 ---
 
 ::slide{layout=two-col ratio=1:1}
 
-# 画像と 2 段組
+# Images and two columns
 
 :::left
-左の段は既定スロット。`:::right` で右の段を指定します。
+The left column is the default slot. `:::right` fills the right column.
 
-- 画像はデッキからの相対パス
-- `img.decode()` を待ってから fit
-- PDF ではベクタのまま埋め込まれます
+- Image paths are relative to the deck
+- Fit waits for `img.decode()`
+- PDFs embed images as vectors
 :::
 
 :::right
-![パイプライン](assets/pipeline.svg)
+![Pipeline](assets/pipeline.svg)
 :::
 
 ---
 
 ::slide{layout=two-col ratio=2:1 color-accent="#e11d48"}
 
-# スライド単位のトークン上書き
+# Per-slide token overrides
 
 :::left
-このスライドだけ `color-accent` を上書きしています。:accent[強調色] が変わります。
+This slide alone overrides `color-accent`, so the :accent[accent color] changes.
 
-比率は `ratio=2:1`。12 列グリッドを 8 列と 4 列に分けます。
+The ratio is `ratio=2:1`: the 12-column grid splits into 8 and 4 columns.
 :::
 
 :::right
@@ -114,9 +114,9 @@ $$
 
 ---
 
-# コードハイライト(Shiki)
+# Code highlighting (Shiki)
 
-Shiki の css-variables テーマで、色はテーマのトークンから決まります。
+Shiki's css-variables theme takes its colors from the theme's tokens.
 
 ```ts
 import { definePlugin } from "@slider/core";
@@ -125,7 +125,7 @@ export default definePlugin({
   name: "shout",
   directives: { shout: { kind: "container" } },
   transform: {
-    // プラグインが持つディレクティブを hast に変換する
+    // turn the directive this plugin owns into hast
     directive: async (node, ctx) => h("div.shout", await ctx.toHast(node.children)),
   },
 });
@@ -133,76 +133,76 @@ export default definePlugin({
 
 ---
 
-# 段階表示(steps)
+# Steps
 
 :::steps
-- `:::steps` の中のリスト項目は 1 つずつ現れます
-- → / Space で次の step、← で戻ります
-- 未到達の step も場所は確保される(fit は変わらない)
+- List items inside `:::steps` appear one at a time
+- → / Space for the next step, ← to go back
+- Steps not yet reached keep their space (fit does not change)
 :::
 
 :::step
-`:::step{at=n}` は任意のブロックを n 番目に出します。`p` で発表者ツールが開きます。 {.lead}
+`:::step{at=n}` shows any block at step n. Press `p` for the presenter view. {.lead}
 :::
 
 :::notes
-発表者ノート。発表者ツール(`p`)に表示される。
+Speaker notes, shown in the presenter view (`p`).
 
-- 現在の step と次の位置もプレビューされる
-- タイマーはクリックで一時停止、`r` でリセット
+- The current step and the next position are previewed
+- Click the timer to pause it; `r` resets it
 :::
 
 ---
 
-# 図(diagram)
+# Diagrams
 
 :::diagram{type=process steps}
-- 書く
-  Markdown + ディレクティブ
-- 描く
-  Chromium で描画・fit
-- 書き出す
+- Write
+  Markdown + directives
+- Render
+  drawn and fit in Chromium
+- Export
   HTML / PDF / PNG / PPTX
 :::
 
-箇条書きの 1 行目がラベル、続く行が本文。`steps` でノードが順に現れ、矢印はノードと一緒に出ます。 {.caption}
+The first line of each bullet is the label, the following lines the body. With `steps` the nodes appear in order, and arrows appear with them. {.caption}
 
 ---
 
 ::slide{layout=two-col ratio=1:1}
 
-# カードとマトリクス
+# Cards and matrices
 
 :::diagram{type=cards cols=2}
-- 構造
-  本体が決める
-- 見た目
-  テーマが決める
-- 警告
-  欠けても壊れない
-- 拡張
-  プラグインで
+- Structure
+  decided by the deck
+- Looks
+  decided by the theme
+- Warnings
+  missing pieces do not break
+- Extensions
+  through plugins
 :::
 
 ::::right
-:::diagram{type=matrix x="効果 →" y="手間 →"}
-- 後回し
-- 計画して
-- 片手間で
-- 今すぐ
+:::diagram{type=matrix x="Impact →" y="Effort →"}
+- Later
+- Plan it
+- On the side
+- Now
 :::
 ::::
 ---
 
 ::slide{layout=two-col ratio=1:1}
 
-# 循環と階層
+# Cycles and hierarchies
 
 :::diagram{type=cycle steps}
-- 計画
-- 実行
-- 評価
-- 改善
+- Plan
+- Do
+- Check
+- Act
 :::
 
 ::::right
@@ -232,9 +232,9 @@ flowchart TD
 ::::right
 ```mermaid
 sequenceDiagram
-  エディタ->>dev サーバ: 保存
-  dev サーバ-->>プレビュー: build イベント
-  プレビュー->>プレビュー: 二重バッファで差し替え
+  Editor->>Dev server: save
+  Dev server-->>Preview: build event
+  Preview->>Preview: swap with double buffering
 ```
 ::::
 

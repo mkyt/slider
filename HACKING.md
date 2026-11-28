@@ -50,7 +50,7 @@ packages/
   plugin-mermaid/    ```mermaid (rendered in the browser; the build copies mermaid.min.js into vendor/,
                      mermaid itself is a devDependency)
 themes/minimal/      built-in theme (theme.yaml + extra.css; fonts from fontsource)
-examples/demo.md     golden deck (uses every feature, in Japanese; export it and look after changes)
+examples/demo.md     golden deck (uses every feature, including a CJK sample; export it and look after changes)
 scripts/             pack.mjs (assembles the npm package), smoke.mjs (installs and runs it),
                      version.mjs (version and CHANGELOG)
 CHANGELOG.md         user-visible changes (add to Unreleased)

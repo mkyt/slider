@@ -168,10 +168,10 @@ function ConflictBar({ doc }: { doc: Doc }) {
   return (
     <div class="banner conflict">
       <span>
-        <b>{doc.rel}</b> がエディタの外で変更されました(未保存の編集があります)。
+        <b>{doc.rel}</b>  was changed outside the editor (you have unsaved edits).
       </span>
-      <button onClick={() => s.takeDisk(doc.path)}>ディスクの内容を読み込む</button>
-      <button onClick={() => void s.keepMine(doc.path)}>エディタの内容で上書き</button>
+      <button onClick={() => s.takeDisk(doc.path)}>Load from disk</button>
+      <button onClick={() => void s.keepMine(doc.path)}>Overwrite with editor</button>
     </div>
   );
 }
@@ -239,7 +239,7 @@ function Problems() {
     <div class={`problems${open ? " open" : ""}`}>
       <div class="problems-head" onClick={toggle}>
         <span class="caret">{open ? "▾" : "▸"}</span>
-        <span>問題</span>
+        <span>Problems</span>
         {count("error") > 0 && <span class="count error">{count("error")} errors</span>}
         {count("warning") > 0 && <span class="count warning">{count("warning")} warnings</span>}
         {!count("error") && !count("warning") && <span class="count ok">no problems</span>}
@@ -295,7 +295,7 @@ function Toolbar() {
   const title = typeof s.deck?.meta.title === "string" ? s.deck.meta.title : "slider";
   const total = s.deck?.slides.length ?? 0;
   const doc = s.doc;
-  const status = !doc ? "" : doc.conflict ? "競合" : doc.saving ? "保存中…" : doc.dirty ? "未保存" : "保存済み";
+  const status = !doc ? "" : doc.conflict ? "conflict" : doc.saving ? "saving…" : doc.dirty ? "unsaved" : "saved";
   return (
     <header class="toolbar">
       <span class={`dot${s.connected ? "" : " off"}`} title={s.connected ? "connected" : "disconnected"} />
@@ -306,17 +306,17 @@ function Toolbar() {
         {status}
         {s.lastBuildMs !== undefined ? ` · build ${s.lastBuildMs}ms` : ""}
       </span>
-      <label class="autosave" title="保存すると dev サーバが再コンパイルしてプレビューを更新する">
-        <input type="checkbox" checked={s.autosave} onChange={(e) => s.setAutosave((e.target as HTMLInputElement).checked)} /> 自動保存
+      <label class="autosave" title="Saving makes the dev server recompile and refresh the preview">
+        <input type="checkbox" checked={s.autosave} onChange={(e) => s.setAutosave((e.target as HTMLInputElement).checked)} /> Autosave
       </label>
-      <button onClick={() => doc && void s.save(doc.path)} disabled={!doc?.dirty || !!doc.conflict} title="保存 (⌘S)">
-        保存
+      <button onClick={() => doc && void s.save(doc.path)} disabled={!doc?.dirty || !!doc.conflict} title="Save (⌘S)">
+        Save
       </button>
-      <button onClick={() => openWindow()} title="スライドを別タブで開く">
-        スライド
+      <button onClick={() => openWindow()} title="Open the slides in a new tab">
+        Slides
       </button>
-      <button onClick={() => openWindow("presenter")} title="発表者ツール">
-        発表者ツール
+      <button onClick={() => openWindow("presenter")} title="Presenter view">
+        Presenter
       </button>
     </header>
   );

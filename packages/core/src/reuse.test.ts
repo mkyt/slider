@@ -92,24 +92,24 @@ describe("deck context", () => {
 describe("components", () => {
   it("deck components with params, children and nested calls", async () => {
     const { body, codes } = await deck({
-      "deck.md": "# T\n\n::::callout{title=注意}\n本文 **太字**\n\n:::callout{title=内側}\n入れ子\n:::\n::::\n\n:badge[new]{color=red}\n",
+      "deck.md": "# T\n\n::::callout{title=Note}\nBody **bold**\n\n:::callout{title=Inner}\nNested\n:::\n::::\n\n:badge[new]{color=red}\n",
       "components/callout.md": "---\nparams:\n  title: { required: true }\n---\n:::box{style=callout}\n**{{title}}**\n\n{{children}}\n:::\n",
       "components/badge.md": "---\nparams:\n  color: { default: gray }\n---\n:mark[{{children}}]{data-color={{color}}}\n",
     });
     const html = body(0);
-    expect(html).toContain('<div data-style="callout" class="d-box"><p><strong>注意</strong></p><p>本文 <strong>太字</strong></p>');
-    expect(html).toContain("<strong>内側</strong></p><p>入れ子</p>");
+    expect(html).toContain('<div data-style="callout" class="d-box"><p><strong>Note</strong></p><p>Body <strong>bold</strong></p>');
+    expect(html).toContain("<strong>Inner</strong></p><p>Nested</p>");
     expect(html).toContain('<span data-data-color="red" class="cs-mark">new</span>');
     expect(codes).not.toContain("component-cycle");
   });
   it("drops attributes whose param is unset and puts children inline with {.attrs}", async () => {
     const { body } = await deck({
-      "deck.md": "# T\n\n:::figure{src=a.png x=10}\nキャプション\n:::\n",
+      "deck.md": "# T\n\n:::figure{src=a.png x=10}\nCaption\n:::\n",
       "a.png": "",
       "components/figure.md":
-        "---\nparams:\n  src: { required: true }\n  x: {}\n  y: {}\n  cite: {}\n---\n:::box{x={{x}} y={{y}} style=figure}\n![]({{src}})\n\n{{#if children}}{{children}} {.caption}{{/if}}\n\n{{#if cite}}出典: {{cite}}{{/if}}\n:::\n",
+        "---\nparams:\n  src: { required: true }\n  x: {}\n  y: {}\n  cite: {}\n---\n:::box{x={{x}} y={{y}} style=figure}\n![]({{src}})\n\n{{#if children}}{{children}} {.caption}{{/if}}\n\n{{#if cite}}Source: {{cite}}{{/if}}\n:::\n",
     });
-    expect(body(0)).toBe('<div data-x="10" data-style="figure" class="d-box"><p><img src="/@deck/a.png" alt=""></p><p class="ps-caption">キャプション</p></div>');
+    expect(body(0)).toBe('<div data-x="10" data-style="figure" class="d-box"><p><img src="/@deck/a.png" alt=""></p><p class="ps-caption">Caption</p></div>');
   });
   it("warns about params, cycles and shadowed plugin directives", async () => {
     const shout = definePlugin({ name: "shout", directives: { shout: { kind: "leaf" } }, transform: { directive: () => undefined } });
@@ -169,7 +169,7 @@ describe("insert rules and agenda", () => {
   it("inserts an agenda before each section, highlighting the upcoming one", async () => {
     const { d, codes, body } = await deck({ "deck.md": src });
     expect(d.slides.map((s) => s.layout)).toEqual(["content", "agenda", "section", "agenda", "section"]);
-    expect(d.slides[1]!.slots[0]!.html).toBe("<h1>目次</h1>");
+    expect(d.slides[1]!.slots[0]!.html).toBe("<h1>Contents</h1>");
     expect(body(1)).toBe('<ul>\n<li data-state="current">One</li>\n<li data-state="upcoming">Second</li>\n</ul>');
     expect(body(3)).toContain('<li data-state="done">One</li>\n<li data-state="current">Second</li>');
     expect(d.slides[1]!.source.line).toBe(2);

@@ -1,25 +1,25 @@
-::slide{layout=section toc="再利用"}
+::slide{layout=section toc="Reuse"}
 
-# include・コンポーネント・目次
-
----
-
-# ファイル分割(`::include`)
-
-このセクションは `sections/reuse.md` に書かれ、デッキから `::include{src=sections/reuse.md}` で取り込まれています。
-
-- include 先は `---` を含んでよく、複数スライドに展開されます
-- 相対パスは include 先のファイル基準(画像も)
-- 警告の位置は include 先のファイルと行を指します
+# Includes, components and the table of contents
 
 ---
 
-# コンポーネント
+# Splitting files (`::include`)
 
-`components/quote.md` は Markdown で書いたロジックレスなテンプレートです。
+This section lives in `sections/reuse.md` and is pulled into the deck with `::include{src=sections/reuse.md}`.
+
+- Included files may contain `---` and expand into several slides
+- Relative paths resolve against the included file (images too)
+- Warnings point at the included file and line
+
+---
+
+# Components
+
+`components/quote.md` is a logic-less template written in Markdown.
 
 :::quote{by="Alan Kay"}
 The best way to predict the future is to invent it.
 :::
 
-目次スライドは frontmatter の `insert:` ルールが組み込みの `::agenda` を各セクションの前に挿入したものです。 {.caption}
+The table of contents slides are the built-in `::agenda`, inserted before each section by the `insert:` rule in the frontmatter. {.caption}

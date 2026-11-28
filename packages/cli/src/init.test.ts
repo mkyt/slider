@@ -17,7 +17,7 @@ const tmp = () => (dir = mkdtempSync(path.join(os.tmpdir(), "slider-init-")));
 describe("init", () => {
   it("scaffolds a deck that compiles cleanly", async () => {
     const d = path.join(tmp(), "talk");
-    const res = initProject({ dir: d, title: "発表: その 1", author: "me", date: "2026-12-01" });
+    const res = initProject({ dir: d, title: "Talk: part 1", author: "me", date: "2026-12-01" });
     const rels = res.created.map((f) => path.relative(d, f));
     expect(rels).toEqual(
       expect.arrayContaining(["slides.md", "Makefile", ".gitignore", "components/quote.md", "images/.gitkeep", ".agents/skills/slider-deck/SKILL.md", ".agents/skills/slider-deck/reference.md", "AGENTS.md", "CLAUDE.md", ".claude/skills/slider-deck"]),
@@ -28,7 +28,7 @@ describe("init", () => {
     expect(readFileSync(path.join(d, ".claude/skills/slider-deck/SKILL.md"), "utf8")).toContain("name: slider-deck");
     expect(lstatSync(path.join(d, ".claude/skills/slider-deck")).isSymbolicLink()).toBe(true);
     const md = readFileSync(res.deck, "utf8");
-    expect(md).toMatch(/^---\ntheme: minimal\ntitle: "発表: その 1"\nauthor: me\ndate: 2026-12-01\n/);
+    expect(md).toMatch(/^---\ntheme: minimal\ntitle: "Talk: part 1"\nauthor: me\ndate: 2026-12-01\n/);
     expect(md).not.toContain("%%");
     expect(readFileSync(path.join(d, "Makefile"), "utf8")).toContain("DECK   ?= slides.md");
     const deck = await compileDeck({ ...baseCompileOptions(), file: res.deck });

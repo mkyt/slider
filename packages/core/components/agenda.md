@@ -1,6 +1,6 @@
 ---
 params:
-  title: { default: "目次" }
+  title: { default: "Contents" }
 ---
 # {{title}}
 

@@ -2,7 +2,7 @@ import type { Root, Paragraph, Heading, Text, ListItem } from "mdast";
 import { visit } from "unist-util-visit";
 
 /**
- * Trailing block attributes: `段落テキスト {.lead #id key=value}`.
+ * Trailing block attributes: `paragraph text {.lead #id key=value}`.
  *
  * remark-directive does not cover this, so we handle it here. The attribute
  * block must be the last thing in the paragraph / heading and be preceded by
@@ -10,7 +10,7 @@ import { visit } from "unist-util-visit";
  * `node.data.blockAttrs` and consumed later by the slide compiler.
  *
  * In a list item, attributes on its *first* paragraph belong to the item (`<li>`):
- * `- 項目 {data-state=current}`. (In tight lists the paragraph has no element of its own.)
+ * `- item {data-state=current}`. (In tight lists the paragraph has no element of its own.)
  */
 
 export interface BlockAttrs {

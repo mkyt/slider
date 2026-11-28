@@ -799,7 +799,7 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
       const d = node as TextDirective;
       const hasAttrs = d.attributes && Object.keys(d.attributes).length > 0;
       if (!declined && !charStyles[d.name] && d.children.length === 0 && !hasAttrs && parent && index !== undefined) {
-        // `注意:This` — not meant as a directive; restore the text
+        // `Note:This` — not meant as a directive; restore the text
         parent.children.splice(index, 1, { type: "text", value: `:${d.name}` } as Text as never);
         return [SKIP, index];
       }
