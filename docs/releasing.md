@@ -29,7 +29,7 @@ pnpm release:smoke                  # add -- --no-render to skip the checks that
 
 # 4. Record and publish
 git commit -am "Release x.y.z" && git tag vx.y.z
-npm publish release/<name>-<version>.tgz        # npm login first; scoped names need --access public
+npm publish ./release/<name>-<version>.tgz      # npm login first; scoped names need --access public
 git push && git push --tags
 ```
 
@@ -55,6 +55,8 @@ git push && git push --tags
 
 ## Pitfalls
 
+- Write the tarball path with `./` (`npm publish ./release/…tgz`). Without it npm reads `release/x.tgz` as a GitHub `user/repo` shorthand and fails with a git error
+- With 2FA by passkey (no one-time codes), `npm publish` prints a URL and waits until you sign in in the browser; it needs a terminal (a non-interactive run fails with `EOTP`)
 - npm does **not bundle packages listed in `bundleDependencies` unless they are also in `dependencies`** (the tarball ends up nearly empty). pack lists the internal packages in both
 - If the `package.json` next to a deck says `"type": "commonjs"` (the default of `npm init -y`), a `.js` plugin is loaded as CommonJS and fails. Use the `.mjs` extension for plugins (as `slider init --plugin` does)
 - Running `pnpm --filter … deploy --prod` inside the repository prunes the root node_modules to production dependencies. Measure sizes in the smoke test's temporary directory instead
