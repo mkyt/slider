@@ -15,7 +15,7 @@ import type { Root, RootContent, Heading, Text, PhrasingContent, Definition, Nod
 import type { ContainerDirective, LeafDirective, TextDirective } from "mdast-util-directive";
 import type { Element, ElementContent, Root as HastRoot, Properties } from "hast";
 
-import { remarkBlockAttrs, type BlockAttrs } from "./block-attrs.js";
+import { remarkBlockAttrs, remarkHardBreaks, type BlockAttrs } from "./block-attrs.js";
 import {
   LAYOUTS,
   ALL_SLOT_NAMES,
@@ -131,6 +131,8 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   const processor = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).use(remarkGfm).use(remarkDirective);
   for (const a of registry.active) for (const r of a.plugin.remark ?? []) processor.use(r as never);
   processor.use(remarkBlockAttrs);
+  // line breaks inside paragraphs are kept unless the deck says `breaks: false` (design §2.1)
+  if (meta.breaks !== false) processor.use(remarkHardBreaks);
   const parseMd = async (src: string) => (await processor.run(processor.parse(src), src)) as Root;
   const sources = new Map<string, string>([[file, source]]);
   const tree = await parseMd(source);

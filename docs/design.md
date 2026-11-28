@@ -70,6 +70,11 @@ Body text. :accent[A character style].
 A paragraph style {.lead}
 ```
 
+- **Line breaks are kept** (`breaks`, default `true`): a line break inside a paragraph is a line break on the slide (a soft break becomes `<br>`), as in Marp and most slide tools. `breaks: false` in the frontmatter gives CommonMark (lines are joined)
+  - Why: slide text is written line by line, and in Japanese a joined soft break shows as a space (「。 いつも」; Chromium does not drop segment breaks between CJK characters). Seen when porting a Marp deck: 50 lines needed a trailing `\`
+  - Attribute blocks on the line after a paragraph (`text` ⏎ `{.lead}`) still work (attributes are read before the conversion). Diagram list items keep "first line = label" (the diagram plugin splits at a soft or hard break)
+  - Rejected: keeping CommonMark as the default (every converted deck needs `\` on most lines, and wrapping prose by hand in a slide is rare); removing only soft breaks between CJK characters (still joins lines the author broke on purpose)
+
 ### 2.2 Slides
 
 - Separator: `---` after the frontmatter (only `---` in the source; `***` and others do not count)

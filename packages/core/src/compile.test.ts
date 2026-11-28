@@ -191,6 +191,19 @@ describe("reference definitions", () => {
   });
 });
 
+describe("line breaks", () => {
+  it("keeps line breaks inside a paragraph by default", async () => {
+    const d = await compile("# T\n\none\ntwo\n{.lead}\n");
+    const body = d.slides[0]!.slots[1]!.html;
+    expect(body).toContain("one<br>\ntwo");
+    expect(body).toContain('class="ps-lead"');
+  });
+  it("breaks: false joins lines as in CommonMark", async () => {
+    const d = await compile("---\nbreaks: false\n---\n\n# T\n\none\ntwo\n");
+    expect(d.slides[0]!.slots[1]!.html).not.toContain("<br>");
+  });
+});
+
 describe("unread attribute blocks", () => {
   const codes = async (src: string) => (await compile(src)).diagnostics.filter((x) => x.code === "block-attrs").map((x) => x.message);
   it("warns when there is no space before {", async () => {

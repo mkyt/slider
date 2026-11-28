@@ -6,6 +6,10 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ## [Unreleased]
 
+### Changed
+
+- **Line breaks inside a paragraph are kept** (`breaks: true` is the default): each line of a paragraph is a line on the slide, as in Marp. Before, lines were joined as in CommonMark, which in Japanese left a visible space at every line end. `breaks: false` in the frontmatter restores the old behavior
+
 ### Added
 
 - **Placing figures with `:::box`**: `:::box{x=1120 y=360 w=640}` places its content (typically one image, which then fills the box) anywhere on the slide in logical px or `%`, outside slot assignment. `anchor` (`top-left` … `bottom-right`, `center`), `frame` (`content` / `slide` / `slot:<name>`), grid cells (`col=8..12 row=2..5`), `z` (negative = behind the text), `h` with `fit=shrink` (text) or `fit=contain|cover|fill` (an image)

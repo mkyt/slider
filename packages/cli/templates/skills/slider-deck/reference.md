@@ -11,6 +11,7 @@ title: Talk title           # referred to as {{title}}; other keys work the same
 author: Name
 date: 2026-12-01
 size: 16:9                  # 16:9 (1920×1080) / 4:3 (1440×1080)
+breaks: false               # join the lines of a paragraph (CommonMark). Default: each line break is kept
 plugins: [./plugins/x.mjs]  # extra plugins. The built-ins (math, highlight, diagram, mermaid) are on by default
 tokens:                     # deck-wide token overrides (same names as the theme's tokens)
   color-accent: "#e11d48"

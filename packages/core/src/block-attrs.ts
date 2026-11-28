@@ -100,3 +100,23 @@ export function remarkBlockAttrs() {
     });
   };
 }
+
+/**
+ * Line breaks inside a paragraph are kept (`breaks`, design §2.1): a soft line break becomes a
+ * hard one. Runs after `remarkBlockAttrs`, so attributes on the line after a paragraph still work.
+ */
+export function remarkHardBreaks() {
+  return (tree: Root) => {
+    visit(tree, "text", (node: Text, index, parent) => {
+      if (!parent || index === undefined || !node.value.includes("\n")) return;
+      const parts = node.value.split(/\r?\n/);
+      const out: (Text | { type: "break" })[] = [];
+      parts.forEach((value, i) => {
+        if (i > 0) out.push({ type: "break" });
+        if (value) out.push({ type: "text", value });
+      });
+      (parent.children as unknown[]).splice(index, 1, ...out);
+      return index + out.length;
+    });
+  };
+}

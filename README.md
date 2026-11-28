@@ -114,6 +114,7 @@ make help                  # other targets
 | slide break | a line with only `---` |
 | layout | `::slide{layout=two-col ratio=2:1}` (at the top of the slide) |
 | slot | `:::right` … `:::` (the first heading goes to the title automatically) |
+| line break | a line break (kept as is; `breaks: false` in the frontmatter joins lines) |
 | paragraph / character style | `Paragraph {.lead}` / `:accent[emphasis]` |
 | speaker notes | `::notes[...]` / `:::notes` … `:::` |
 | step-by-step reveal | `:::steps` + a list, `:::step{at=2}` |

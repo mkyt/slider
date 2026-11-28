@@ -27,6 +27,7 @@ The syntax is in [reference.md](reference.md). This file covers the workflow and
 
 - Make the title (the first heading) **a sentence that states the message** ("Caching cut p95 latency by 40%", not "Results")
 - The body holds only the support for the message. Bullets: **3–5 items, 1–2 lines each**. At most one level of nesting
+- A line break inside a paragraph is a line break on the slide (no trailing `\` or two spaces needed). Do not wrap long lines by hand; let the slot wrap them
 - Paragraphs: 2–3 sentences. Move long explanations to `::notes[...]` / `:::notes` (speaker notes)
 - The key sentence gets the paragraph style `{.lead}`; sources and side notes `{.caption}`
 
