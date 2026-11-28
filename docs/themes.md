@@ -147,7 +147,7 @@ The left and right columns of `two-col` / `compare` are always computed from `ra
 |---|---|
 | `type` | `page-number` / `text` |
 | `frame` | `slide` (relative to the whole slide) / `content` (relative to the area inside the margins) |
-| `anchor` | `top-left` / `top-right` / `bottom-left` / `bottom-right` / `center` etc. |
+| `anchor` | `top-left` / `top` / `top-right` / `left` / `center` / `right` / `bottom-left` / `bottom` / `bottom-right` (`bottom-center` etc. are aliases). An unknown value gives a `theme-anchor` warning when the theme is loaded and uses `top-left` |
 | `x` / `y` | offset from the anchor (logical px; negative values move inward from the right / bottom) |
 | `style` | paragraph style |
 | `content` | contents of a `text` element (a template: `{{section.title}}`, `{{title}}` etc.) |

@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import type { AssetMap, Diagnostic } from "./types.js";
+import { ANCHOR_NAMES, readAnchor } from "./anchor.js";
 import { cssWithAssets, registerAsset, type AssetSink } from "./css-assets.js";
 
 // ---------------------------------------------------------------------------
@@ -163,6 +164,16 @@ export function loadTheme(dir: string, diagnostics: Diagnostic[]): LoadedTheme {
     // fall back to an empty theme so the deck still renders
     return { theme: ThemeSchema.parse({ name: path.basename(dir) }), dir, file };
   }
+  parsed.data.master.elements.forEach((el, i) => {
+    if (readAnchor(el.anchor)) return;
+    diagnostics.push({
+      severity: "warning",
+      code: "theme-anchor",
+      message: `${file}: master.elements.${i}: unknown anchor "${el.anchor}" (${ANCHOR_NAMES}); using top-left`,
+      source: { file },
+    });
+    el.anchor = "top-left";
+  });
   return { theme: parsed.data, dir, file };
 }
 

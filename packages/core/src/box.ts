@@ -2,6 +2,7 @@ import type { RootContent } from "mdast";
 import type { ContainerDirective } from "mdast-util-directive";
 import type { Properties } from "hast";
 import { parseRange } from "./theme.js";
+import { ANCHOR_NAMES, readAnchor, type Anchor } from "./anchor.js";
 import type { DeckGrid, GridArea } from "./types.js";
 
 /**
@@ -59,11 +60,11 @@ export interface BoxSpec {
   extra: Record<string, string>;
 }
 
-export type Anchor = [v: "top" | "center" | "bottom", h: "left" | "center" | "right"];
+export type { Anchor } from "./anchor.js";
+export { parseAnchor } from "./anchor.js";
 
 const PLACEMENT = ["x", "y", "anchor", "frame", "col", "row", "reserve", "wrap"];
 const KNOWN = new Set([...PLACEMENT, "w", "h", "z", "fit", "gap", "shape", "target", "overlap", "style", "id", "class"]);
-const ANCHORS = new Set(["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"]);
 const SPACE_NAMES: Record<string, string> = { s: "var(--space-s)", m: "var(--space-m)", l: "var(--space-l)" };
 
 /**
@@ -135,8 +136,9 @@ export function parseBox(attrs: Record<string, string | null | undefined> | null
   spec.h = len("h", false);
 
   if ("anchor" in a) {
-    if (ANCHORS.has(a.anchor!)) spec.anchor = parseAnchor(a.anchor!);
-    else warn(`box: unknown anchor "${a.anchor}" (top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right)`);
+    const anchor = readAnchor(a.anchor!);
+    if (anchor) spec.anchor = anchor;
+    else warn(`box: unknown anchor "${a.anchor}" (${ANCHOR_NAMES}); using top-left`);
   }
 
   if ("frame" in a) {
@@ -171,9 +173,7 @@ export function parseBox(attrs: Record<string, string | null | undefined> | null
       spec.side = a.wrap;
       if ("x" in a) warn("box: `x` is ignored with `wrap` (the box sits at the slot's edge)");
       if ("col" in a || "row" in a || "frame" in a) warn("box: `col` / `row` / `frame` are ignored with `wrap` (use `target`)");
-      if (spec.anchor[0] === "center" || spec.anchor[1] !== "left") {
-        if ("anchor" in a && a.anchor !== "top" && a.anchor !== "bottom") warn(`box: with \`wrap\`, anchor is top or bottom; "${a.anchor}" ignored`);
-      }
+      if (spec.anchor[0] === "center" || spec.anchor[1] === "right") warn(`box: with \`wrap\`, anchor is top or bottom; "${a.anchor}" ignored`);
       spec.anchor = [spec.anchor[0] === "bottom" ? "bottom" : "top", "left"];
       if (spec.y.unit === "%" || spec.y.n < 0) {
         warn("box: with `wrap`, `y` is a non-negative distance in logical px from the slot's top (bottom with anchor=bottom)");
@@ -237,20 +237,6 @@ export function parseBox(attrs: Record<string, string | null | undefined> | null
   }
   if (!placed && (spec.z !== undefined)) warn("box: `z` only applies to a placed box (give x / y, col / row, ...)");
   return spec;
-}
-
-export function parseAnchor(anchor: string): Anchor {
-  if (anchor === "center") return ["center", "center"];
-  const parts = anchor.split("-");
-  let v: Anchor[0] = "top";
-  let hz: Anchor[1] = "left";
-  for (const p of parts) {
-    if (p === "top" || p === "bottom") v = p;
-    else if (p === "left" || p === "right") hz = p;
-  }
-  if (parts.length === 1 && (parts[0] === "top" || parts[0] === "bottom")) hz = "center";
-  if (parts.length === 1 && (parts[0] === "left" || parts[0] === "right")) v = "center";
-  return [v, hz];
 }
 
 const css = (l: Len, sign = 1) => `${sign * l.n}${l.unit}`;

@@ -103,6 +103,8 @@ describe("box editing", () => {
       expect(rectFromPlace(p.x, p.y, r, frame, anchor)).toEqual({ left: 600, top: 300 });
     }
     expect(placeFromRect(r, frame, parseAnchor("bottom-right"))).toEqual({ x: -200, y: -100 });
+    expect(parseAnchor("bottom-center")).toEqual(parseAnchor("bottom"));
+    expect(parseAnchor("middle")).toEqual(["top", "left"]);
     expect(placeFromRect(r, frame, parseAnchor("center"))).toEqual({ x: 200, y: 100 });
   });
   it("rounds to 8px (or 0.5%), exact when snapped", () => {

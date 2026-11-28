@@ -4,6 +4,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { compileDeck } from "./compile.js";
 import { parseBox, placeCss, parseAnchor } from "./box.js";
+import { loadTheme } from "./theme.js";
+import type { Diagnostic } from "./types.js";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 const builtinThemes = { minimal: path.join(root, "themes/minimal") };
@@ -17,6 +19,34 @@ async function deck(md: string) {
   const slide = (i: number) => d.html.split("<section").slice(1)[i] ?? "";
   return { d, slide, codes: d.diagnostics.map((x) => x.code), messages: d.diagnostics.map((x) => x.message) };
 }
+
+describe("anchors", () => {
+  it("accept spelled-out centers and either order as aliases", () => {
+    expect(parseAnchor("bottom-center")).toEqual(["bottom", "center"]);
+    expect(parseAnchor("bottom")).toEqual(["bottom", "center"]);
+    expect(parseAnchor("center-left")).toEqual(["center", "left"]);
+    expect(parseAnchor("left-top")).toEqual(["top", "left"]);
+    expect(parseAnchor("center-center")).toEqual(["center", "center"]);
+    for (const bad of ["middle", "top-bottom", "left-right", "top-left-x", ""]) expect(parseAnchor(bad)).toEqual(["top", "left"]);
+    const warns: string[] = [];
+    expect(parseBox({ x: "0", anchor: "top-center" }, grid, (m) => warns.push(m)).anchor).toEqual(["top", "center"]);
+    expect(parseBox({ wrap: "left", anchor: "bottom-center" }, grid, (m) => warns.push(m)).anchor).toEqual(["bottom", "left"]);
+    expect(warns).toEqual([]);
+  });
+  it("a theme master element with an unknown anchor warns at load and falls back to top-left", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "slider-theme-"));
+    writeFileSync(
+      path.join(dir, "theme.yaml"),
+      "name: t\nmaster:\n  elements:\n    - { type: text, anchor: bottom-center, content: a }\n    - { type: text, anchor: bottom-middle, content: b }\n",
+    );
+    const diagnostics: Diagnostic[] = [];
+    const { theme } = loadTheme(dir, diagnostics);
+    expect(theme.master.elements.map((e) => e.anchor)).toEqual(["bottom-center", "top-left"]);
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toMatchObject({ severity: "warning", code: "theme-anchor" });
+    expect(diagnostics[0]!.message).toMatch(/master\.elements\.1: unknown anchor "bottom-middle"/);
+  });
+});
 
 describe("parseBox", () => {
   it("placement attributes make a placed overlay; none make a flow container", () => {

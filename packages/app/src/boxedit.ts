@@ -120,20 +120,19 @@ export function parseLen(s: string | undefined): Len | undefined {
   return m ? { n: Number(m[1]), unit: (m[2] as Unit | undefined) ?? "px" } : undefined;
 }
 
-/** Same reading as the core's `parseAnchor` (unknown values → top-left). */
+/** Same reading as the core's `parseAnchor` (aliases like `bottom-center` too; unknown values → top-left). */
 export function parseAnchor(s: string | undefined): Anchor {
-  if (!s) return ["top", "left"];
-  if (s === "center") return ["center", "center"];
-  const parts = s.split("-");
-  let v: Anchor[0] = "top";
-  let h: Anchor[1] = "left";
-  for (const p of parts) {
-    if (p === "top" || p === "bottom") v = p;
-    else if (p === "left" || p === "right") h = p;
-  }
-  if (parts.length === 1 && (parts[0] === "top" || parts[0] === "bottom")) h = "center";
-  if (parts.length === 1 && (parts[0] === "left" || parts[0] === "right")) v = "center";
-  return [v, h];
+  const parts = (s ?? "").trim().toLowerCase().split("-");
+  let v: Anchor[0] | undefined;
+  let h: Anchor[1] | undefined;
+  const ok =
+    parts.length <= 2 &&
+    parts.every((p) => {
+      if (p === "top" || p === "bottom") return v ? false : ((v = p), true);
+      if (p === "left" || p === "right") return h ? false : ((h = p), true);
+      return p === "center";
+    });
+  return ok ? [v ?? "center", h ?? "center"] : ["top", "left"];
 }
 
 const axisPos = (a: "start" | "center" | "end", start: number, size: number, frame: number) =>

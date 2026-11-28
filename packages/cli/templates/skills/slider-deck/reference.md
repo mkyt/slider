@@ -192,7 +192,7 @@ Source: … {.caption}
 
 - A box with a placement attribute (`x y anchor frame col row reserve wrap`) leaves the flow and is drawn at that position. A box holding only an image: the image fills the box width (with `h` too: `fit=contain` (default) / `cover` / `fill`)
 - `x y w h`: logical px (the slide is 1920×1080 for 16:9, 1440×1080 for 4:3) or `%` of the frame. Without `h` the height follows the content
-- `anchor=top-left` (default) / `top` / `top-right` / `left` / `center` / `right` / `bottom-left` / `bottom` / `bottom-right`: `x y` are offsets from that point (`anchor=bottom-right x=-40 y=-40` = 40px in from the corner)
+- `anchor=top-left` (default) / `top` / `top-right` / `left` / `center` / `right` / `bottom-left` / `bottom` / `bottom-right`: `x y` are offsets from that point (`anchor=bottom-right x=-40 y=-40` = 40px in from the corner; `bottom-center` etc. also work)
 - `frame=content` (default; inside the margins) / `slide` (whole slide, for bleeds) / `slot:<name>`
 - Grid cells instead of px: `col=8..12 row=2..5` (12×6 grid by default; `row=2` without an end = height follows the content)
 - `z=-1` puts the box behind the text; otherwise later boxes are on top

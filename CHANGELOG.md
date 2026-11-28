@@ -16,6 +16,10 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 - **Image shorthand**: `![](fig.png){x=1120 y=360 w=640}` — an image alone in its paragraph with box attributes is a box around it (`{w=50%}` alone sizes the image in the flow)
 - **Dragging boxes in the editor** (`slider dev --edit`): placed boxes in the preview can be moved and resized; the box's attributes in the source are rewritten (`x y w h` in logical px rounded to 8px, or `%` when written in `%`; grid boxes get `col` / `row`; `wrap` boxes move vertically and switch sides). Smart guides snap to the slide, the content area, slots, grid lines and other boxes (Alt: no snapping, Escape: cancel). The edit is undoable in the editor (⌘Z)
 
+### Fixed
+
+- **Anchors**: `bottom-center`, `top-center`, `center-left`, `center-right` (and either order, e.g. `left-top`) are accepted as aliases. Before, a theme master element with `anchor: bottom-center` was silently placed bottom-left. An unknown anchor in a theme's `master.elements` now gives a `theme-anchor` warning when the theme is loaded (boxes already warned)
+
 ## [0.1.1] - 2026-11-29
 
 ### Changed

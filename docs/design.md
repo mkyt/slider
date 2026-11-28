@@ -148,7 +148,7 @@ An annotation (no row end → the height follows the content)
 | Attribute | Meaning |
 |---|---|
 | `x y w h` | logical px (default) or `%`. Without `h`, the height follows the content |
-| `anchor` | reference point: `top-left` (default) / `center` / `bottom-right` etc. `x y` are offsets from it |
+| `anchor` | reference point: `top-left` (default) / `top` / `top-right` / `left` / `center` / `right` / `bottom-left` / `bottom` / `bottom-right`. `x y` are offsets from it. Spelled-out centers (`bottom-center`, `center-left`) and either order (`left-top`) are aliases; an unknown value warns and uses `top-left` (the same reading for theme master elements, checked when the theme is loaded). Rejected: only the nine names — `bottom-center` silently became `bottom-left` (`center` was dropped) and was hard to trace |
 | `frame` | reference area: `content` (default; the area inside the margins) / `slide` (the whole slide, for bleeds) / `slot:<name>` |
 | `col=a..b row=c..d` | cells of the standard grid (1-based, inclusive) |
 | `z` | stacking order (default: source order). Negative = behind the slot text (slides isolate their stacking context) |
