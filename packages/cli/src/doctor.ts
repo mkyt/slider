@@ -3,7 +3,7 @@ import path from "node:path";
 import * as fontkit from "fontkit";
 import { compileDeck, type CompiledDeck, type Diagnostic, type Severity } from "@slider/core";
 import { baseCompileOptions } from "./server.js";
-import { FATAL_RENDER, openDeckPage } from "./export.js";
+import { FATAL_RENDER, openDeckPage, type ReadyResult } from "./export.js";
 
 /**
  * `slider doctor` (design §8.1): the problems the dev warning panel shows (compile diagnostics +
@@ -15,6 +15,8 @@ export interface DoctorOptions {
   /** Open the deck in headless Chromium (render warnings, glyph check). Default true. */
   render?: boolean;
   browser?: string;
+  /** List every slot / box that fit shrank below this scale (0 < scale <= 1) as `fit-shrunk` (info). */
+  fitBelow?: number;
   log?: (msg: string) => void;
 }
 
@@ -27,6 +29,8 @@ export interface DoctorResult {
   findings: Finding[];
   /** No errors (compile errors, fatal render warnings) */
   ok: boolean;
+  /** Fit results of the render (empty with render: false) */
+  fitScales: ReadyResult["fitScales"];
 }
 
 const IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif"]);
@@ -38,8 +42,9 @@ export async function doctorDeck(opts: DoctorOptions): Promise<DoctorResult> {
   const file = path.resolve(opts.file);
   const findings: Finding[] = [];
   let deck: CompiledDeck;
-  let ready: { warnings: { code: string; message: string; slide?: number }[] } | undefined;
+  let ready: ReadyResult | undefined;
   let glyphs: GlyphReport[] = [];
+  let titles: Record<number, string> = {};
 
   if (opts.render !== false) {
     const dp = await openDeckPage({ file, browser: opts.browser, log: opts.log });
@@ -47,6 +52,7 @@ export async function doctorDeck(opts: DoctorOptions): Promise<DoctorResult> {
       deck = dp.deck;
       ready = dp.ready;
       glyphs = checkGlyphs(deck, await dp.page.evaluate(collectUsedChars));
+      if (opts.fitBelow !== undefined) titles = await dp.page.evaluate(collectTitles);
     } finally {
       await dp.close();
     }
@@ -68,10 +74,45 @@ export async function doctorDeck(opts: DoctorOptions): Promise<DoctorResult> {
       origin: "doctor",
     });
   }
+  if (opts.fitBelow !== undefined) findings.push(...fitFindings(deck, ready?.fitScales ?? [], titles, opts.fitBelow));
   findings.push(...staticChecks(deck, file));
 
   const ok = !findings.some((f) => f.severity === "error" || (f.origin === "render" && FATAL_RENDER.has(f.code)));
-  return { findings, ok };
+  return { findings, ok, fitScales: ready?.fitScales ?? [] };
+}
+
+/**
+ * `--fit-below`: slots / boxes that fit shrank below `below` (and that fit, so no overflow
+ * warning covers them), in slide order. Shrinking is not a problem by itself, but lecture decks
+ * want even text sizes, and the export log is the only other place that shows it.
+ */
+export function fitFindings(deck: CompiledDeck, fits: ReadyResult["fitScales"], titles: Record<number, string>, below: number): Finding[] {
+  const sourceOf = new Map(deck.slides.map((s) => [s.index, s.source]));
+  return fits
+    .filter((f) => f.scale < below && !f.overflow)
+    .sort((a, b) => a.slide - b.slide)
+    .map((f) => {
+      const title = titles[f.slide]?.replace(/\s+/g, " ").trim();
+      const what = f.slot.startsWith("box-") ? `box ${Number(f.slot.slice(4)) + 1}` : `slot "${f.slot}"`;
+      return {
+        severity: "info" as const,
+        code: "fit-shrunk",
+        message: `${what} shrunk to ${Math.round(f.scale * 100)}%${f.group ? ` (fit-group "${f.group}")` : ""}${title ? ` — "${title.length > 40 ? title.slice(0, 39) + "…" : title}"` : ""}`,
+        slide: f.slide >= 0 ? f.slide : undefined,
+        source: f.slide >= 0 ? sourceOf.get(f.slide) : undefined,
+        origin: "doctor" as const,
+      };
+    });
+}
+
+/** Text of each slide's title slot by data-index (runs in the page). */
+export function collectTitles(): Record<number, string> {
+  const out: Record<number, string> = {};
+  for (const s of document.querySelectorAll<HTMLElement>(".slider-stage > .slide")) {
+    const t = s.querySelector<HTMLElement>(':scope .slot[data-slot="title"] > .slot-inner');
+    if (t?.textContent?.trim()) out[Number(s.dataset.index)] = t.textContent;
+  }
+  return out;
 }
 
 /** Checks on the compiled deck and the file system (no browser). */

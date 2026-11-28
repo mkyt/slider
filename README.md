@@ -91,7 +91,7 @@ make help                  # other targets
 | `slider dev deck.md [--open] [--edit]` | preview server (live reload, warning overlay); `--edit` opens the editor |
 | `slider export deck.md --pdf --png --pptx [-o out] [--steps=all] [--scale 2]` | export (headless Chromium) |
 | `slider build deck.md [-o dist] [--bake-fit]` | static HTML (`index.html` opens directly from disk) |
-| `slider doctor deck.md [--no-render]` | check: compile and render warnings, missing glyphs, remote images, unused files |
+| `slider doctor deck.md [--no-render] [--fit-below 0.9]` | check: compile and render warnings, missing glyphs, remote images, unused files; `--fit-below` lists slots that fit shrank |
 | `slider styleguide [theme] [-o styleguide.md]` | write a deck showing every layout and style of a theme |
 
 ### Keys while presenting

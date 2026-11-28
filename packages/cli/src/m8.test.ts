@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { compileDeck } from "@slider/core";
 import { baseCompileOptions } from "./server.js";
 import { styleguideMarkdown } from "./styleguide.js";
-import { checkGlyphs, doctorDeck } from "./doctor.js";
+import { checkGlyphs, doctorDeck, fitFindings } from "./doctor.js";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 let dir: string | undefined;
@@ -71,5 +71,25 @@ describe("doctor", () => {
       { family: "Noto Sans JP Variable", chars: ["😀"], slide: 1 },
       { family: "KaTeX_Main", chars: ["語"], slide: 3 },
     ]);
+  });
+  it("--fit-below lists shrunk slots and boxes in slide order, with title and source", async () => {
+    const deck = await compileDeck({ ...baseCompileOptions(), file: path.join(root, "examples/test.md"), source: "# A\n\nx\n\n---\n\n# B\n\ny\n" });
+    const r = fitFindings(
+      deck,
+      [
+        { slide: 1, slot: "body", scale: 0.85, overflow: false },
+        { slide: 0, slot: "body", scale: 0.95, overflow: false },
+        { slide: 0, slot: "box-0", scale: 0.8, overflow: false, group: "g" },
+        { slide: 1, slot: "title", scale: 0.5, overflow: true }, // already an overflow warning
+        { slide: 1, slot: "left", scale: 1, overflow: false },
+      ],
+      { 0: "A", 1: "  B\n" },
+      0.9,
+    );
+    expect(r.map((f) => [f.slide, f.message, f.source?.line])).toEqual([
+      [0, 'box 1 shrunk to 80% (fit-group "g") — "A"', 1],
+      [1, 'slot "body" shrunk to 85% — "B"', 7],
+    ]);
+    expect(r.every((f) => f.code === "fit-shrunk" && f.severity === "info")).toBe(true);
   });
 });

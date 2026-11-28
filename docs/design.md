@@ -723,6 +723,9 @@ Dev and export serve with the same `serveDeck` (`packages/cli/src/server.ts`); b
 | `remote-image` | `http(s)` images (fetched on every render) |
 | `unused-component` | components in the deck's `components/` that are never called (info) |
 | `unused-file` | images in the same directories as the deck's images that are not used (info; the deck dir itself is skipped because outputs live there) |
+| `fit-shrunk` | only with `--fit-below <scale>` (`0.9` or `90%`, in (0, 1]): every slot / box that fit shrank below the scale and that fits (overflows already warn), in slide order, with the slide's title text, the slot (or box number), the scale, its fit-group and the slide's source line (info) |
+
+- **Shrinking is reported but not a problem**: fit=shrink is the intended behavior, so `fit-shrunk` is info, opt-in and never changes the exit code. Without `--fit-below`, a one-line summary ("N slots on M slides shrunk to 80–95%") follows the counts, so "no problems found" no longer hides uneven text sizes. Rejected: a warning for any shrink (noise for decks that rely on fit); a threshold in the frontmatter (a check option, not a property of the deck)
 
 - Why the glyph check does not compare renderings in the page ("font, monospace" vs "monospace"): per-character system fallback depends on the first font, so even a missing character can get different fonts in the two (confirmed with emoji)
 - Reference checks (undefined `[text][id]` = `undefined-reference`, unused definitions = `unused-definition` (info)) are compile diagnostics (also in dev's panel). Reference definitions apply to the whole deck, as in Markdown (core takes them out of the flow and passes them to every slot)

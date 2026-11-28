@@ -99,15 +99,36 @@ program
   .description("check a deck: compile and render problems, missing glyphs, remote images, unused files")
   .argument("<deck>", "deck markdown file")
   .option("--no-render", "skip the checks that need headless Chromium")
+  .option("--fit-below <scale>", "list every slot / box that fit shrank below this scale (0.9 or 90%)")
   .option("--browser <channel>", 'use an installed browser channel, e.g. "chrome"')
-  .action(async (deck: string, o: { render: boolean; browser?: string }) => {
+  .action(async (deck: string, o: { render: boolean; fitBelow?: string; browser?: string }) => {
     const cwd = process.cwd();
-    const res = await doctorDeck({ file: path.resolve(deck), render: o.render, browser: o.browser, log: (m) => console.error(m) });
+    let fitBelow: number | undefined;
+    if (o.fitBelow !== undefined) {
+      const m = /^\s*(\d+(?:\.\d+)?|\.\d+)\s*(%?)\s*$/.exec(o.fitBelow);
+      fitBelow = m ? Number(m[1]) / (m[2] ? 100 : 1) : NaN;
+      if (!(fitBelow > 0 && fitBelow <= 1)) {
+        console.error(`--fit-below: expected a scale in (0, 1] such as 0.9 or 90%, got "${o.fitBelow}"`);
+        process.exitCode = 1;
+        return;
+      }
+      if (!o.render) console.error("--fit-below needs the render (ignored with --no-render)");
+    }
+    const res = await doctorDeck({ file: path.resolve(deck), render: o.render, browser: o.browser, fitBelow, log: (m) => console.error(m) });
     const order = { error: 0, warning: 1, info: 2 } as const;
     const findings = [...res.findings].sort((a, b) => order[a.severity] - order[b.severity]);
     for (const f of findings) console.log(`${f.origin === "render" ? "render " : ""}${formatDiagnostic(f, cwd)}`);
     const count = (s: string) => findings.filter((f) => f.severity === s).length;
     console.log(findings.length ? `\n${count("error")} errors, ${count("warning")} warnings, ${count("info")} notes` : "no problems found");
+    // shrinking is not a problem, but say that it happened (doctor's "no problems" hid it)
+    const shrunk = res.fitScales.filter((f) => f.scale < 1 && !f.overflow);
+    if (shrunk.length && fitBelow === undefined) {
+      const pct = (x: number) => `${Math.round(x * 100)}%`;
+      const lo = Math.min(...shrunk.map((f) => f.scale));
+      const hi = Math.max(...shrunk.map((f) => f.scale));
+      const slides = new Set(shrunk.map((f) => f.slide)).size;
+      console.log(`fit: ${shrunk.length} slot(s) on ${slides} slide(s) shrunk to ${lo === hi ? pct(lo) : `${pct(lo)}–${pct(hi)}`} (--fit-below 1 lists them)`);
+    }
     if (!res.ok) process.exitCode = 1;
   });
 

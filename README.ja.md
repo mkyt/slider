@@ -90,7 +90,7 @@ make help                  # ほかのターゲット
 | `slider dev deck.md [--open] [--edit]` | プレビューサーバ(ライブリロード・警告オーバーレイ)。`--edit` で GUI エディタ |
 | `slider export deck.md --pdf --png --pptx [-o out] [--steps=all] [--scale 2]` | 書き出し(headless Chromium) |
 | `slider build deck.md [-o dist] [--bake-fit]` | 静的 HTML(`index.html` を直接開ける) |
-| `slider doctor deck.md [--no-render]` | 点検: コンパイル・描画の警告、字形欠け、リモート画像、未使用ファイル |
+| `slider doctor deck.md [--no-render] [--fit-below 0.9]` | 点検: コンパイル・描画の警告、字形欠け、リモート画像、未使用ファイル。`--fit-below` で fit が縮小したスロットの一覧 |
 | `slider styleguide [theme] [-o styleguide.md]` | テーマの全レイアウト・スタイルを並べたデッキを書き出す |
 
 ### 発表中のキー

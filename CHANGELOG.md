@@ -15,6 +15,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 - A placed box inside `:::step` appears at that step
 - **Image shorthand**: `![](fig.png){x=1120 y=360 w=640}` — an image alone in its paragraph with box attributes is a box around it (`{w=50%}` alone sizes the image in the flow)
 - **Dragging boxes in the editor** (`slider dev --edit`): placed boxes in the preview can be moved and resized; the box's attributes in the source are rewritten (`x y w h` in logical px rounded to 8px, or `%` when written in `%`; grid boxes get `col` / `row`; `wrap` boxes move vertically and switch sides). Smart guides snap to the slide, the content area, slots, grid lines and other boxes (Alt: no snapping, Escape: cancel). The edit is undoable in the editor (⌘Z)
+- **`slider doctor --fit-below <scale>`** (e.g. `0.9` or `90%`): lists every slot / box that fit shrank below the scale as `fit-shrunk` notes (slide, title, slot, scale, source line), for evening out text sizes. Without the option, doctor prints a one-line summary when anything was shrunk
 
 ### Fixed
 
