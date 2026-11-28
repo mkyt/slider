@@ -98,15 +98,13 @@ The left column is the default slot. `:::right` fills the right column.
 
 # Placing figures (box)
 
-Text flows; figures are placed. `:::box{x y w}` puts a figure anywhere in logical px, and `reserve=right` keeps the text clear of it.
+Text flows; figures are placed. `![](fig.svg){x y w}` puts a figure anywhere in logical px, and `reserve=right` keeps the text clear of it.
 
 - Coordinates are logical px (1920×1080) or `%`
 - `anchor` / `frame` / grid cells `col` `row`
 - Overlaps with text are warned
 
-:::box{x=1080 y=120 w=640 reserve=right}
-![Pipeline](assets/pipeline.svg)
-:::
+![Pipeline](assets/pipeline.svg){x=1080 y=120 w=640 reserve=right}
 
 :::box{anchor=bottom-right x=0 y=0 style=stamp overlap=allow}
 SAMPLE

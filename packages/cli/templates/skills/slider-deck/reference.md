@@ -177,8 +177,16 @@ Flowcharts, sequence diagrams, state diagrams and so on. Colors come from the th
 ## Placing figures (box)
 
 ```markdown
+![Pipeline](images/pipeline.svg){x=1120 y=360 w=640}
+```
+
+This is shorthand for an image alone in a box; use the full form for anything else (text, several elements, a caption):
+
+```markdown
 :::box{x=1120 y=360 w=640}
 ![Pipeline](images/pipeline.svg)
+
+Source: … {.caption}
 :::
 ```
 
@@ -190,6 +198,7 @@ Flowcharts, sequence diagrams, state diagrams and so on. Colors come from the th
 - `z=-1` puts the box behind the text; otherwise later boxes are on top
 - Text next to a figure: `reserve=right` (shrinks the overlapped slot on that side so text clears the box) or `wrap=right y=40 w=600` (text wraps around it; `gap=s|m|l`, `shape=alpha|circle|ellipse`, `target=<slot>`). Without either, a box over text gives a `box-overlap` warning; `overlap=allow` silences it (stamps, labels)
 - Text in a fixed-size box: `h=300 fit=shrink`
+- `![](fig.png){w=50%}` (no placement attribute) only sizes the image in the flow
 - Inside `:::step` (with a longer fence: `::::step` … `:::box{…}` … `:::` … `::::`) the box appears at that step
 - Without placement attributes, `:::box{style=callout}` is a framed block in the flow. `minimal` has `callout`, `card`, `stamp`, `caption`
 

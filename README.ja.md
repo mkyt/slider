@@ -119,7 +119,7 @@ make help                  # ほかのターゲット
 | 変数 | `{{title}}`、`{{slide.number}}`、`{{section.title}}` |
 | ファイル分割 | `::include{src=sections/02.md}` |
 | コンポーネント | `components/<name>.md` に書いて `:::name{...}` で呼ぶ |
-| 図の配置 | `:::box{x=1120 y=360 w=640}` + `![](fig.png)` + `:::`(`anchor`、`col=8..12 row=2..5`、`reserve=right`、`wrap=right`) |
+| 図の配置 | `![](fig.png){x=1120 y=360 w=640}`(`anchor`、`col=8..12 row=2..5`、`reserve=right`、`wrap=right`)。画像以外は `:::box{x y w}` … `:::` |
 | 枠付きのブロック | `:::box{style=callout}` … `:::` |
 
 レイアウトは `title` / `section` / `content`(既定)/ `two-col` / `compare` / `media` / `statement` / `agenda` / `blank`。詳しくは [デッキの書き方(AI 向けスキル)](packages/cli/templates/skills/slider-deck/reference.md) と [設計書 §2](docs/design.md#2-syntax)。完全な例は [examples/demo.md](examples/demo.md)。

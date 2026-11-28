@@ -66,6 +66,33 @@ const KNOWN = new Set([...PLACEMENT, "w", "h", "z", "fit", "gap", "shape", "targ
 const ANCHORS = new Set(["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"]);
 const SPACE_NAMES: Record<string, string> = { s: "var(--space-s)", m: "var(--space-m)", l: "var(--space-l)" };
 
+/**
+ * Shorthand: a paragraph holding only an image, with box attributes in its trailing block
+ * attributes (`![](fig.png){x=1120 y=360 w=640}`), is a box around that image.
+ * Returns the box node, or undefined when the paragraph is not one.
+ */
+export function imageBox(n: RootContent): (ContainerDirective & RootContent) | undefined {
+  if (n.type !== "paragraph") return undefined;
+  const data = n.data as { blockAttrs?: { id?: string; classes: string[]; attrs: Record<string, string> }; sliderStep?: number } | undefined;
+  const ba = data?.blockAttrs;
+  if (!ba || !Object.keys(ba.attrs).some((k) => KNOWN.has(k) && k !== "id" && k !== "class")) return undefined;
+  const inl = n.children.filter((c) => !(c.type === "text" && !c.value.trim()));
+  if (inl.length !== 1 || (inl[0]!.type !== "image" && inl[0]!.type !== "imageReference")) return undefined;
+  const attributes: Record<string, string> = { ...ba.attrs };
+  if (ba.id) attributes.id = ba.id;
+  if (ba.classes.length) attributes.class = ba.classes.join(" ");
+  const { blockAttrs: _b, sliderStep, ...rest } = data!;
+  const para = { ...n, data: rest } as RootContent;
+  return {
+    type: "containerDirective",
+    name: "box",
+    attributes,
+    children: [para as never],
+    position: n.position,
+    data: sliderStep === undefined ? {} : ({ sliderStep } as never),
+  } as ContainerDirective & RootContent;
+}
+
 export function isBox(n: RootContent): boolean {
   return n.type === "containerDirective" && n.name === "box";
 }

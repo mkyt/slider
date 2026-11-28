@@ -120,7 +120,7 @@ make help                  # other targets
 | variables | `{{title}}`, `{{slide.number}}`, `{{section.title}}` |
 | split files | `::include{src=sections/02.md}` |
 | components | write `components/<name>.md`, call it with `:::name{...}` |
-| place a figure | `:::box{x=1120 y=360 w=640}` + `![](fig.png)` + `:::` (`anchor`, `col=8..12 row=2..5`, `reserve=right`, `wrap=right`) |
+| place a figure | `![](fig.png){x=1120 y=360 w=640}` (`anchor`, `col=8..12 row=2..5`, `reserve=right`, `wrap=right`); `:::box{x y w}` … `:::` for anything else |
 | framed block | `:::box{style=callout}` … `:::` |
 
 Layouts: `title` / `section` / `content` (default) / `two-col` / `compare` / `media` / `statement` / `agenda` / `blank`. Details in the [syntax reference](packages/cli/templates/skills/slider-deck/reference.md) and the [design document §2](docs/design.md#2-syntax). A full example: [examples/demo.md](examples/demo.md).

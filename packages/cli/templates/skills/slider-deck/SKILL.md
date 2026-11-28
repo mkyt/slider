@@ -62,7 +62,7 @@ Text that does not fit its slot is shrunk automatically (fit, down to `min-scale
 - Math `$...$` / `$$...$$` (KaTeX), code ` ```ts ` (Shiki)
 - Shapes that repeat become components (`components/<name>.md`). Look for an existing component first
 - Split long decks per section with `::include{src=sections/02-method.md}`
-- Figures in a specific spot: `:::box{x=… y=… w=…}` around one image. Add `reserve=right` (or `wrap=right`) when text shares the slide, and check for `box-overlap` warnings. Prefer the `media` / `two-col` layouts when a plain side-by-side is enough
+- Figures in a specific spot: `![](fig.png){x=… y=… w=…}` (shorthand for `:::box{x y w}` around one image). Add `reserve=right` (or `wrap=right`) when text shares the slide, and check for `box-overlap` warnings. Prefer the `media` / `two-col` layouts when a plain side-by-side is enough
 - A framed block (note, warning): `:::box{style=callout}` (styles come from the theme's `box-styles`)
 
 ### Do not use (not implemented)

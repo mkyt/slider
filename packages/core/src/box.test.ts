@@ -80,6 +80,19 @@ describe(":::box in a deck", () => {
     expect(d.slides[0]!.steps).toBe(1);
     expect(slide(0)).toMatch(/class="box box-placed" data-reserve="right" data-frame="content" data-box="0" data-step="1"/);
   });
+  it("shorthand: an image with box attributes is a box around it", async () => {
+    const { d, slide } = await deck(
+      "# T\n\nBody\n\n![](a.png){x=1120 y=360 w=640 .shadow}\n\n![](a.png){w=50%}\n\n![](a.png){.lead}\n\n::::step\n![](a.png){anchor=bottom-right}\n::::\n",
+    );
+    expect(slide(0)).toContain(
+      '<div class="box box-placed shadow" data-frame="content" data-media="" data-w="" data-box="0" style="left:1120px;top:360px;width:640px"><div class="box-inner"><p><img src="/@deck/a.png" alt=""></p></div></div>',
+    );
+    expect(slide(0)).toMatch(/data-box="1" data-step="1" style="right:0px;bottom:0px"/);
+    const body = d.slides[0]!.slots[1]!.html;
+    // w only: an in-flow box; classes / ids only: still a paragraph style
+    expect(body).toContain('<div class="box" data-media="" data-w="" style="width:50%"><div class="box-inner"><p><img src="/@deck/a.png" alt=""></p></div></div>');
+    expect(body).toContain('<p class="ps-lead"><img src="/@deck/a.png" alt=""></p>');
+  });
   it("warns about a slot frame the layout does not have", async () => {
     const { messages } = await deck("# T\n\n:::box{frame=slot:left x=0}\nX\n:::\n");
     expect(messages).toContain('box: layout "content" has no slot "left"; placed in the content area');

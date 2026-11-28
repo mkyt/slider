@@ -13,6 +13,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 - **Overlap detection**: a placed box over slot text gives a `box-overlap` render warning (red outline in the preview); `overlap=allow` for intentional stamps. Also `box-outside` and `box-overflow`
 - **`:::box` without placement** is a block container in the flow; `style=<name>` picks a theme box style. Themes get a `box-styles` section (`.bs-<name>`); `minimal` ships `callout`, `card`, `stamp`, `caption`. The style guide shows them
 - A placed box inside `:::step` appears at that step
+- **Image shorthand**: `![](fig.png){x=1120 y=360 w=640}` — an image alone in its paragraph with box attributes is a box around it (`{w=50%}` alone sizes the image in the flow)
 
 ## [0.1.1] - 2026-11-29
 

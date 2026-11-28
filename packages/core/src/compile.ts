@@ -38,7 +38,7 @@ import { expandIncludes, type IncludeEnv } from "./include.js";
 import { ComponentRegistry, expandComponents } from "./components.js";
 import { fileOf, stampPosition } from "./source-map.js";
 import { assignSteps, countSteps, stepOf } from "./steps.js";
-import { boxProperties, boxSpecOf, isBox, isMediaBox, parseAnchor, parseBox, placeCss, wrapSpacerHtml, type BoxSpec } from "./box.js";
+import { boxProperties, boxSpecOf, imageBox, isBox, isMediaBox, parseAnchor, parseBox, placeCss, wrapSpacerHtml, type BoxSpec } from "./box.js";
 import { resolvePlugins, RESERVED_DIRECTIVES, type ActivePlugin, type PluginRegistry, type SliderPlugin, type TransformContext, type TransformHandler } from "./plugin.js";
 import type { AssetMap, CompiledDeck, OutlineSection, SectionState, DeckGrid, DeckSize, Diagnostic, GridArea, SlideOutput, SlotOutput } from "./types.js";
 
@@ -1082,8 +1082,10 @@ function extractBoxes(root: Root, grid: DeckGrid, warn: (m: string, n: RootConte
     for (let i = 0; i < parent.children.length; i++) {
       const n = parent.children[i]!;
       if (n.type === "containerDirective" && n.name === "notes") continue;
-      if (isBox(n)) {
-        const box = n as ContainerDirective & RootContent;
+      const short = imageBox(n);
+      if (short) parent.children[i] = short;
+      if (short || isBox(n)) {
+        const box = short ?? (n as ContainerDirective & RootContent);
         const spec = parseBox(box.attributes, grid, (m) => warn(m, box));
         const inherit = spec.placed && step !== undefined && stepOf(box) === undefined;
         box.data = { ...box.data, sliderBox: spec, ...(inherit ? { sliderStep: step } : {}) } as never;
