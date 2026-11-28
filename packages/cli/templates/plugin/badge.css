@@ -1,0 +1,13 @@
+/* Default look of the badge plugin (plugin layer). Colors come from theme tokens */
+.badge {
+  display: inline-block;
+  padding: 0.05em 0.45em;
+  border-radius: 0.3em;
+  font-size: 0.7em;
+  font-weight: 700;
+  vertical-align: 0.15em;
+  color: var(--color-bg);
+  background: var(--badge-color, var(--color-accent));
+}
+.badge-warn { --badge-color: #d97706; }
+.badge-ok { --badge-color: #059669; }

@@ -1,0 +1,210 @@
+# slider syntax reference (for deck authors)
+
+The specification is `docs/design.md` in the slider repository. This file holds only what you need while writing.
+
+## Frontmatter
+
+```yaml
+---
+theme: minimal              # a built-in name, or themes/<name>/, or ./path/to/theme
+title: Talk title           # referred to as {{title}}; other keys work the same way ({{author}} etc.)
+author: Name
+date: 2026-12-01
+size: 16:9                  # 16:9 (1920×1080) / 4:3 (1440×1080)
+plugins: [./plugins/x.mjs]  # extra plugins. The built-ins (math, highlight, diagram, mermaid) are on by default
+tokens:                     # deck-wide token overrides (same names as the theme's tokens)
+  color-accent: "#e11d48"
+math:
+  macros: { "\\R": "\\mathbb{R}" }
+mermaid: false              # <plugin name>: false disables a plugin
+insert:                     # insert rule: a table of contents before every section
+  - before: { layout: section }
+    slide: { layout: agenda }
+    body: "::agenda"
+---
+```
+
+## Slides
+
+```markdown
+---
+
+::slide{layout=two-col ratio=2:1 #results toc="Results" bg=color-bg footer=false hidden}
+
+# Title (the first heading goes to the title slot)
+
+Body (goes to the default slot)
+
+::notes[Short speaker notes]
+
+:::notes
+Longer notes. Markdown works here
+:::
+```
+
+| Attribute | Meaning |
+|---|---|
+| `layout` | see the table below. Default `content` |
+| `#id` | the slide's id (`{{slide.id}}`, the section id) |
+| `toc` | short name of the section in the table of contents |
+| `bg` | background: a token name (`color-accent`) or an image file |
+| `footer=false` | hide the master elements (page number, footer). `title` / `section` have none by default |
+| `hidden` | leave out of exports (visible, hatched, in dev) |
+| other `name=value` | token overrides for this slide only (`color-accent="#e11d48"`) |
+| layout parameters | `ratio` / `side` / `align` / `number` |
+
+### Layouts and slots
+
+| layout | slots (bold = default slot) | parameters |
+|---|---|---|
+| `title` | title, **subtitle**, meta | — |
+| `section` | title, **subtitle** | `number` |
+| `content` | title, **body** | — |
+| `two-col` | title, **left**, right | `ratio=1:1\|2:1\|1:2` |
+| `compare` | title, left-head, **left**, right-head, right | `ratio` |
+| `media` | title, media, caption, **body** | `side=left\|right\|full` |
+| `statement` | **body** | `align` |
+| `agenda` | title, **body** | — |
+| `blank` | none | — |
+
+- The first heading → `title`. With an explicit `:::title`, nothing is assigned automatically
+- `:::<slot name>` … `:::` puts content in that slot. An unknown slot name warns and goes to the default slot
+- Unassigned content goes to the default slot
+- The `meta` slot of the `title` layout gets `{{author}} {{date}}` when empty (minimal)
+
+```markdown
+::slide{layout=compare}
+
+# A vs B
+
+:::left-head
+Option A
+:::
+
+- Fast
+- Expensive
+
+:::right-head
+Option B
+:::
+
+:::right
+- Slow
+- Cheap
+:::
+```
+
+## Styles
+
+- Paragraph styles: ` {.lead}` at the end of a paragraph, heading or list item. `{.x #id key=value}` also works
+  - Attributes of a list item's first paragraph go on the `<li>`: `- item {data-state=done}`
+- Character styles: `:accent[emphasis]`
+
+The built-in theme minimal:
+
+| Kind | Names |
+|---|---|
+| paragraph styles | `title`, `subtitle`, `body`, `lead` (larger, accent color), `caption` (small, gray), `statement` |
+| character styles | `accent` (accent color, bold), `muted` (gray), `mark` (highlighter) |
+| tokens | `color-fg`, `color-bg`, `color-accent`, `color-muted`, `font-sans`, `font-mono`, `size-base`, `space-s/m/l` |
+
+For other themes, look at `paragraph-styles` / `char-styles` / `tokens` in `theme.yaml`. `slider styleguide <theme> -o styleguide.md` creates a deck showing all of them.
+
+## Steps
+
+```markdown
+:::steps
+- First (step 1)
+- Second (step 2)
+  - nested items come with their parent
+:::
+
+:::step
+Any block (step 3)
+:::
+
+:::step{at=1}
+Appears together with the first
+:::
+```
+
+- Step 0 = right after entering the slide. Elements not yet reached keep their space (the layout does not move)
+- Diagrams too: `:::diagram{type=process steps}` (nodes appear in order)
+- Export shows every step on one page by default; `--steps=all` gives one page per step
+
+## Diagrams (plugin-diagram)
+
+```markdown
+:::diagram{type=process}
+- Collect
+  gather the logs (lines after the first are the description)
+- Analyze
+- Report
+:::
+```
+
+| type | Attributes | Use |
+|---|---|---|
+| `process` | `dir=row\|column` | steps, flows (joined by arrows) |
+| `cards` | `cols` | parallel items |
+| `matrix` | `cols`, `x="x axis →"`, `y="y axis →"` | 2×2 and the like; row-major from the top left |
+| `cycle` | — | cycles (3 or more items) |
+| `hierarchy` | — | trees (nested lists) |
+
+Common: `steps`, `variant` (for themes), `id`, `class`. The content must be a bullet list only (other blocks are ignored with a warning).
+
+## Mermaid
+
+````markdown
+```mermaid
+flowchart LR
+  a[Input] --> b[Process] --> c[Output]
+```
+````
+
+Flowcharts, sequence diagrams, state diagrams and so on. Colors come from the theme, so do not color with `style` / `classDef`.
+
+## Math and code
+
+- `$x^2$`, `$$ ... $$` (KaTeX). Macros go in the frontmatter's `math.macros`
+- ` ```ts ` etc. are highlighted with Shiki. Unknown languages are uncolored. Long lines wrap (`code-wrap` warning), so keep them to about 60 characters
+
+## Images and links
+
+- `![alt text](images/fig.svg)`. Paths are relative to the file. Avoid remote images (doctor warns)
+- Reference links `[text][id]` + `[id]: https://...` apply to the whole deck
+
+## Variables
+
+`{{title}}`, `{{author}}` (any frontmatter key), `{{slide.number}}` / `{{slide.total}}`, `{{section.title}}` / `{{section.number}}`. Undefined → empty string + warning.
+
+## Includes and components
+
+```markdown
+::include{src=sections/02-method.md}
+::include{src=parts/note.md who="Alice"}   # attributes other than src are parameters (replace {{who}})
+```
+
+- Included files may contain `---` (they become several slides). They cannot have frontmatter
+
+Components are `components/<name>.md` (looked up in the deck, then the theme, then the built-ins):
+
+```markdown
+---
+params:
+  by: { required: true }
+  role: { default: "" }
+---
+> {{children}}
+>
+> — {{by}}{{#if role}} ({{role}}){{/if}} {.caption}
+```
+
+Calls: `:::quote{by="Alan Kay"}` … `:::` (block), `::name{...}` (no content), `:name[label]{...}` (inline).
+The template syntax is only `{{var}}`, `{{#each list}}…{{/each}}` (`this` / `@index` / `@number` / `@first` / `@last`), `{{#if x}}…{{else}}…{{/if}}` and `{{children}}` (no computation).
+
+Built-in component: `::agenda` (table of contents; `title` param, default "目次", i.e. "Contents" in Japanese — pass `title=Contents` for English).
+
+## Reserved names (not usable for components or plugins)
+
+`slide`, `notes`, `include`, `box`, `cols`, `col`, `stack`, `grid`, `steps`, `step`, and the slot names. `box` / `cols` / `stack` / `grid` are **not implemented**.

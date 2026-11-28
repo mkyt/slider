@@ -1,0 +1,30 @@
+{
+  "name": "@slider/plugin-math",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "math.css"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@slider/core": "workspace:*",
+    "katex": "^0.19.1",
+    "remark-math": "^6.0.0",
+    "zod": "^4.0.0",
+    "mdast-util-math": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/hast": "^3.0.4",
+    "@types/mdast": "^4.0.4"
+  }
+}

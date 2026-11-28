@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520">
+  <rect width="800" height="520" rx="24" fill="#eff6ff"/>
+  <g font-family="sans-serif" font-size="30" font-weight="700" text-anchor="middle">
+    <rect x="60" y="60" width="300" height="110" rx="16" fill="#2563eb"/>
+    <text x="210" y="127" fill="#fff">Markdown</text>
+    <rect x="440" y="60" width="300" height="110" rx="16" fill="#2563eb"/>
+    <text x="590" y="127" fill="#fff">mdast → hast</text>
+    <rect x="60" y="350" width="300" height="110" rx="16" fill="#1e3a8a"/>
+    <text x="210" y="417" fill="#fff">fit / ready</text>
+    <rect x="440" y="350" width="300" height="110" rx="16" fill="#1e3a8a"/>
+    <text x="590" y="417" fill="#fff">PDF / PNG</text>
+  </g>
+  <g stroke="#2563eb" stroke-width="8" fill="none" stroke-linecap="round">
+    <path d="M370 115 H425"/><path d="M590 180 V335"/><path d="M430 405 H375"/>
+  </g>
+</svg>

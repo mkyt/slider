@@ -1,0 +1,157 @@
+/*
+ * plugin-diagram defaults (plugin layer): layout of each type plus a plain look.
+ * Themes restyle through --dg-color / --dg-palette-N (theme section `diagram:`) and CSS on the
+ * DOM contract (.dg, .dg-<type>, .dg-node, .dg-label, .dg-body, .dg-connectors).
+ * Colours are declared on .dg (not :root) so slide-level token overrides apply.
+ *
+ * Nodes are sized by their content inside the slot, so the slot's fit scale shrinks every node
+ * of a diagram alike (one font size per diagram).
+ */
+.dg {
+  --dg-color: var(--color-accent);
+  --dg-palette-1: var(--dg-color);
+  --dg-palette-2: #0d9488;
+  --dg-palette-3: #d97706;
+  --dg-palette-4: #db2777;
+  --dg-palette-5: #7c3aed;
+  --dg-palette-6: #475569;
+  --dg-gap: 0.6em;
+  --dg-connector-color: var(--color-muted);
+  position: relative;
+  margin: 0 0 0.6em;
+  font-size: 0.85em;
+  line-height: 1.35;
+}
+.dg-node {
+  --dg-node-color: var(--dg-color);
+  position: relative;
+  min-width: 0;
+}
+.dg-node[data-palette="1"] { --dg-node-color: var(--dg-palette-1); }
+.dg-node[data-palette="2"] { --dg-node-color: var(--dg-palette-2); }
+.dg-node[data-palette="3"] { --dg-node-color: var(--dg-palette-3); }
+.dg-node[data-palette="4"] { --dg-node-color: var(--dg-palette-4); }
+.dg-node[data-palette="5"] { --dg-node-color: var(--dg-palette-5); }
+.dg-node[data-palette="6"] { --dg-node-color: var(--dg-palette-6); }
+.dg-label { font-weight: 700; }
+.dg-body { font-size: 0.85em; }
+.dg-body > :first-child { margin-top: 0; }
+.dg-body > :last-child { margin-bottom: 0; }
+.dg-body p { margin: 0 0 0.3em; }
+.dg-body ul, .dg-body ol { margin: 0; padding-left: 1.1em; }
+.dg-label + .dg-body { margin-top: 0.3em; }
+
+.dg-connectors {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.dg-connector { fill: none; stroke: var(--dg-connector-color); stroke-width: 0.12em; stroke-linecap: round; }
+.dg-arrowhead { fill: var(--dg-connector-color); stroke: none; }
+
+/* process: a row (or column) of nodes; the gap leaves room for the arrows */
+.dg-process {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 1.8em;
+}
+.dg-process[data-dir="column"] { flex-direction: column; gap: 1.6em; }
+.dg-process > .dg-node {
+  flex: 1 1 0;
+  padding: 0.5em 0.7em;
+  border-radius: 0.3em;
+  background: var(--dg-node-color);
+  color: var(--color-bg);
+}
+.dg-process[data-dir="column"] > .dg-node { flex: none; }
+
+/* cards: a grid of boxes */
+.dg-cards {
+  display: grid;
+  grid-template-columns: repeat(var(--dg-cols, 3), minmax(0, 1fr));
+  gap: var(--dg-gap);
+}
+.dg-cards > .dg-node {
+  padding: 0.5em 0.7em;
+  border-top: 0.25em solid var(--dg-node-color);
+  border-radius: 0.2em;
+  background: color-mix(in srgb, var(--dg-node-color) 8%, var(--color-bg));
+}
+.dg-cards .dg-label { color: var(--dg-node-color); }
+
+/* matrix: quadrants, optional axis labels left (y) and below (x) */
+.dg-matrix {
+  display: grid;
+  grid-template-columns: repeat(var(--dg-cols, 2), minmax(0, 1fr));
+  gap: 0.25em;
+}
+.dg-matrix[data-axis-y] { grid-template-columns: auto repeat(var(--dg-cols, 2), minmax(0, 1fr)); }
+.dg-matrix > .dg-node {
+  min-height: 3.5em;
+  padding: 0.5em 0.7em;
+  background: color-mix(in srgb, var(--dg-node-color) 12%, var(--color-bg));
+}
+.dg-matrix .dg-label { color: var(--dg-node-color); }
+.dg-axis { font-size: 0.75em; color: var(--color-muted); text-align: center; }
+.dg-axis-y {
+  grid-column: 1;
+  grid-row: 1 / span var(--dg-rows, 2);
+  /* reads bottom to top like a chart axis (also for Japanese) */
+  writing-mode: sideways-lr;
+  padding-right: 0.3em;
+}
+.dg-axis-x { grid-row: var(--dg-axis-row, 3); grid-column: 1 / -1; }
+.dg-matrix[data-axis-y] > .dg-axis-x { grid-column: 2 / -1; }
+
+/* cycle: nodes on an ellipse (clockwise from the top). The box is sized in em so the slot's
+   fit scale shrinks it along with the text. */
+.dg-cycle {
+  --dg-rx: 9em;
+  --dg-ry: 3.6em;
+  height: calc(2 * var(--dg-ry) + 3.2em);
+}
+.dg-cycle > .dg-node {
+  --dg-a: calc(-90deg + 360deg * var(--dg-i, 0) / var(--dg-count, 1));
+  position: absolute;
+  left: calc(50% + cos(var(--dg-a)) * var(--dg-rx));
+  top: calc(50% + sin(var(--dg-a)) * var(--dg-ry));
+  translate: -50% -50%;
+  width: max-content;
+  max-width: 7em;
+  padding: 0.4em 0.8em;
+  border-radius: 0.3em;
+  background: var(--dg-node-color);
+  color: var(--color-bg);
+  text-align: center;
+}
+
+/* hierarchy: nested subtrees, top down; elbow connectors without arrowheads */
+.dg-hierarchy {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1.2em;
+}
+.dg-subtree { display: flex; flex-direction: column; align-items: center; }
+.dg-children {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.8em;
+  margin-top: 1.4em;
+}
+.dg-hierarchy .dg-node {
+  padding: 0.35em 0.8em;
+  border: 0.08em solid var(--dg-node-color);
+  border-radius: 0.3em;
+  background: color-mix(in srgb, var(--dg-node-color) 10%, var(--color-bg));
+  text-align: center;
+  overflow-wrap: normal; /* no breaks inside words: a too wide tree overflows, and fit shrinks it */
+}
+.dg-hierarchy .dg-node[data-level="1"] { background: var(--dg-node-color); color: var(--color-bg); }
+.dg-hierarchy .dg-arrowhead { display: none; }

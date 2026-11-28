@@ -1,0 +1,18 @@
+<!-- slider-deck: this block was written by slider init. Instructions for AI agents (Codex, Cursor, Copilot, Gemini, Claude, ...) -->
+## slider deck
+
+This directory is a slider deck (a slide tool written in Markdown). The deck is `%%DECK%%` (together with its `::include` files, `components/` and `themes/`).
+
+**Before writing or editing the deck, always read these two files:**
+
+- [.agents/skills/slider-deck/SKILL.md](.agents/skills/slider-deck/SKILL.md) — workflow, writing guidelines, common mistakes
+- [.agents/skills/slider-deck/reference.md](.agents/skills/slider-deck/reference.md) — syntax reference
+
+Key points:
+
+- One message per slide. The title states the message as a sentence. 3–5 bullets
+- No colors, sizes, coordinates or raw HTML. Refer to layout, slot and style names (the names in the theme's `theme.yaml`)
+- When text overflows, cut or split it instead of relying on shrinking
+- `:::box` / `:::cols` / `:::stack` / `:::grid` are not implemented; do not use them
+- Check after writing: `make doctor` (aim for zero warnings) and `make png`, then look at the images in `out/`. Without `make`: `slider doctor %%DECK%%` / `slider export %%DECK%% --png -o out`
+<!-- /slider-deck -->

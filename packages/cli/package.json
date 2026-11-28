@@ -1,0 +1,47 @@
+{
+  "name": "@slider/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "slider": "./bin/slider.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "templates"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@slider/app": "workspace:*",
+    "@slider/core": "workspace:*",
+    "@slider/plugin-diagram": "workspace:*",
+    "@slider/plugin-highlight": "workspace:*",
+    "@slider/plugin-math": "workspace:*",
+    "@slider/plugin-mermaid": "workspace:*",
+    "@slider/renderer": "workspace:*",
+    "@slider/theme-minimal": "workspace:*",
+    "chokidar": "^6.0.0",
+    "commander": "^14.0.0",
+    "fontkit": "^2.0.4",
+    "hast-util-from-html": "^2.1.0",
+    "playwright": "^1.65.1",
+    "pptxgenjs": "^4.0.1"
+  },
+  "devDependencies": {
+    "@types/fontkit": "^2.0.9",
+    "@types/hast": "^3.0.5"
+  },
+  "description": "Write slides in Markdown, render them with Chromium, and export to HTML / PDF / PNG / PPTX",
+  "release": {
+    "name": "slider-cli",
+    "license": "MIT",
+    "author": "Masahiro Kiyota",
+    "repository": { "type": "git", "url": "git+https://github.com/mkyt/slider.git" },
+    "homepage": "https://github.com/mkyt/slider#readme",
+    "bugs": { "url": "https://github.com/mkyt/slider/issues" },
+    "keywords": ["slides", "presentation", "markdown", "cli", "pdf", "pptx"]
+  }
+}

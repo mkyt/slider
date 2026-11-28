@@ -1,0 +1,192 @@
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { compileDeck } from "./compile.js";
+import { parseAttrTokens } from "./block-attrs.js";
+import { splitColumns } from "./theme.js";
+import { definePlugin, type SliderPlugin } from "./plugin.js";
+
+const root = path.resolve(import.meta.dirname, "../../..");
+const builtinThemes = { minimal: path.join(root, "themes/minimal") };
+const file = path.join(root, "examples/test.md");
+const compile = (source: string) => compileDeck({ file, source, builtinThemes });
+
+describe("slide splitting", () => {
+  it("splits only on root-level ---", async () => {
+    const d = await compile("# a\n\n---\n\n# b\n\n***\n\n:::notes\n---\n:::\n");
+    expect(d.slides).toHaveLength(2);
+  });
+  it("warns on setext headings made by ---", async () => {
+    const d = await compile("# a\ntext\n---\n\n# b\n");
+    expect(d.diagnostics.map((x) => x.code)).toContain("setext-heading");
+  });
+});
+
+describe("slot assignment", () => {
+  it("first heading → title, rest → default slot", async () => {
+    const d = await compile("# T\n\nbody\n\n## sub\n");
+    expect(d.slides[0]!.slots.map((s) => s.name)).toEqual(["title", "body"]);
+    expect(d.slides[0]!.slots[1]!.html).toContain("<h2>sub</h2>");
+  });
+  it("container slots and ratio columns", async () => {
+    const d = await compile("::slide{layout=two-col ratio=2:1}\n\n# T\n\nL\n\n:::right\nR\n:::\n");
+    const [, left, right] = d.slides[0]!.slots;
+    expect(left!.area.col).toEqual([1, 8]);
+    expect(right!.area.col).toEqual([9, 12]);
+  });
+  it("unknown layout and slot fall back with warnings", async () => {
+    const d = await compile("::slide{layout=nope}\n\n# T\n\n:::left\nx\n:::\n");
+    const codes = d.diagnostics.map((x) => x.code);
+    expect(codes).toContain("unknown-layout");
+    expect(codes).toContain("unknown-slot");
+    expect(d.slides[0]!.slots.find((s) => s.name === "body")!.html).toContain("x");
+  });
+  it("hidden slides are dropped", async () => {
+    const d = await compile("# a\n\n---\n\n::slide{hidden}\n\n# b\n");
+    expect(d.slides).toHaveLength(1);
+  });
+  it("includeHidden keeps hidden slides without shifting page numbers", async () => {
+    const src = "# a {{slide.number}}/{{slide.total}}\n\n---\n\n::slide{hidden}\n\n# b\n\n---\n\n# c {{slide.number}}/{{slide.total}}\n";
+    const d = await compileDeck({ file, source: src, builtinThemes, includeHidden: true });
+    expect(d.slides.map((s) => s.hidden)).toEqual([false, true, false]);
+    expect(d.html).toContain("is-hidden");
+    expect(d.slides[0]!.slots[0]!.html).toContain("a 1/2");
+    expect(d.slides[2]!.slots[0]!.html).toContain("c 2/2");
+  });
+});
+
+describe("styles", () => {
+  it("paragraph attrs and char styles", async () => {
+    const d = await compile("# T\n\nlead text {.lead}\n\n:accent[x] 注意:This\n");
+    const body = d.slides[0]!.slots[1]!.html;
+    expect(body).toContain('<p class="ps-lead">lead text</p>');
+    expect(body).toContain('<span class="cs-accent">x</span>');
+    expect(body).toContain("注意:This");
+  });
+  it("slide token overrides go to the slide layer", async () => {
+    const d = await compile('::slide{color-accent="#f00"}\n\n# T\n');
+    expect(d.css).toMatch(/@layer slide \{\s*\.slide\[data-index="0"\] \{\s*--color-accent: #f00;/);
+  });
+  it("template variables from frontmatter", async () => {
+    const d = await compile("---\ntitle: Hello\n---\n\n# {{title}}\n");
+    expect(d.slides[0]!.slots[0]!.html).toContain("Hello");
+  });
+  it("without the math plugin, dollar signs stay text", async () => {
+    const d = await compile("# T\n\n$x_1$\n");
+    expect(d.slides[0]!.slots[1]!.html).toContain("$x_1$");
+  });
+});
+
+describe("helpers", () => {
+  it("parseAttrTokens", () => {
+    expect(parseAttrTokens('.a #b c=d e="f g"')).toEqual({ classes: ["a"], id: "b", attrs: { c: "d", e: "f g" } });
+  });
+  it("splitColumns", () => {
+    expect(splitColumns(12, [1, 1])).toEqual([[1, 6], [7, 12]]);
+    expect(splitColumns(12, [1, 4])).toEqual([[1, 2], [3, 12]]);
+  });
+});
+
+describe("dependencies and assets", () => {
+  it("lists local source files, including missing images, but not node_modules", async () => {
+    const d = await compile("# T\n\n![](assets/pipeline.svg)\n\n![](nope.png)\n");
+    expect(d.files).toContain(file);
+    expect(d.files).toContain(path.join(builtinThemes.minimal, "theme.yaml"));
+    expect(d.files).toContain(path.join(builtinThemes.minimal, "extra.css"));
+    expect(d.files).toContain(path.join(root, "examples/assets/pipeline.svg"));
+    expect(d.files).toContain(path.join(root, "examples/nope.png"));
+    expect(d.files.some((f) => f.includes("node_modules"))).toBe(false);
+  });
+  it("registers referenced deck files and honours URL prefixes", async () => {
+    const d = await compileDeck({
+      file,
+      source: "# T\n\n![](assets/pipeline.svg)\n",
+      builtinThemes,
+      deckUrlPrefix: "deck/",
+      assetUrlPrefix: "assets/",
+    });
+    expect(d.assets["deck/assets/pipeline.svg"]).toBe(path.join(root, "examples/assets/pipeline.svg"));
+    expect(d.slides[0]!.slots[1]!.html).toContain('src="deck/assets/pipeline.svg"');
+    expect(Object.keys(d.assets).filter((u) => !u.startsWith("deck/")).every((u) => u.startsWith("assets/"))).toBe(true);
+    expect(d.css).not.toContain("/@asset/");
+  });
+});
+
+describe("plugins", () => {
+  const css = path.join(root, "themes/minimal/extra.css");
+  const shout = definePlugin<{ suffix: string }, { color: string }>({
+    name: "shout",
+    directives: { shout: { kind: "container" }, loud: { kind: "text" } },
+    options: { safeParse: (v: any) => ({ success: true, data: { suffix: v?.suffix ?? "!" } }) },
+    themeSchema: { key: "shout", schema: { safeParse: (v: any) => ({ success: true, data: { color: v?.color ?? "red" } }) } },
+    themeCss: (t) => `.shout { color: ${t.color}; }\n`,
+    assets: { css: [css] },
+    client: "/abs/client.js",
+    transform: {
+      inlineCode: (node, ctx) => (node.value === "skip" ? undefined : { type: "element", tagName: "kbd", properties: {}, children: [{ type: "text", value: node.value }] }),
+      directive: async (node, ctx) => {
+        if (node.name === "loud") return { type: "text", value: String(node.children[0]?.value ?? "").toUpperCase() + ctx.options.suffix };
+        ctx.addFile("data.csv");
+        ctx.report("hello", { severity: "info", node });
+        return { type: "element", tagName: "div", properties: { className: ["shout"] }, children: await ctx.toHast(node.children) };
+      },
+    },
+  });
+  const withPlugins = (source: string, extra: Partial<Parameters<typeof compileDeck>[0]> = {}) =>
+    compileDeck({ file, source, builtinThemes, plugins: { shout }, defaultPlugins: ["shout"], ...extra });
+
+  it("dispatches node and directive transforms, nested through ctx.toHast", async () => {
+    const d = await withPlugins("---\nshout: { suffix: '?' }\n---\n\n# T\n\n:::shout\n:accent[x] {{title}} `k` :loud[hey]\n:::\n\n`skip`\n");
+    const body = d.slides[0]!.slots[1]!.html;
+    expect(body).toContain('<div class="shout"><p><span class="cs-accent">x</span>');
+    expect(body).toContain("<kbd>k</kbd>");
+    expect(body).toContain("HEY?");
+    expect(body).toContain("<code>skip</code>"); // handler returned undefined → default
+    expect(d.diagnostics.map((x) => x.code)).not.toContain("unknown-directive");
+    expect(d.diagnostics.find((x) => x.code === "shout")?.message).toBe("hello");
+    expect(d.files).toContain(path.join(root, "examples/data.csv"));
+    expect(d.plugins).toEqual([{ name: "shout", client: "/abs/client.js" }]);
+  });
+
+  it("puts plugin CSS in the plugin layer and themeCss in the theme layer", async () => {
+    const d = await withPlugins("# T\n");
+    expect(d.css).toContain("@layer engine, plugin, theme, deck, slide;");
+    expect(d.css).toMatch(/@layer plugin \{\n\/\* plugin shout: extra\.css \*\//);
+    expect(d.css).toMatch(/@layer theme \{\n\.shout \{ color: red; \}/);
+  });
+
+  it("`<name>: false` disables a default plugin", async () => {
+    const d = await withPlugins("---\nshout: false\n---\n\n# T\n\n:::shout\nx\n:::\n");
+    expect(d.plugins).toEqual([]);
+    expect(d.diagnostics.map((x) => x.code)).toContain("unknown-directive");
+  });
+
+  it("reports unknown plugins, reserved names and conflicts", async () => {
+    const bad: SliderPlugin = { name: "bad", directives: { notes: { kind: "container" }, shout: { kind: "leaf" } }, transform: { directive: () => undefined, inlineCode: () => undefined } };
+    const d = await withPlugins("---\nplugins: [bad, nope]\n---\n\n# T\n", { plugins: { shout, bad } });
+    const msgs = d.diagnostics.filter((x) => x.severity === "error").map((x) => x.message);
+    expect(msgs.some((m) => m.includes('unknown plugin "nope"'))).toBe(true);
+    expect(msgs.some((m) => m.includes('"notes" is reserved'))).toBe(true);
+    expect(msgs.some((m) => m.includes('both define directive "shout"'))).toBe(true);
+    expect(msgs.some((m) => m.includes('both transform "inlineCode"'))).toBe(true);
+  });
+
+  it("a throwing transform becomes an error diagnostic and default output", async () => {
+    const boom: SliderPlugin = { name: "boom", transform: { inlineCode: () => { throw new Error("kaput"); } } };
+    const d = await compileDeck({ file, source: "# T\n\n`x`\n", builtinThemes, plugins: { boom }, defaultPlugins: ["boom"] });
+    expect(d.diagnostics.find((x) => x.code === "plugin-error")?.message).toContain("kaput");
+    expect(d.slides[0]!.slots[1]!.html).toContain("<code>x</code>");
+  });
+});
+
+describe("reference definitions", () => {
+  it("resolve across slides; unused and undefined ones are reported", async () => {
+    const d = await compile(
+      "# A\n\nsee [link][ref], ![fig][pic] and [nope][missing]\n\n---\n\n# B\n\n[ref]: https://example.com\n[pic]: assets/pipeline.svg\n[unused]: https://x\n",
+    );
+    const body = d.slides[0]!.slots[1]!.html;
+    expect(body).toContain('<a href="https://example.com">link</a>');
+    expect(body).toContain('<img src="/@deck/assets/pipeline.svg" alt="fig">');
+    expect(d.slides[1]!.slots.map((s) => s.name)).toEqual(["title"]); // definitions do not fill a slot
+    expect(d.diagnostics.map((x) => `${x.code}:${x.source?.line}`)).toEqual(["unused-definition:11", "undefined-reference:3"]);
+  });
+});

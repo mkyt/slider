@@ -1,0 +1,21 @@
+/* plugin-mermaid defaults (plugin layer; themes override) */
+.mermaid {
+  display: flex;
+  justify-content: center;
+  margin: 0.4em 0;
+}
+.mermaid > .mermaid-svg {
+  max-width: 100%;
+}
+.mermaid-svg > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.mermaid > .mermaid-source {
+  margin: 0;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.6em;
+  white-space: pre-wrap;
+  color: var(--color-muted, gray);
+}

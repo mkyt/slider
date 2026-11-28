@@ -1,0 +1,192 @@
+/** CodeMirror 6 setup for slider decks. */
+import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from "@codemirror/autocomplete";
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
+import { lintGutter, setDiagnostics, type Diagnostic as CmDiagnostic } from "@codemirror/lint";
+import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
+import { EditorState, type Extension, RangeSetBuilder } from "@codemirror/state";
+import {
+  Decoration,
+  type DecorationSet,
+  drawSelection,
+  EditorView,
+  highlightActiveLine,
+  highlightActiveLineGutter,
+  keymap,
+  lineNumbers,
+  MatchDecorator,
+  ViewPlugin,
+  type ViewUpdate,
+} from "@codemirror/view";
+import { tags as t } from "@lezer/highlight";
+import type { MarkdownConfig } from "@lezer/markdown";
+import { sliderCompletions, type CompletionData } from "./complete.js";
+
+/** YAML frontmatter at the top of the file (lezer-markdown would read it as hr + setext heading). */
+const Frontmatter: MarkdownConfig = {
+  defineNodes: [{ name: "Frontmatter", style: t.meta }],
+  parseBlock: [
+    {
+      name: "Frontmatter",
+      before: "HorizontalRule",
+      parse(cx, line) {
+        if (cx.lineStart !== 0 || !/^---\s*$/.test(line.text)) return false;
+        const from = cx.lineStart;
+        while (cx.nextLine()) {
+          if (/^---\s*$/.test(line.text)) {
+            const to = cx.lineStart + line.text.length;
+            cx.nextLine();
+            cx.addElement(cx.elt("Frontmatter", from, to));
+            return true;
+          }
+        }
+        cx.addElement(cx.elt("Frontmatter", from, cx.prevLineEnd()));
+        return true;
+      },
+    },
+  ],
+};
+
+const highlight = HighlightStyle.define([
+  { tag: t.heading1, fontWeight: "700", fontSize: "1.15em", color: "var(--hl-heading)" },
+  { tag: [t.heading2, t.heading3, t.heading4, t.heading5, t.heading6], fontWeight: "700", color: "var(--hl-heading)" },
+  { tag: t.emphasis, fontStyle: "italic" },
+  { tag: t.strong, fontWeight: "700" },
+  { tag: t.strikethrough, textDecoration: "line-through" },
+  { tag: [t.link, t.url], color: "var(--hl-link)" },
+  { tag: t.monospace, color: "var(--hl-code)" },
+  { tag: t.meta, color: "var(--hl-meta)" },
+  { tag: [t.processingInstruction, t.contentSeparator], color: "var(--hl-mark)" },
+  { tag: t.quote, color: "var(--hl-quote)" },
+  { tag: t.list, color: "var(--hl-mark)" },
+  { tag: t.comment, color: "var(--hl-meta)" },
+]);
+
+/** Directives, attribute blocks and template variables (not part of the Markdown grammar). */
+const sliderSyntax = new MatchDecorator({
+  regexp: /^(\s*:{2,}[\w-]*)|(:[\w-]+)(?=[[{])|(\{[.#]?[\w-][^{}\n]*\})|(\{\{[^}\n]*\}\})/gm,
+  decoration: (m) =>
+    Decoration.mark({ class: m[1] ? "cm-sl-directive" : m[2] ? "cm-sl-text-directive" : m[3] ? "cm-sl-attrs" : "cm-sl-var" }),
+});
+
+const sliderSyntaxPlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = sliderSyntax.createDeco(view);
+    }
+    update(u: ViewUpdate) {
+      this.decorations = sliderSyntax.updateDeco(u, this.decorations);
+    }
+  },
+  { decorations: (v) => v.decorations },
+);
+
+/** Slide breaks (`---` outside the frontmatter) get a full-width rule. */
+const slideBreaks = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = this.build(view);
+    }
+    update(u: ViewUpdate) {
+      if (u.docChanged || u.viewportChanged) this.decorations = this.build(u.view);
+    }
+    build(view: EditorView): DecorationSet {
+      const b = new RangeSetBuilder<Decoration>();
+      const doc = view.state.doc;
+      const inFm = doc.lines > 1 && /^---\s*$/.test(doc.line(1).text);
+      let fmEnd = 1;
+      if (inFm) {
+        for (let n = 2; n <= doc.lines; n++) {
+          if (/^---\s*$/.test(doc.line(n).text)) {
+            fmEnd = n;
+            break;
+          }
+        }
+      }
+      for (const { from, to } of view.visibleRanges) {
+        for (let pos = from; pos <= to; ) {
+          const line = doc.lineAt(pos);
+          if ((!inFm || line.number > fmEnd) && /^---\s*$/.test(line.text)) b.add(line.from, line.from, Decoration.line({ class: "cm-sl-break" }));
+          pos = line.to + 1;
+        }
+      }
+      return b.finish();
+    }
+  },
+  { decorations: (v) => v.decorations },
+);
+
+export interface EditorHooks {
+  completion: () => CompletionData;
+  onChange: (state: EditorState) => void;
+  /** Cursor moved (also after edits) */
+  onCursor: (state: EditorState) => void;
+  save: () => void;
+}
+
+/** Extensions of every document state (one state per open file; the view is shared). */
+export function editorExtensions(hooks: EditorHooks, lang: "markdown" | "plain"): Extension[] {
+  return [
+    lineNumbers(),
+    highlightActiveLineGutter(),
+    history(),
+    drawSelection(),
+    indentOnInput(),
+    bracketMatching(),
+    closeBrackets(),
+    highlightActiveLine(),
+    highlightSelectionMatches(),
+    search({ top: true }),
+    EditorView.lineWrapping,
+    lintGutter(),
+    syntaxHighlighting(highlight),
+    lang === "markdown" ? [markdown({ base: markdownLanguage, extensions: [Frontmatter] }), sliderSyntaxPlugin, slideBreaks] : [],
+    lang === "markdown" ? autocompletion({ override: [sliderCompletions(hooks.completion)], icons: false }) : [],
+    keymap.of([
+      { key: "Mod-s", preventDefault: true, run: () => (hooks.save(), true) },
+      ...closeBracketsKeymap,
+      ...defaultKeymap,
+      ...searchKeymap,
+      ...historyKeymap,
+      ...completionKeymap,
+      indentWithTab,
+    ]),
+    EditorView.updateListener.of((u) => {
+      if (u.docChanged) hooks.onChange(u.state);
+      if (u.selectionSet || u.docChanged) hooks.onCursor(u.state);
+    }),
+  ];
+}
+
+export function createState(text: string, hooks: EditorHooks, lang: "markdown" | "plain"): EditorState {
+  return EditorState.create({ doc: text, extensions: editorExtensions(hooks, lang) });
+}
+
+export function languageOf(path: string): "markdown" | "plain" {
+  return /\.(md|markdown)$/i.test(path) ? "markdown" : "plain";
+}
+
+export interface LineDiagnostic {
+  line: number;
+  column?: number;
+  severity: "error" | "warning" | "info";
+  message: string;
+  source?: string;
+}
+
+/** Line-based diagnostics → CodeMirror ranges (clamped: the buffer may be ahead of the build). */
+export function toCmDiagnostics(state: EditorState, list: LineDiagnostic[]): CmDiagnostic[] {
+  const doc = state.doc;
+  return list.map((d) => {
+    const line = doc.line(Math.max(1, Math.min(doc.lines, d.line)));
+    const from = Math.min(line.to, line.from + Math.max(0, (d.column ?? 1) - 1));
+    return { from, to: line.to > from ? line.to : from, severity: d.severity, message: d.message, source: d.source };
+  });
+}
+
+export function withDiagnostics(state: EditorState, list: LineDiagnostic[]) {
+  return setDiagnostics(state, toCmDiagnostics(state, list));
+}

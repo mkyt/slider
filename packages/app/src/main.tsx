@@ -1,0 +1,397 @@
+/**
+ * slider GUI editor (design §9), served by `slider dev` at /@app/.
+ *
+ * Left: CodeMirror (one state per open file, tabs). Right: the deck page in an iframe.
+ * Bottom: problems (compile diagnostics + render warnings), the same list as the lint markers.
+ */
+import { render } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { EditorSelection, type EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { Preview } from "./preview.js";
+import type { BuildMessage } from "./protocol.js";
+import { slideAt, formatPosition } from "./source.js";
+import { loadPref, savePref, Store, type Doc, type Problem } from "./store.js";
+import "./style.css";
+
+// ---- wiring (outside the component tree) ---------------------------------------
+
+let syncFromPreview = false;
+let cursorTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Editor cursor → preview slide */
+function followCursor(state: EditorState) {
+  if (syncFromPreview) return;
+  clearTimeout(cursorTimer);
+  cursorTimer = setTimeout(() => {
+    const doc = store.doc;
+    if (!doc || !preview) return;
+    const line = state.doc.lineAt(state.selection.main.head).number;
+    const slide = slideAt(preview.anchors(), doc.rel, line);
+    if (slide !== undefined) preview.goto(slide);
+    currentSlide.value = preview.position()?.slide;
+    store.emit();
+  }, 80);
+}
+
+const store = new Store({ onCursor: followCursor });
+let preview: Preview | undefined;
+const currentSlide: { value: number | undefined } = { value: undefined };
+
+/** Put the cursor on `line` of the active doc and scroll it into view. */
+function revealLine(line: number, focus: boolean) {
+  const view = store.view;
+  if (!view) return;
+  const l = view.state.doc.line(Math.max(1, Math.min(view.state.doc.lines, line)));
+  syncFromPreview = true;
+  try {
+    view.dispatch({ selection: EditorSelection.cursor(l.from), effects: EditorView.scrollIntoView(l.from, { y: "center" }) });
+  } finally {
+    syncFromPreview = false;
+  }
+  if (focus) view.focus();
+}
+
+async function jumpTo(file: string, line: number | undefined, focus = true) {
+  const doc = await store.open(file);
+  if (doc && line !== undefined) revealLine(line, focus);
+}
+
+function connectEvents() {
+  const es = new EventSource("/@events");
+  let first: string | undefined;
+  es.addEventListener("hello", (e) => {
+    store.connected = true;
+    const id = (e as MessageEvent<string>).data;
+    if (first !== undefined && id !== first) {
+      // server restarted (or rebuilt while we were away): resync everything
+      void store.onBuild({ id, changed: [...store.docs.keys()] });
+      preview?.reload();
+    }
+    first = id;
+    store.emit();
+  });
+  es.addEventListener("build", (e) => {
+    const msg = JSON.parse((e as MessageEvent<string>).data) as BuildMessage;
+    first = msg.id;
+    void store.onBuild(msg);
+    preview?.reload();
+  });
+  es.addEventListener("error", () => {
+    store.connected = false;
+    store.emit();
+  });
+}
+
+function openWindow(mode?: "presenter") {
+  const pos = preview?.position();
+  const hash = pos ? formatPosition(pos.slide, pos.step) : "";
+  if (mode === "presenter") window.open(`/?mode=presenter${hash}`, "slider-presenter", "popup=yes,width=1400,height=860");
+  else window.open(`/${hash}`, "slider-deck");
+}
+
+// ---- components ------------------------------------------------------------------
+
+function useStore() {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const off = store.subscribe(() => setTick((x) => x + 1));
+    return () => void off();
+  }, []);
+  return store;
+}
+
+function Tabs() {
+  const s = useStore();
+  const [picking, setPicking] = useState(false);
+  const open = new Set(s.tabs.map((t) => s.docs.get(t)?.rel));
+  const others = (s.files?.files ?? []).filter((f) => !open.has(f.rel));
+  return (
+    <div class="tabs">
+      {s.tabs.map((p) => {
+        const d = s.docs.get(p)!;
+        return (
+          <div
+            key={p}
+            class={`tab${p === s.active ? " active" : ""}${d.conflict ? " conflict" : ""}`}
+            title={d.path}
+            onMouseDown={(e) => {
+              if (e.button === 1) s.close(p);
+              else s.activate(p);
+            }}
+          >
+            <span class="name">{d.rel.split("/").pop()}</span>
+            <span class="state">{d.conflict ? "!" : d.saving ? "…" : d.dirty ? "●" : ""}</span>
+            {s.tabs.length > 1 && (
+              <button
+                class="close"
+                title="close"
+                onMouseDown={(e) => {
+                  e.stopPropagation();
+                  s.close(p);
+                }}
+              >
+                ×
+              </button>
+            )}
+          </div>
+        );
+      })}
+      <div class="picker">
+        <button class="add" title="open a deck file" onClick={() => setPicking(!picking)} disabled={!others.length}>
+          +
+        </button>
+        {picking && (
+          <ul class="menu" onMouseLeave={() => setPicking(false)}>
+            {others.map((f) => (
+              <li
+                key={f.path}
+                onClick={() => {
+                  setPicking(false);
+                  void s.open(f.path);
+                }}
+              >
+                {f.rel}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ConflictBar({ doc }: { doc: Doc }) {
+  const s = useStore();
+  if (doc.error) return <div class="banner error">{doc.error}</div>;
+  if (!doc.conflict) return null;
+  return (
+    <div class="banner conflict">
+      <span>
+        <b>{doc.rel}</b> がエディタの外で変更されました(未保存の編集があります)。
+      </span>
+      <button onClick={() => s.takeDisk(doc.path)}>ディスクの内容を読み込む</button>
+      <button onClick={() => void s.keepMine(doc.path)}>エディタの内容で上書き</button>
+    </div>
+  );
+}
+
+function EditorPane() {
+  const s = useStore();
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const doc = s.doc;
+    if (!host.current || s.view || !doc) return;
+    s.view = new EditorView({ state: doc.state, parent: host.current });
+    s.view.focus();
+  });
+  const doc = s.doc;
+  return (
+    <div class="editor-pane">
+      <Tabs />
+      {doc && <ConflictBar doc={doc} />}
+      <div class="editor" ref={host} />
+    </div>
+  );
+}
+
+function PreviewPane() {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!host.current || preview) return;
+    preview = new Preview(host.current, {
+      onJump: (src) => {
+        const abs = store.files ? `${store.files.dir}/${src.rel}` : src.rel;
+        void jumpTo(abs, src.line);
+      },
+      onNavigate: (slide) => {
+        currentSlide.value = slide;
+        const src = store.deck?.slides[slide]?.source;
+        if (src && src.file === store.active && src.line) revealLine(src.line, false);
+        store.emit();
+      },
+      onReady: (warnings, ok) => {
+        currentSlide.value = preview?.position()?.slide;
+        store.setRenderWarnings(ok ? warnings : []);
+        // the cursor may point elsewhere after a rebuild (e.g. a new slide was typed)
+        if (store.view) followCursor(store.view.state);
+      },
+      onKey: (e) => handleGlobalKey(e),
+    });
+    preview.reload();
+  }, []);
+  return <div class="preview" ref={host} />;
+}
+
+function Problems() {
+  const s = useStore();
+  const [open, setOpen] = useState(() => loadPref("problems", true));
+  const [info, setInfo] = useState(false);
+  const all = s.problems();
+  const shown = all.filter((p) => info || p.severity !== "info");
+  const count = (sev: Problem["severity"]) => all.filter((p) => p.severity === sev).length;
+  const toggle = () => {
+    setOpen(!open);
+    savePref("problems", !open);
+  };
+  const rel = (f: string | undefined) => (f && s.files && f.startsWith(s.files.dir + "/") ? f.slice(s.files.dir.length + 1) : f);
+  return (
+    <div class={`problems${open ? " open" : ""}`}>
+      <div class="problems-head" onClick={toggle}>
+        <span class="caret">{open ? "▾" : "▸"}</span>
+        <span>問題</span>
+        {count("error") > 0 && <span class="count error">{count("error")} errors</span>}
+        {count("warning") > 0 && <span class="count warning">{count("warning")} warnings</span>}
+        {!count("error") && !count("warning") && <span class="count ok">no problems</span>}
+        {count("info") > 0 && (
+          <label onClick={(e) => e.stopPropagation()}>
+            <input type="checkbox" checked={info} onChange={(e) => setInfo((e.target as HTMLInputElement).checked)} /> info ({count("info")})
+          </label>
+        )}
+      </div>
+      {open && (
+        <ul>
+          {s.buildError && (
+            <li class="error">
+              <span class="sev error">error</span>
+              <span class="where">build</span>
+              <span class="msg">{s.buildError}</span>
+            </li>
+          )}
+          {shown.map((p, i) => (
+            <li
+              key={i}
+              class={p.slide !== undefined && p.slide === currentSlide.value ? "current" : ""}
+              onClick={() => {
+                if (p.slide !== undefined) preview?.goto(p.slide, Infinity);
+                // no slide (e.g. a bad ::slide attribute): let the preview follow the cursor
+                if (p.file) void jumpTo(p.file, p.line).then(() => p.slide === undefined && store.view && followCursor(store.view.state));
+              }}
+            >
+              <span class={`sev ${p.severity}`}>{p.severity}</span>
+              <span class="where">
+                {p.slide !== undefined ? `slide ${p.slide + 1}` : p.origin}
+                {p.file && (
+                  <span class="file">
+                    {rel(p.file)}
+                    {p.line ? `:${p.line}` : ""}
+                  </span>
+                )}
+              </span>
+              <span class="msg">
+                <span class="code">{p.code}</span>
+                {p.message}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Toolbar() {
+  const s = useStore();
+  const title = typeof s.deck?.meta.title === "string" ? s.deck.meta.title : "slider";
+  const total = s.deck?.slides.length ?? 0;
+  const doc = s.doc;
+  const status = !doc ? "" : doc.conflict ? "競合" : doc.saving ? "保存中…" : doc.dirty ? "未保存" : "保存済み";
+  return (
+    <header class="toolbar">
+      <span class={`dot${s.connected ? "" : " off"}`} title={s.connected ? "connected" : "disconnected"} />
+      <span class="title">{title}</span>
+      <span class="slide-no">{currentSlide.value !== undefined ? `${currentSlide.value + 1} / ${total}` : ""}</span>
+      <span class="spacer" />
+      <span class="status">
+        {status}
+        {s.lastBuildMs !== undefined ? ` · build ${s.lastBuildMs}ms` : ""}
+      </span>
+      <label class="autosave" title="保存すると dev サーバが再コンパイルしてプレビューを更新する">
+        <input type="checkbox" checked={s.autosave} onChange={(e) => s.setAutosave((e.target as HTMLInputElement).checked)} /> 自動保存
+      </label>
+      <button onClick={() => doc && void s.save(doc.path)} disabled={!doc?.dirty || !!doc.conflict} title="保存 (⌘S)">
+        保存
+      </button>
+      <button onClick={() => openWindow()} title="スライドを別タブで開く">
+        スライド
+      </button>
+      <button onClick={() => openWindow("presenter")} title="発表者ツール">
+        発表者ツール
+      </button>
+    </header>
+  );
+}
+
+function Split() {
+  const [ratio, setRatio] = useState(() => loadPref("split", 0.45));
+  const drag = (e: PointerEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const parent = el.parentElement!;
+    const move = (ev: PointerEvent) => {
+      const r = parent.getBoundingClientRect();
+      setRatio(Math.max(0.2, Math.min(0.8, (ev.clientX - r.left) / r.width)));
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      parent.classList.remove("dragging");
+      setRatio((r) => (savePref("split", r), r));
+    };
+    parent.classList.add("dragging");
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+  };
+  return (
+    <main class="split" style={{ gridTemplateColumns: `${ratio}fr 6px ${1 - ratio}fr` }}>
+      <EditorPane />
+      <div class="divider" onPointerDown={drag} />
+      <PreviewPane />
+    </main>
+  );
+}
+
+function App() {
+  return (
+    <>
+      <Toolbar />
+      <Split />
+      <Problems />
+    </>
+  );
+}
+
+/** Shortcuts that work in the editor page and inside the preview iframe. */
+function handleGlobalKey(e: KeyboardEvent): boolean {
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && e.key === "s") {
+    if (store.active) void store.save(store.active);
+    return true;
+  }
+  if (e.key === "Escape" && store.view && !store.view.hasFocus) {
+    store.view.focus();
+    return true;
+  }
+  return false;
+}
+
+window.addEventListener("keydown", (e) => {
+  if (handleGlobalKey(e)) e.preventDefault();
+});
+window.addEventListener("beforeunload", (e) => {
+  if ([...store.docs.values()].some((d) => d.dirty)) e.preventDefault();
+});
+
+async function boot() {
+  await store.refreshDeck();
+  const prev = loadPref<{ tabs?: (string | undefined)[]; active?: string }>("tabs", {});
+  const deckRel = store.files?.files.find((f) => f.path === store.files?.deck)?.rel ?? store.files?.deck ?? "";
+  const wanted = [deckRel, ...(prev.tabs ?? []).filter((t): t is string => !!t && t !== deckRel)];
+  for (const t of wanted) await store.open(t);
+  if (prev.active) await store.open(prev.active);
+  else if (deckRel) await store.open(deckRel);
+  connectEvents();
+  render(<App />, document.getElementById("app")!);
+}
+
+void boot();

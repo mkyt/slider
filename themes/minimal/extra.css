@@ -1,0 +1,41 @@
+/* minimal theme: rules that do not fit the YAML model */
+.slide.layout-title .slot-title .slot-inner {
+  padding-bottom: 0.3em;
+  border-bottom: 6px solid var(--color-accent);
+}
+.slide.layout-content .slot-title .slot-inner,
+.slide.layout-two-col .slot-title .slot-inner {
+  color: var(--color-fg);
+}
+.slot-inner ul > li::marker { color: var(--color-accent); }
+.slot-inner strong { font-weight: 700; }
+.slot-inner a { color: var(--color-accent); }
+.slot-inner :not(pre) > code {
+  padding: 0.05em 0.3em;
+  border-radius: 0.2em;
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+
+/* section / agenda (the current section is marked by data-state on <li>, design §4.2) */
+.slide.layout-section .slot-title .slot-inner {
+  padding-left: 0.4em;
+  border-left: 12px solid var(--color-accent);
+}
+.slide.layout-agenda .slot-body ul { list-style: none; padding: 0; margin: 0; }
+.slide.layout-agenda .slot-body li {
+  padding: 0.25em 0 0.25em 0.7em;
+  margin: 0;
+  border-left: 8px solid transparent;
+}
+.slide.layout-agenda .slot-body li[data-state="done"] { color: var(--color-muted); }
+.slide.layout-agenda .slot-body li[data-state="current"] {
+  color: var(--color-accent);
+  font-weight: 700;
+  border-left-color: var(--color-accent);
+}
+.slot-inner blockquote .ps-caption { margin-top: 0.4em; }
+
+/* diagrams (plugin-diagram): process nodes in one colour; colours come from the `diagram:` section */
+.slot-inner .dg-process > .dg-node { --dg-node-color: var(--dg-color); box-shadow: 0 0.08em 0.2em rgb(0 0 0 / 0.12); }
+.slot-inner .dg-process .dg-body { opacity: 0.92; }
+.slot-inner .dg-cards > .dg-node { box-shadow: 0 0.05em 0.15em rgb(0 0 0 / 0.08); }

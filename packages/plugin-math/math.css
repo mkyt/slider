@@ -1,0 +1,4 @@
+/* plugin-math: engine-level defaults; themes override (theme layer is above plugin layer) */
+.katex { font-size: 1.1em; }
+.katex-display { margin: 0.4em 0; }
+.math-error { color: #cc0000; }

@@ -1,0 +1,22 @@
+/*
+ * plugin-highlight defaults (plugin layer). Token colours follow the theme tokens; a theme
+ * overrides them with its `highlight.tokens` section (theme layer, same element) or CSS.
+ * Declared on .shiki (not :root) so slide-level token overrides (color-accent=...) apply.
+ */
+.shiki {
+  --shiki-foreground: var(--color-fg);
+  --shiki-background: color-mix(in srgb, var(--color-fg) 5%, var(--color-bg));
+  --shiki-token-keyword: var(--color-accent);
+  --shiki-token-comment: var(--color-muted);
+  --shiki-token-string: color-mix(in srgb, #15803d 85%, var(--color-fg));
+  --shiki-token-string-expression: var(--shiki-token-string);
+  --shiki-token-constant: color-mix(in srgb, #b45309 85%, var(--color-fg));
+  --shiki-token-function: color-mix(in srgb, #7c3aed 85%, var(--color-fg));
+  --shiki-token-parameter: var(--color-fg);
+  --shiki-token-punctuation: color-mix(in srgb, var(--color-fg) 70%, var(--color-bg));
+  --shiki-token-link: var(--color-accent);
+  padding: 0.6em 0.8em;
+  border-radius: 0.3em;
+  line-height: 1.45;
+}
+.shiki code { font-size: 1em; padding: 0; background: none; }

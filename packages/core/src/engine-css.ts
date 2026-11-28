@@ -1,0 +1,136 @@
+/**
+ * Engine defaults (lowest cascade layer). Themes override everything here.
+ * Structural rules the renderer relies on (stage, slide box, slot overflow)
+ * also live here; themes should not need to touch them.
+ */
+export function engineCss(size: { width: number; height: number }, grid: { cols: number; rows: number }): string {
+  return `
+  :root {
+    --slide-width: ${size.width}px;
+    --slide-height: ${size.height}px;
+    --grid-cols: ${grid.cols};
+    --grid-rows: ${grid.rows};
+    --grid-gap: 24px;
+    --margin-top: 80px;
+    --margin-right: 96px;
+    --margin-bottom: 80px;
+    --margin-left: 96px;
+    --font-sans: sans-serif;
+    --font-mono: monospace;
+    --color-fg: #111;
+    --color-bg: #fff;
+    --color-accent: #2563eb;
+    --color-muted: #666;
+    --size-base: 40px;
+    --space-s: 12px;
+    --space-m: 24px;
+    --space-l: 48px;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #222;
+  }
+  body {
+    overflow: hidden;
+    font-synthesis: none;
+    text-rendering: geometricPrecision;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: none;
+    text-size-adjust: none;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+
+  .slider-stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--slide-width);
+    height: var(--slide-height);
+    transform-origin: 0 0;
+  }
+  .slide {
+    position: absolute;
+    inset: 0;
+    width: var(--slide-width);
+    height: var(--slide-height);
+    overflow: hidden;
+    visibility: hidden;
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: var(--size-base);
+    line-height: 1.5;
+    word-break: auto-phrase;
+    line-break: strict;
+    overflow-wrap: anywhere;
+    hanging-punctuation: allow-end;
+  }
+  .slide.is-current { visibility: visible; }
+
+  /* "all" view: every slide in normal flow, one per page (PDF export) */
+  .view-all body { overflow: visible; background: none; }
+  .view-all .slider-stage { position: static; transform: none !important; height: auto; }
+  .view-all .slide { position: relative; visibility: visible; break-after: page; break-inside: avoid; }
+  .view-all .slide.is-hidden { display: none; }
+
+  .slide-content {
+    position: absolute;
+    top: var(--margin-top);
+    right: var(--margin-right);
+    bottom: var(--margin-bottom);
+    left: var(--margin-left);
+    display: grid;
+    grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--grid-rows), minmax(0, 1fr));
+    gap: var(--grid-gap);
+  }
+  .slot {
+    --fit-scale: 1;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    font-size: calc(var(--size-base) * var(--fit-scale));
+  }
+  .slot[data-valign="center"] { justify-content: center; }
+  .slot[data-valign="bottom"] { justify-content: flex-end; }
+  .slot-inner {
+    flex: none;
+    display: flow-root;
+    min-width: 0;
+  }
+  .slot-inner > :first-child { margin-top: 0; }
+  .slot-inner > :last-child { margin-bottom: 0; }
+
+  .master { position: absolute; inset: 0; pointer-events: none; }
+  .master-content { position: absolute; top: var(--margin-top); right: var(--margin-right); bottom: var(--margin-bottom); left: var(--margin-left); }
+  .master-el { position: absolute; white-space: nowrap; }
+
+  h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: 700; margin: 0 0 0.4em; line-height: 1.25; text-wrap: balance; }
+  .slot-inner h2 { font-size: 1.2em; }
+  .slot-inner h3 { font-size: 1.1em; }
+  p { margin: 0 0 0.6em; }
+  ul, ol { margin: 0 0 0.6em; padding-left: 1.4em; }
+  li { margin: 0.15em 0; }
+  li > ul, li > ol { margin: 0.1em 0; font-size: 0.9em; }
+  img, svg, video { max-width: 100%; height: auto; }
+  p:has(> img:only-child) { margin: 0; }
+  code { font-family: var(--font-mono); font-size: 0.9em; }
+  pre { font-family: var(--font-mono); font-size: 0.7em; margin: 0 0 0.6em; white-space: pre-wrap; }
+  table { border-collapse: collapse; font-size: 0.8em; margin: 0 0 0.6em; }
+  th, td { border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent); padding: 0.2em 0.6em; text-align: left; }
+  blockquote { margin: 0 0 0.6em; padding-left: 0.8em; border-left: 0.15em solid var(--color-accent); }
+  .notes { display: none; }
+
+  /* steps (design §2.6): not-yet-revealed elements keep their box, so fit does not change per step.
+     The renderer sets .step-future / .step-current; themes may restyle them (never set
+     visibility: visible here — it would show through non-current slides). */
+  .step-future { visibility: hidden; }
+
+  :root:not(.mode-export) .slot.is-overflowing { outline: 6px solid rgba(255, 0, 0, 0.6); outline-offset: -6px; }
+`;
+}

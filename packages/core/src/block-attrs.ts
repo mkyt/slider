@@ -1,0 +1,73 @@
+import type { Root, Paragraph, Heading, Text, ListItem } from "mdast";
+import { visit } from "unist-util-visit";
+
+/**
+ * Trailing block attributes: `段落テキスト {.lead #id key=value}`.
+ *
+ * remark-directive does not cover this, so we handle it here. The attribute
+ * block must be the last thing in the paragraph / heading and be preceded by
+ * whitespace (or be the whole line). Parsed attributes are stored on
+ * `node.data.blockAttrs` and consumed later by the slide compiler.
+ *
+ * In a list item, attributes on its *first* paragraph belong to the item (`<li>`):
+ * `- 項目 {data-state=current}`. (In tight lists the paragraph has no element of its own.)
+ */
+
+export interface BlockAttrs {
+  id?: string;
+  classes: string[];
+  attrs: Record<string, string>;
+}
+
+const TOKEN = String.raw`(?:[.#][\w-]+|[\w-]+=(?:"[^"]*"|'[^']*'|[^\s"'}]+))`;
+const TRAILING = new RegExp(String.raw`(^|\s)\{\s*(${TOKEN}(?:\s+${TOKEN})*)\s*\}\s*$`);
+const TOKEN_G = new RegExp(TOKEN, "g");
+
+export function parseAttrTokens(src: string): BlockAttrs {
+  const out: BlockAttrs = { classes: [], attrs: {} };
+  for (const m of src.matchAll(TOKEN_G)) {
+    const tok = m[0];
+    if (tok.startsWith(".")) out.classes.push(tok.slice(1));
+    else if (tok.startsWith("#")) out.id = tok.slice(1);
+    else {
+      const eq = tok.indexOf("=");
+      let v = tok.slice(eq + 1);
+      if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1);
+      out.attrs[tok.slice(0, eq)] = v;
+    }
+  }
+  return out;
+}
+
+/** Try to strip a trailing `{...}` from the last text child. Returns the attrs or undefined. */
+export function extractTrailingAttrs(node: Paragraph | Heading): BlockAttrs | undefined {
+  const last = node.children.at(-1);
+  if (!last || last.type !== "text") return undefined;
+  const text = last as Text;
+  const m = TRAILING.exec(text.value);
+  if (!m) return undefined;
+  const attrs = parseAttrTokens(m[2]!);
+  text.value = text.value.slice(0, m.index + m[1]!.length).replace(/\s+$/, "");
+  if (text.value === "") node.children.pop();
+  return attrs;
+}
+
+export function remarkBlockAttrs() {
+  return (tree: Root) => {
+    visit(tree, (node) => {
+      if (node.type !== "paragraph" && node.type !== "heading") return;
+      const attrs = extractTrailingAttrs(node);
+      if (!attrs) return;
+      node.data ??= {};
+      (node.data as { blockAttrs?: BlockAttrs }).blockAttrs = attrs;
+    });
+    visit(tree, "listItem", (item: ListItem) => {
+      const first = item.children[0];
+      const attrs = (first?.data as { blockAttrs?: BlockAttrs } | undefined)?.blockAttrs;
+      if (!first || !attrs) return;
+      delete (first.data as { blockAttrs?: BlockAttrs }).blockAttrs;
+      item.data ??= {};
+      (item.data as { blockAttrs?: BlockAttrs }).blockAttrs = attrs;
+    });
+  };
+}

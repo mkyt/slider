@@ -1,0 +1,220 @@
+import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { compileDeck } from "./compile.js";
+import { definePlugin } from "./plugin.js";
+import { renderTemplate } from "./template.js";
+
+const root = path.resolve(import.meta.dirname, "../../..");
+const builtinThemes = { minimal: path.join(root, "themes/minimal") };
+
+/** Write files into a fresh directory and compile `deck.md`. */
+async function deck(files: Record<string, string>, extra: Partial<Parameters<typeof compileDeck>[0]> = {}) {
+  const dir = mkdtempSync(path.join(tmpdir(), "slider-"));
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    writeFileSync(path.join(dir, name), text);
+  }
+  const d = await compileDeck({ file: path.join(dir, "deck.md"), builtinThemes, ...extra });
+  return { d, dir, codes: d.diagnostics.map((x) => x.code), body: (i: number, slot = "body") => d.slides[i]!.slots.find((s) => s.name === slot)?.html ?? "" };
+}
+
+describe("template engine", () => {
+  it("each / if / else / standalone lines / attribute positions", () => {
+    const src = "{{#each items}}\n- {{name}}{{#if @last}}.{{else}},{{/if}} {x={{x}} y={{y}}}\n{{/each}}\n";
+    const out = renderTemplate(src, [{ items: [{ name: "a", x: "1" }, { name: "b", x: 'q"' }] }]);
+    expect(out).toBe('- a, {x="1"}\n- b. {x="q&quot;"}\n');
+  });
+  it("reports unclosed blocks and missing variables", () => {
+    const errors: string[] = [];
+    const missing: string[] = [];
+    renderTemplate("{{#if a}}{{b}}", [{ a: true }], { onError: (m) => errors.push(m), onMissing: (n) => missing.push(n) });
+    expect(errors[0]).toContain("unclosed");
+    expect(missing).toEqual(["b"]);
+  });
+});
+
+describe("include", () => {
+  it("expands files into slides, rebases image URLs, keeps per-file positions", async () => {
+    const { d, codes, body } = await deck({
+      "deck.md": "# A\n\n---\n\n::include{src=parts/p.md who=World}\n\n---\n\n# D\n",
+      "parts/p.md": "# B {{who}}\n\n![](img.png)\n\n---\n\n# C\n\n::nope\n",
+      "parts/img.png": "",
+    });
+    expect(d.slides.map((s) => s.slots[0]!.html)).toEqual(["<h1>A</h1>", "<h1>B World</h1>", "<h1>C</h1>", "<h1>D</h1>"]);
+    expect(body(1)).toContain('src="/@deck/parts/img.png"');
+    expect(d.slides[1]!.source.file).toMatch(/parts\/p\.md$/);
+    const unknown = d.diagnostics.find((x) => x.code === "unknown-directive")!;
+    expect(unknown.source).toMatchObject({ line: 9 });
+    expect(unknown.source!.file).toMatch(/parts\/p\.md$/);
+    expect(d.files.some((f) => f.endsWith("parts/p.md"))).toBe(true);
+    expect(codes).not.toContain("image-missing");
+  });
+  it("detects cycles, missing files and frontmatter", async () => {
+    const { codes, d } = await deck({
+      "deck.md": "# A\n\n::include{src=a.md}\n\n::include{src=missing.md}\n",
+      "a.md": "---\nx: 1\n---\n\nfrom a\n\n::include{src=b.md}\n",
+      "b.md": "::include{src=a.md}\n",
+    });
+    expect(codes).toEqual(expect.arrayContaining(["include-cycle", "include-not-found", "include-frontmatter"]));
+    expect(d.files.some((f) => f.endsWith("missing.md"))).toBe(true);
+    expect(d.diagnostics.find((x) => x.code === "include-cycle")!.message).toContain("a.md → b.md → a.md");
+  });
+});
+
+describe("deck context", () => {
+  it("collects sections with per-slide state", async () => {
+    const src = [
+      "# intro {{outline.sections.0.state}}",
+      "::slide{layout=section #s1}\n\n# One",
+      "# in one {{section.title}} {{outline.sections.0.state}}/{{outline.sections.1.state}}",
+      '::slide{layout=section toc="2"}\n\n# Two',
+      "# in two {{outline.sections.0.state}}/{{outline.sections.1.state}}",
+    ].join("\n\n---\n\n");
+    const { d } = await deck({ "deck.md": src });
+    expect(d.outline.sections.map((s) => [s.id, s.title, s.tocTitle, s.slideIndex])).toEqual([
+      ["s1", "One", "One", 1],
+      ["section-2", "Two", "2", 3],
+    ]);
+    expect(d.slides[0]!.slots[0]!.html).toContain("intro upcoming");
+    expect(d.slides[2]!.slots[0]!.html).toContain("in one One current/upcoming");
+    expect(d.slides[4]!.slots[0]!.html).toContain("in two done/current");
+  });
+  it("exposes the outline to plugins", async () => {
+    let seen: unknown;
+    const spy = definePlugin({ name: "spy", transform: { inlineCode: (_n, ctx) => ((seen = ctx.deck.outline.sections.map((s) => s.state)), undefined) } });
+    await deck({ "deck.md": "::slide{layout=section}\n\n# S\n\n---\n\n# x\n\n`c`\n" }, { plugins: { spy }, defaultPlugins: ["spy"] });
+    expect(seen).toEqual(["current"]);
+  });
+});
+
+describe("components", () => {
+  it("deck components with params, children and nested calls", async () => {
+    const { body, codes } = await deck({
+      "deck.md": "# T\n\n::::callout{title=注意}\n本文 **太字**\n\n:::callout{title=内側}\n入れ子\n:::\n::::\n\n:badge[new]{color=red}\n",
+      "components/callout.md": "---\nparams:\n  title: { required: true }\n---\n:::box{style=callout}\n**{{title}}**\n\n{{children}}\n:::\n",
+      "components/badge.md": "---\nparams:\n  color: { default: gray }\n---\n:mark[{{children}}]{data-color={{color}}}\n",
+    });
+    const html = body(0);
+    expect(html).toContain('<div data-style="callout" class="d-box"><p><strong>注意</strong></p><p>本文 <strong>太字</strong></p>');
+    expect(html).toContain("<strong>内側</strong></p><p>入れ子</p>");
+    expect(html).toContain('<span data-data-color="red" class="cs-mark">new</span>');
+    expect(codes).not.toContain("component-cycle");
+  });
+  it("drops attributes whose param is unset and puts children inline with {.attrs}", async () => {
+    const { body } = await deck({
+      "deck.md": "# T\n\n:::figure{src=a.png x=10}\nキャプション\n:::\n",
+      "a.png": "",
+      "components/figure.md":
+        "---\nparams:\n  src: { required: true }\n  x: {}\n  y: {}\n  cite: {}\n---\n:::box{x={{x}} y={{y}} style=figure}\n![]({{src}})\n\n{{#if children}}{{children}} {.caption}{{/if}}\n\n{{#if cite}}出典: {{cite}}{{/if}}\n:::\n",
+    });
+    expect(body(0)).toBe('<div data-x="10" data-style="figure" class="d-box"><p><img src="/@deck/a.png" alt=""></p><p class="ps-caption">キャプション</p></div>');
+  });
+  it("warns about params, cycles and shadowed plugin directives", async () => {
+    const shout = definePlugin({ name: "shout", directives: { shout: { kind: "leaf" } }, transform: { directive: () => undefined } });
+    const { codes, d } = await deck(
+      {
+        "deck.md": "# T\n\n::need{bogus=1}\n\n::loop\n\n::shout\n",
+        "components/need.md": "---\nparams:\n  a: { required: true }\n---\nx\n",
+        "components/loop.md": "::loop\n",
+        "components/shout.md": "mine\n",
+      },
+      { plugins: { shout }, defaultPlugins: ["shout"] },
+    );
+    expect(d.diagnostics.filter((x) => x.code === "component-param").map((x) => x.message)).toEqual([
+      'component "need": missing required parameter "a"',
+      'component "need": unknown parameter "bogus"',
+    ]);
+    expect(codes).toContain("component-cycle");
+    expect(codes).toContain("component-conflict");
+    expect(d.slides[0]!.slots[1]!.html).toContain("mine");
+  });
+  it("watches the candidate path of an unknown directive", async () => {
+    const { d, dir } = await deck({ "deck.md": "# T\n\n::later\n" });
+    expect(d.files).toContain(path.join(dir, "components/later.md"));
+  });
+});
+
+describe("insert rules and agenda", () => {
+  const src = [
+    "---",
+    "insert:",
+    "  - before: { layout: section }",
+    "    slide: { layout: agenda }",
+    '    body: "::agenda"',
+    "---",
+    "",
+    "# Intro",
+    "",
+    "---",
+    "",
+    "::slide{layout=section}",
+    "",
+    "# One",
+    "",
+    "---",
+    "",
+    '::slide{layout=section toc="Second"}',
+    "",
+    "# Two",
+    "",
+    "---",
+    "",
+    "::slide{layout=section hidden}",
+    "",
+    "# Hidden",
+  ].join("\n");
+
+  it("inserts an agenda before each section, highlighting the upcoming one", async () => {
+    const { d, codes, body } = await deck({ "deck.md": src });
+    expect(d.slides.map((s) => s.layout)).toEqual(["content", "agenda", "section", "agenda", "section"]);
+    expect(d.slides[1]!.slots[0]!.html).toBe("<h1>目次</h1>");
+    expect(body(1)).toBe('<ul>\n<li data-state="current">One</li>\n<li data-state="upcoming">Second</li>\n</ul>');
+    expect(body(3)).toContain('<li data-state="done">One</li>\n<li data-state="current">Second</li>');
+    expect(d.slides[1]!.source.line).toBe(2);
+    expect(codes).not.toContain("template-missing");
+  });
+  it("inserted slides inherit hidden", async () => {
+    const { d } = await deck({ "deck.md": src }, { includeHidden: true });
+    expect(d.slides.map((s) => s.hidden)).toEqual([false, false, false, false, false, true, true]);
+  });
+  it("validates rules", async () => {
+    const { d } = await deck({ "deck.md": "---\ninsert:\n  - { body: x }\n  - { after: { kind: x }, body: y }\n---\n\n# a\n" });
+    const msgs = d.diagnostics.filter((x) => x.code === "insert").map((x) => x.message);
+    expect(msgs).toEqual(["insert: rule 1 needs exactly one of `before` / `after`", 'insert: rule 2: unknown condition "kind"']);
+    expect(d.slides).toHaveLength(2);
+  });
+});
+
+describe("list item attributes", () => {
+  it("attrs on the first paragraph of an item go to the <li>", async () => {
+    const { body } = await deck({ "deck.md": "# T\n\n- one {data-state=done .lead}\n- two\n" });
+    expect(body(0)).toContain('<li data-state="done" class="ps-lead">one</li>');
+  });
+});
+
+describe("editor support", () => {
+  it("sourceLines stamps data-src on slides and blocks (include files too)", async () => {
+    const { d } = await deck(
+      {
+        "deck.md": "# A\n\ntext\n\n- x\n- y\n\n---\n\n::include{src=part.md}\n",
+        "part.md": "# B\n\n```js\n1\n```\n",
+      },
+      { sourceLines: true },
+    );
+    expect(d.html).toContain('data-src="deck.md:1"');
+    expect(d.slides[0]!.slots[1]!.html).toContain('<p data-src="deck.md:3">');
+    expect(d.slides[0]!.slots[1]!.html).toContain('<li data-src="deck.md:5">');
+    expect(d.slides[1]!.slots[0]!.html).toContain('data-src="part.md:1"');
+    expect(d.slides[1]!.slots[1]!.html).toContain(`<code class="language-js" data-src="part.md:3">`);
+  });
+  it("off by default; vocabulary lists layouts, components and styles", async () => {
+    const { d } = await deck({ "deck.md": "# A\n", "components/card.md": "---\nparams:\n  title: {}\n---\n{{title}}\n" });
+    expect(d.html).not.toContain("data-src");
+    expect(d.vocabulary.layouts["two-col"]!.slots).toContain("right");
+    expect(d.vocabulary.components).toContainEqual({ name: "card", origin: "deck", params: ["title"], used: false });
+    expect(d.vocabulary.components.map((c) => c.name)).toContain("agenda");
+    expect(d.vocabulary.charStyles.length).toBeGreaterThan(0);
+  });
+});

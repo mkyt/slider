@@ -1,0 +1,136 @@
+export type Severity = "error" | "warning" | "info";
+
+export interface SourcePosition {
+  file: string;
+  line?: number;
+  column?: number;
+}
+
+export interface Diagnostic {
+  severity: Severity;
+  code: string;
+  message: string;
+  /** 0-based slide index, if the diagnostic belongs to a slide */
+  slide?: number;
+  source?: SourcePosition;
+}
+
+export interface DeckSize {
+  width: number;
+  height: number;
+}
+
+export interface DeckGrid {
+  cols: number;
+  rows: number;
+}
+
+/** Resolved placement of a slot inside the content grid (1-based, inclusive). */
+export interface GridArea {
+  col: [number, number];
+  row: [number, number];
+}
+
+export interface SlotOutput {
+  name: string;
+  html: string;
+  area: GridArea;
+  style?: string;
+  fit: "shrink" | "none";
+  minScale: number;
+  fitGroup: boolean;
+  valign: "top" | "center" | "bottom";
+}
+
+export interface SlideOutput {
+  index: number;
+  id?: string;
+  layout: string;
+  params: Record<string, string>;
+  classes: string[];
+  hidden: boolean;
+  showMaster: boolean;
+  /** Number of steps (largest `data-step`; 0 = no steps). Positions are 0..steps (design §2.6). */
+  steps: number;
+  slots: SlotOutput[];
+  notes?: string;
+  source: SourcePosition;
+}
+
+/** A section of the deck: a (non-hidden) slide with `layout=section` (design §4.1). */
+export interface OutlineSection {
+  /** `::slide{#id}`, or `section-<number>` */
+  id: string;
+  title: string;
+  /** `::slide{toc="..."}`, or the title */
+  tocTitle: string;
+  /** 0-based */
+  index: number;
+  /** 1-based */
+  number: number;
+  /** data-index of the section slide */
+  slideIndex: number;
+  /** page number of the section slide */
+  page: number;
+}
+
+export type SectionState = "done" | "current" | "upcoming";
+
+/** Map of served URL path → absolute file path */
+export type AssetMap = Record<string, string>;
+
+export interface CompiledDeck {
+  meta: Record<string, unknown>;
+  lang: string;
+  size: DeckSize;
+  grid: DeckGrid;
+  theme: { name: string; dir: string };
+  slides: SlideOutput[];
+  /** Deck outline (sections). Per-slide `state` exists only in templates / plugin ctx. */
+  outline: { sections: OutlineSection[] };
+  /** HTML of the stage (all slides) */
+  html: string;
+  /** Complete deck CSS (engine + theme + deck + slide layers) */
+  css: string;
+  assets: AssetMap;
+  /** Enabled plugins, in order; `client` is the absolute path of the browser module. */
+  plugins: { name: string; client?: string }[];
+  /** Local source files the output depends on, outside node_modules (watch list for dev). */
+  files: string[];
+  diagnostics: Diagnostic[];
+  /** Names the deck can use, for editor completion (GUI). */
+  vocabulary: Vocabulary;
+}
+
+export interface Vocabulary {
+  layouts: Record<string, { slots: string[]; params: string[] }>;
+  /** Directives owned by enabled plugins */
+  directives: { name: string; kind: "container" | "leaf" | "text"; plugin: string; attributes?: Record<string, string[]> }[];
+  /** Components found in the deck / theme / built-in component directories (first one wins) */
+  components: { name: string; origin: "deck" | "theme" | "builtin"; params: string[]; used: boolean }[];
+  charStyles: string[];
+  paragraphStyles: string[];
+  /** Theme and engine tokens (usable as `::slide` attributes and in `tokens:`) */
+  tokens: string[];
+}
+
+/** Data handed to the browser renderer as JSON. */
+export interface RendererConfig {
+  size: DeckSize;
+  slideCount: number;
+  lang: string;
+  /** Plugin client modules: loaded from `url`, or from inline `source` (static build). */
+  plugins?: { name: string; url?: string; source?: string }[];
+  /**
+   * Fit scales computed ahead of time (`slider build --bake-fit`): `"<slide data-index>/<slot>"` →
+   * scale. The renderer applies them instead of searching (design §6.1).
+   */
+  fit?: Record<string, number>;
+  /** Dev preview: live reload + warning overlay */
+  dev?: {
+    /** Server-sent events endpoint that emits `reload` */
+    events: string;
+    /** Compile diagnostics shown in the overlay */
+    diagnostics: Diagnostic[];
+  };
+}

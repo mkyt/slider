@@ -1,0 +1,218 @@
+# Writing themes
+
+A theme decides **everything about how slides look**: margins and grid gap, fonts, tokens such as colors, paragraph and character styles, master elements (page number, footer), slot placement for each layout, and how plugin output looks. The deck only refers to names, so swapping the theme gives the same deck a different look.
+
+The specification is [design.md §3](design.md#3-theme-model); the implementation is `packages/core/src/theme.ts` (schema `ThemeSchema`).
+
+## Getting started
+
+```sh
+slider init my-talk --theme mytheme     # a deck with minimal copied into themes/mytheme/
+cd my-talk
+slider styleguide mytheme -o styleguide.md && slider dev styleguide.md --open
+```
+
+The style guide is a deck showing every layout and slot, paragraph and character styles, tokens, Markdown elements, diagrams, code and math. `slider dev` re-renders whenever you save `theme.yaml` or the CSS, so edit while looking at it. When done, export it (`slider export styleguide.md --png`) and compare with the previous export to catch unintended changes.
+
+To add a theme to an existing deck, put `themes/<name>/theme.yaml` next to it and write `theme: <name>` in the frontmatter.
+
+## How themes are found
+
+The frontmatter `theme:`:
+
+| Value | Looked up in |
+|---|---|
+| `theme: mytheme` (a name) | `themes/mytheme/` next to the deck → built-in (`minimal`) |
+| `theme: ./path/to/dir` / `../x` / an absolute path | that directory (containing `theme.yaml`) |
+
+If nothing is found, slider warns and renders with minimal. A theme directory:
+
+```
+themes/mytheme/
+  theme.yaml        required
+  extra.css         optional (referenced by css: in theme.yaml)
+  fonts/            optional (bundled fonts)
+  components/       optional (components provided by the theme; the deck's components/ take precedence)
+```
+
+## theme.yaml
+
+```yaml
+name: mytheme
+
+# Margins and gap (logical px). The grid's columns and rows (default 12×6) and the logical size
+# (1920×1080) are decided by the deck
+grid: { gap: 24, margin: [72, 96] }            # margin: all / [vertical, horizontal] / [top, right, bottom, left]
+
+fonts:
+  # CSS containing @font-face (fontsource etc.). Package names are resolved from the theme directory,
+  # then from slider's built-in themes (so minimal's fonts are available as is)
+  - { css: "@fontsource-variable/noto-sans-jp/wght.css" }
+  # or font files directly
+  - { family: "My Sans", src: ./fonts/MySans-Regular.woff2, weight: 400 }
+  - { family: "My Sans", src: ./fonts/MySans-Bold.woff2, weight: 700 }
+
+tokens:                 # become CSS custom properties (--color-accent etc.)
+  font-sans: "'Noto Sans JP Variable', sans-serif"
+  font-mono: "'JetBrains Mono Variable', 'Noto Sans JP Variable', monospace"
+  color-fg: "#1a1a1a"
+  color-bg: "#ffffff"
+  color-accent: "#2563eb"
+  color-muted: "#6b7280"
+  size-base: 40px       # base text size. Write styles in em (they shrink with fit)
+  space-s: 12px
+  space-m: 24px
+  space-l: 48px
+
+paragraph-styles:       # .ps-<name>; used by {.lead} and a slot's style:
+  title: { font-size: 1.6em, font-weight: 700, line-height: 1.25 }
+  body: { font-size: 1em, line-height: 1.5 }
+  lead: { font-size: 1.2em, color: var(--color-accent) }
+  caption: { font-size: 0.6em, color: var(--color-muted) }
+
+char-styles:            # .cs-<name>; used by :accent[...]
+  accent: { color: var(--color-accent), font-weight: 700 }
+
+master:                 # on every slide
+  background: var(--color-bg)
+  elements:
+    - { type: page-number, frame: slide, anchor: bottom-right, x: -48, y: -28, style: caption }
+    - { type: text, frame: slide, anchor: bottom-left, x: 48, y: -28, style: caption, content: "{{section.title}}" }
+
+layouts:
+  content:
+    slots:
+      title: { col: 1..12, row: 1, style: title, valign: center, fit: shrink, min-scale: 0.6, fit-group: true }
+      body: { col: 1..12, row: 2..6, style: body, fit: shrink, min-scale: 0.5 }
+  two-col:
+    params: { ratio: { default: "1:1" } }
+    slots:
+      left: { row: 2..6, style: body, fit: shrink }    # columns are computed from ratio
+      right: { row: 2..6, style: body, fit: shrink }
+  title:
+    slots:
+      meta: { col: 1..12, row: 6, style: caption, content: "{{author}}  {{date}}" }
+    css: { --size-base: 48px }                         # declarations on .slide.layout-title
+
+css: ./extra.css        # rules that YAML cannot express
+
+# plugin sections (below)
+diagram: { color: var(--color-accent), palette: [var(--color-accent), "#0d9488", "#d97706"] }
+highlight: { tokens: { keyword: var(--color-accent) } }
+mermaid: { theme: base, scale: 0.7, variables: { primaryColor: "#dbeafe" } }
+```
+
+### Missing pieces do not break
+
+- Layouts and slots the theme does not define get the **engine's default placement** (no need to define `compare` / `media` / `statement` / `blank` and so on)
+- Referring to a paragraph style that does not exist gives an info diagnostic and the engine's default look
+- A schema violation gives a `theme-schema` error and renders with an empty theme. `slider doctor` shows it
+
+### Layouts and slots (the engine contract)
+
+Layout kinds and slot names are fixed by the engine; a theme cannot add them (it only decides their look).
+
+| layout | slots | params |
+|---|---|---|
+| `title` | title, subtitle, meta | — |
+| `section` | title, subtitle | `number` |
+| `content` | title, body | — |
+| `two-col` | title, left, right | `ratio` |
+| `compare` | title, left-head, left, right-head, right | `ratio` |
+| `media` | title, media, caption, body | `side` |
+| `statement` | body | `align` |
+| `agenda` | title, body | — |
+| `blank` | — | — |
+
+Slot specification (`SlotSpecSchema`):
+
+| Key | Meaning |
+|---|---|
+| `col` / `row` | grid cells (1-based, `a..b` inclusive). The grid divides the area inside the margins into 12×6 (the deck can change this) |
+| `style` | paragraph style (default: `title` for the title slot, `body` otherwise) |
+| `fit` | `shrink` scales the slot down when it overflows (default `none`) |
+| `min-scale` | lower bound of shrinking (default 0.5); an `overflow` warning below it |
+| `fit-group` | `true` aligns the same slot of the same layout across the deck to the smallest scale (e.g. equal title sizes) |
+| `valign` | `top` / `center` / `bottom` |
+| `content` | template used when the slot is empty (`"{{author}}"` etc.) |
+
+The left and right columns of `two-col` / `compare` are always computed from `ratio` (left = round(columns × a/(a+b)), at least one column on each side).
+
+### Master elements
+
+| Key | Meaning |
+|---|---|
+| `type` | `page-number` / `text` |
+| `frame` | `slide` (relative to the whole slide) / `content` (relative to the area inside the margins) |
+| `anchor` | `top-left` / `top-right` / `bottom-left` / `bottom-right` / `center` etc. |
+| `x` / `y` | offset from the anchor (logical px; negative values move inward from the right / bottom) |
+| `style` | paragraph style |
+| `content` | contents of a `text` element (a template: `{{section.title}}`, `{{title}}` etc.) |
+
+They are hidden on `title` / `section` layouts by default (a slide can set `footer=true|false`).
+
+## Writing CSS
+
+The `css:` file goes into the `theme` layer. The cascade:
+
+```
+@layer engine, plugin, theme, deck, slide;
+```
+
+| Layer | Contents |
+|---|---|
+| engine | engine defaults (slide box, slot grid, defaults for headings and paragraphs) |
+| plugin | plugin default CSS (KaTeX, highlight colors, diagram defaults) |
+| theme | CSS generated from theme.yaml + the theme's css + plugins' `themeCss` |
+| deck | the frontmatter `tokens:` |
+| slide | token overrides in `::slide{color-accent=...}` |
+
+A later layer wins regardless of specificity, so a theme can override plugin styles with plain selectors, and token overrides in the deck or a slide beat the theme. **Write colors and sizes with tokens (`var(--color-accent)`)** so deck and slide overrides take effect.
+
+### The DOM contract
+
+```html
+<section class="slide layout-two-col [is-hidden] [user classes]" data-index="3" data-layout="two-col" data-param-ratio="2:1">
+  <div class="slide-content">                          <!-- the grid inside the margins -->
+    <div class="slot slot-title" data-slot="title" data-valign="center">
+      <div class="slot-inner ps-title"><h1>…</h1></div>
+    </div>
+    <div class="slot slot-left" data-slot="left">
+      <div class="slot-inner ps-body">
+        <p class="ps-lead">…</p> <span class="cs-accent">…</span>
+        <li data-step="1" class="step-future|step-current">…</li>
+      </div>
+    </div>
+  </div>
+  <div class="master">…<div class="master-el master-page-number ps-caption">4</div></div>
+</section>
+```
+
+- Shrinking sets `--fit-scale` on `.slot` → `font-size: calc(var(--size-base) * var(--fit-scale))`. **Write sizes and spacing inside slots in em** (anything in px does not shrink)
+- Do not touch `.slot`'s `overflow: hidden`, the grid placement or the size of `.slide` (measurement would break)
+- Steps: the default is `.step-future { visibility: hidden }`. You may show future steps faded instead, but never set `visibility: visible` (it would show through hidden slides)
+- Table of contents: `::agenda` emits `<li data-state="done|current|upcoming">`. Highlight the current section in the theme CSS:
+
+```css
+.slide.layout-agenda .slot-body li[data-state="current"] { color: var(--color-accent); font-weight: 700; }
+```
+
+### Fonts
+
+- To keep exports consistent, **bundle every glyph you use** (`local()` is stripped). Characters drawn with system fonts are reported by `slider doctor` (`font-glyph-missing`) and the render warning `font-not-bundled`
+- Bundle bold / italic weights (`font-synthesis: none`)
+- For Japanese (and other CJK) text, list a bundled CJK font after the Latin font (see `font-mono` above)
+
+## Plugin sections
+
+| Section | Contents |
+|---|---|
+| `diagram:` | `color` (main color), `palette` (node colors, `--dg-palette-N`). DOM and CSS variables: design.md §7.2 |
+| `highlight:` | `tokens: { keyword, string, comment, function, constant, parameter, punctuation, … }` (Shiki's `--shiki-token-*`). Defaults are derived from the tokens |
+| `mermaid:` | `theme` (`base` recommended), `scale` (text size in diagrams relative to body text), `variables` (Mermaid themeVariables; `var()` allowed) |
+
+A custom plugin's section name is its `themeSchema.key` ([plugins.md](plugins.md)).
+
+## Sharing themes
+
+A theme is a directory: copy it or share it as a git submodule. To make it a package, see `themes/minimal/package.json` (fonts as `dependencies`). To make it built-in, add it to `builtinThemes()` in `packages/cli/src/paths.ts`.

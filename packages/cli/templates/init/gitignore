@@ -1,0 +1,6 @@
+# slider output (removed by make clean)
+out/
+dist/
+styleguide.md
+node_modules/
+.DS_Store

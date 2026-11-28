@@ -1,0 +1,602 @@
+/**
+ * slider renderer — framework-free DOM runtime shared by preview, presentation and export.
+ *
+ * - Slides are laid out at a fixed logical size and displayed with transform: scale().
+ * - All slides are always laid out (non-current ones are visibility:hidden), so every slide
+ *   can be measured.
+ * - ready(): fonts → images → fit → window.__sliderReady
+ * - Position is (slide, step) (design §2.6). Step 0 is the slide's initial state; an element
+ *   with data-step=n is revealed from step n on. URL hash: `#slide` or `#slide.step` (1-based slide).
+ * - Windows of the same deck (audience / presenter) stay in sync over a BroadcastChannel.
+ * - `?embed=app`: the preview inside the GUI editor. The editor drives it (position, reload),
+ *   so there is no warning overlay, no self-reload and no window sync.
+ */
+
+import { startDev, type DevConfig } from "./dev.js";
+import { startPresenter } from "./presenter.js";
+import { applyStep, stepsOf, parsePosition, formatPosition } from "./steps.js";
+
+export interface RendererConfig {
+  size: { width: number; height: number };
+  slideCount: number;
+  lang: string;
+  /** Plugin client modules (url, or inline source in a static build) */
+  plugins?: { name: string; url?: string; source?: string }[];
+  /** Baked fit scales (`slider build --bake-fit`): "<slide data-index>/<slot>" → scale */
+  fit?: Record<string, number>;
+  /** Present only when served by `slider dev` */
+  dev?: DevConfig;
+}
+
+export interface RenderWarning {
+  code: string;
+  message: string;
+  slide?: number;
+  slot?: string;
+}
+
+export interface FitResult {
+  slide: number;
+  slot: string;
+  scale: number;
+  overflow: boolean;
+  group?: string;
+}
+
+export interface ReadyResult {
+  fitScales: FitResult[];
+  warnings: RenderWarning[];
+}
+
+export type View = "single" | "all";
+
+export interface ViewOptions {
+  /** "all" view only: `final` = one page per slide (all steps shown); `all` = one page per step */
+  steps?: "final" | "all";
+}
+
+/** Detail of the `slider:slidechange` event (fired on any slide or step change). */
+export interface SlideChangeDetail {
+  /** index into the navigable slides */
+  index: number;
+  step: number;
+  /** number of steps of this slide (positions are 0..steps) */
+  steps: number;
+  slide: HTMLElement;
+}
+
+declare global {
+  interface Window {
+    __sliderReady?: ReadyResult;
+    slider?: SliderApi;
+  }
+}
+
+export interface SliderApi {
+  readonly config: RendererConfig;
+  readonly mode: string;
+  readonly ready: Promise<ReadyResult>;
+  /** index of the current slide among the navigable slides */
+  current(): number;
+  step(): number;
+  /** Number of steps of a slide (default: the current one) */
+  steps(slide?: number): number;
+  count(): number;
+  /** Go to a slide (0-based) and step (default 0; clamped, `Infinity` = last step) */
+  goto(slide: number, step?: number): void;
+  /** Next step, or the next slide */
+  next(): void;
+  /** Previous step, or the previous slide at its last step */
+  prev(): void;
+  setView(view: View, opts?: ViewOptions): void;
+  /** Open the presenter window */
+  openPresenter(): Window | null;
+}
+
+const FIT_STEP = 0.05;
+const OVERFLOW_TOLERANCE = 1.5; // px
+
+function readConfig(): RendererConfig {
+  const el = document.getElementById("slider-config");
+  if (!el?.textContent) throw new Error("slider: #slider-config not found");
+  return JSON.parse(el.textContent) as RendererConfig;
+}
+
+// ---------------------------------------------------------------------------
+// fit
+// ---------------------------------------------------------------------------
+
+function overflows(slot: HTMLElement, inner: HTMLElement): boolean {
+  // offsetHeight / scrollWidth are layout px (unaffected by the stage transform).
+  return (
+    inner.offsetHeight > slot.clientHeight + OVERFLOW_TOLERANCE ||
+    inner.scrollWidth > inner.clientWidth + OVERFLOW_TOLERANCE
+  );
+}
+
+function setScale(slot: HTMLElement, scale: number) {
+  slot.style.setProperty("--fit-scale", String(scale));
+}
+
+/** Quantized candidate scales: 1, 0.95, ..., minScale */
+export function candidateScales(minScale: number): number[] {
+  const out: number[] = [];
+  const steps = Math.floor((1 - minScale) / FIT_STEP + 1e-9);
+  for (let i = 0; i <= steps; i++) out.push(Math.round((1 - i * FIT_STEP) * 100) / 100);
+  if (out.at(-1)! - minScale > 1e-9) out.push(minScale);
+  return out;
+}
+
+function fitSlot(slot: HTMLElement, inner: HTMLElement, minScale: number): { scale: number; overflow: boolean } {
+  setScale(slot, 1);
+  if (!overflows(slot, inner)) return { scale: 1, overflow: false };
+  const c = candidateScales(minScale);
+  // binary search for the largest scale that fits (assumes monotonicity)
+  let lo = 0; // known overflowing
+  let hi = c.length - 1;
+  setScale(slot, c[hi]!);
+  if (overflows(slot, inner)) return { scale: c[hi]!, overflow: true };
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    setScale(slot, c[mid]!);
+    if (overflows(slot, inner)) lo = mid;
+    else hi = mid;
+  }
+  setScale(slot, c[hi]!);
+  return { scale: c[hi]!, overflow: false };
+}
+
+function runFit(root: ParentNode, warnings: RenderWarning[], baked?: Record<string, number>): FitResult[] {
+  const results: FitResult[] = [];
+  const slots = [...root.querySelectorAll<HTMLElement>(".slot")];
+  for (const slot of slots) {
+    const inner = slot.querySelector<HTMLElement>(":scope > .slot-inner");
+    if (!inner) continue;
+    const slideEl = slot.closest<HTMLElement>(".slide");
+    const slide = Number(slideEl?.dataset.index ?? -1);
+    const name = slot.dataset.slot ?? "";
+    const group = slot.dataset.fitGroup || undefined;
+    if (slot.dataset.fit !== "shrink") {
+      setScale(slot, 1);
+      results.push({ slide, slot: name, scale: 1, overflow: overflows(slot, inner), group });
+      continue;
+    }
+    const fixed = baked?.[`${slide}/${name}`];
+    if (fixed !== undefined) {
+      // baked (already includes fit-group): apply, only check
+      setScale(slot, fixed);
+      results.push({ slide, slot: name, scale: fixed, overflow: overflows(slot, inner), group });
+      continue;
+    }
+    const min = Number(slot.dataset.minScale ?? "0.5");
+    const r = fitSlot(slot, inner, Number.isFinite(min) ? min : 0.5);
+    results.push({ slide, slot: name, ...r, group });
+  }
+
+  // fit-group: align every slot of the group to the smallest scale
+  const groups = new Map<string, number>();
+  for (const r of results) if (r.group) groups.set(r.group, Math.min(groups.get(r.group) ?? 1, r.scale));
+  if (groups.size) {
+    results.forEach((r, i) => {
+      if (!r.group) return;
+      const s = groups.get(r.group)!;
+      if (s !== r.scale) {
+        r.scale = s;
+        setScale(slots[i]!, s);
+      }
+    });
+  }
+
+  results.forEach((r, i) => {
+    const slot = slots[i]!;
+    slot.classList.toggle("is-overflowing", r.overflow);
+    if (r.overflow) {
+      warnings.push({
+        code: "overflow",
+        message: `slide ${r.slide + 1}: slot "${r.slot}" overflows even at scale ${r.scale}`,
+        slide: r.slide,
+        slot: r.slot,
+      });
+    }
+  });
+  return results;
+}
+
+// ---------------------------------------------------------------------------
+// fonts & images
+// ---------------------------------------------------------------------------
+
+const GENERIC = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "ui-monospace", "ui-sans-serif", "ui-serif", "math", "emoji"]);
+
+function firstFamily(fontFamily: string): string | undefined {
+  for (const part of fontFamily.split(",")) {
+    const f = part.trim().replace(/^['"]|['"]$/g, "");
+    if (f) return f;
+  }
+  return undefined;
+}
+
+/**
+ * Make sure every (family, weight, style) actually used is loaded for the characters it renders.
+ * `document.fonts.ready` alone is not enough with unicode-range subsets.
+ */
+async function loadUsedFonts(root: HTMLElement, warnings: RenderWarning[]) {
+  await document.fonts.ready;
+  const used = new Map<string, { family: string; chars: Set<string>; slide: number }>();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const text = n.nodeValue ?? "";
+    if (!text.trim()) continue;
+    const el = n.parentElement;
+    if (!el || el.closest(".notes")) continue;
+    const cs = getComputedStyle(el);
+    const family = firstFamily(cs.fontFamily);
+    if (!family) continue;
+    const key = `${cs.fontStyle} ${cs.fontWeight} 16px "${family}"`;
+    let entry = used.get(key);
+    if (!entry) {
+      entry = { family, chars: new Set(), slide: Number(el.closest<HTMLElement>(".slide")?.dataset.index ?? -1) };
+      used.set(key, entry);
+    }
+    for (const ch of text) if (!/\s/.test(ch)) entry.chars.add(ch);
+  }
+
+  const bundled = new Set<string>();
+  document.fonts.forEach((f) => bundled.add(f.family.replace(/^['"]|['"]$/g, "")));
+
+  await Promise.all(
+    [...used].map(async ([font, { family, chars, slide }]) => {
+      if (GENERIC.has(family)) return;
+      if (!bundled.has(family)) {
+        warnings.push({ code: "font-not-bundled", message: `font "${family}" is not bundled (system font fallback)`, slide });
+        return;
+      }
+      const text = [...chars].join("");
+      try {
+        await document.fonts.load(font, text);
+      } catch (e) {
+        warnings.push({ code: "font-not-loaded", message: `failed to load ${font}: ${String(e)}`, slide });
+        return;
+      }
+      if (!document.fonts.check(font, text)) {
+        warnings.push({ code: "font-not-loaded", message: `font not loaded: ${font}`, slide });
+      }
+    }),
+  );
+}
+
+async function decodeAllImages(root: HTMLElement, warnings: RenderWarning[]) {
+  const imgs = [...root.querySelectorAll("img")];
+  await Promise.all(
+    imgs.map(async (img) => {
+      img.loading = "eager";
+      try {
+        await img.decode();
+      } catch {
+        const slide = Number(img.closest<HTMLElement>(".slide")?.dataset.index ?? -1);
+        warnings.push({ code: "image-failed", message: `image failed to load: ${img.getAttribute("src")}`, slide });
+      }
+    }),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// plugin clients
+// ---------------------------------------------------------------------------
+
+/** Mirrors ClientDefinition in @slider/core (the renderer has no runtime dependency on it). */
+interface PluginClient {
+  selector: string;
+  mount?(el: HTMLElement, ctx: ClientContext): void | Promise<void>;
+  measure?(el: HTMLElement, ctx: ClientContext): void | Promise<void>;
+}
+
+interface ClientContext {
+  slide: number;
+  mode: string;
+  warn(code: string, message: string): void;
+}
+
+interface LoadedClient {
+  name: string;
+  client: PluginClient;
+}
+
+async function loadClients(config: RendererConfig, warnings: RenderWarning[]): Promise<LoadedClient[]> {
+  const out = await Promise.all(
+    (config.plugins ?? []).map(async (p): Promise<LoadedClient | undefined> => {
+      // Inline sources (static build) go through a blob URL: import() of file:// is blocked.
+      const url = p.url ?? URL.createObjectURL(new Blob([p.source ?? ""], { type: "text/javascript" }));
+      try {
+        const mod = (await import(/* @vite-ignore */ url)) as { default?: PluginClient };
+        if (!mod.default || typeof mod.default.selector !== "string") throw new Error("no default-exported client");
+        return { name: p.name, client: mod.default };
+      } catch (e) {
+        warnings.push({ code: "plugin-client", message: `plugin "${p.name}": client failed to load: ${String(e)}` });
+        return undefined;
+      } finally {
+        if (!p.url) URL.revokeObjectURL(url);
+      }
+    }),
+  );
+  return out.filter((c): c is LoadedClient => !!c);
+}
+
+/** Run one hook of every client on its elements. Errors become warnings; never rejects. */
+async function runClients(
+  phase: "mount" | "measure",
+  clients: LoadedClient[],
+  root: HTMLElement,
+  mode: string,
+  warnings: RenderWarning[],
+) {
+  const tasks: Promise<void>[] = [];
+  for (const { name, client } of clients) {
+    const hook = client[phase];
+    if (!hook) continue;
+    for (const el of root.querySelectorAll<HTMLElement>(client.selector)) {
+      const slide = Number(el.closest<HTMLElement>(".slide")?.dataset.index ?? -1);
+      const ctx: ClientContext = { slide, mode, warn: (code, message) => warnings.push({ code, message, slide }) };
+      tasks.push(
+        (async () => {
+          try {
+            await hook.call(client, el, ctx);
+          } catch (e) {
+            warnings.push({ code: "plugin-client", message: `plugin "${name}" ${phase} failed: ${String(e)}`, slide });
+          }
+        })(),
+      );
+    }
+  }
+  await Promise.all(tasks);
+}
+
+// ---------------------------------------------------------------------------
+// viewer
+// ---------------------------------------------------------------------------
+
+interface SyncMessage {
+  type: "hello" | "goto";
+  from: string;
+  index?: number;
+  step?: number;
+}
+
+function start(): SliderApi {
+  const config = readConfig();
+  const params = new URLSearchParams(location.search);
+  const mode = params.get("mode") ?? "present";
+  const embedded = params.get("embed") === "app";
+  const html = document.documentElement;
+  html.classList.add(`mode-${mode}`);
+  if (embedded) html.classList.add("is-embedded");
+
+  const stage = document.querySelector<HTMLElement>(".slider-stage");
+  if (!stage) throw new Error("slider: .slider-stage not found");
+  const slides = [...stage.querySelectorAll<HTMLElement>(":scope > .slide")];
+  // Hidden slides only reach the page in dev preview (includeHidden), where they are navigable.
+  const list = config.dev ? slides : slides.filter((s) => !s.classList.contains("is-hidden"));
+
+  let view: View = "single";
+  let index = -1;
+  let step = 0;
+  /** Where the stage is fitted: the window, or a box (presenter) */
+  let viewport: () => { width: number; height: number } = () => ({ width: window.innerWidth, height: window.innerHeight });
+
+  const rescale = () => {
+    if (view !== "single") {
+      stage.style.transform = "";
+      return;
+    }
+    const { width, height } = config.size;
+    const box = viewport();
+    const s = Math.min(box.width / width, box.height / height);
+    const x = (box.width - width * s) / 2;
+    const y = (box.height - height * s) / 2;
+    stage.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+  };
+
+  // ---- sync between windows (audience ⇄ presenter) ---------------------------
+  const self = Math.random().toString(36).slice(2);
+  let channel: BroadcastChannel | undefined;
+  if (mode !== "export" && !embedded && typeof BroadcastChannel !== "undefined") {
+    try {
+      channel = new BroadcastChannel(`slider:${location.pathname}`);
+    } catch {
+      channel = undefined; // e.g. opaque origins
+    }
+  }
+  const post = (m: Omit<SyncMessage, "from">) => channel?.postMessage({ ...m, from: self });
+
+  const stepsAt = (i: number) => (list[i] ? stepsOf(list[i]) : 0);
+
+  const goto = (i: number, s = 0, remote = false) => {
+    if (list.length === 0) return;
+    const next = Math.max(0, Math.min(list.length - 1, Math.trunc(i) || 0));
+    const max = stepsAt(next);
+    const st = s === Infinity ? max : Math.max(0, Math.min(max, Math.trunc(s) || 0));
+    for (const el of slides) el.classList.remove("is-current");
+    const slide = list[next]!;
+    slide.classList.add("is-current");
+    applyStep(slide, st);
+    const changed = next !== index || st !== step;
+    index = next;
+    step = st;
+    if (mode !== "export") history.replaceState(null, "", location.pathname + location.search + formatPosition(index, step));
+    if (!changed) return;
+    if (!remote) post({ type: "goto", index, step });
+    window.dispatchEvent(new CustomEvent<SlideChangeDetail>("slider:slidechange", { detail: { index, step, steps: max, slide } }));
+  };
+  const next = () => {
+    if (step < stepsAt(index)) goto(index, step + 1);
+    else if (index < list.length - 1) goto(index + 1, 0);
+  };
+  const prev = () => {
+    if (step > 0) goto(index, step - 1);
+    else if (index > 0) goto(index - 1, Infinity);
+  };
+
+  channel?.addEventListener("message", (e: MessageEvent<SyncMessage>) => {
+    const m = e.data;
+    if (!m || m.from === self) return;
+    if (m.type === "hello") post({ type: "goto", index, step });
+    else if (m.type === "goto" && typeof m.index === "number") goto(m.index, m.step ?? 0, true);
+  });
+
+  // "all" view: one page per slide (PDF). With steps=all, step clones are inserted before each slide.
+  let clones: HTMLElement[] = [];
+  const setView = (v: View, opts: ViewOptions = {}) => {
+    for (const c of clones) c.remove();
+    clones = [];
+    view = v;
+    html.classList.toggle("view-all", v === "all");
+    if (v === "all") {
+      for (const el of list) {
+        const n = stepsOf(el);
+        if (opts.steps === "all") {
+          for (let k = 0; k < n; k++) {
+            const c = el.cloneNode(true) as HTMLElement;
+            c.removeAttribute("id");
+            for (const x of c.querySelectorAll("[id]")) x.removeAttribute("id");
+            c.classList.add("is-step-clone");
+            applyStep(c, k);
+            el.before(c);
+            clones.push(c);
+          }
+        }
+        applyStep(el, n);
+      }
+    } else if (index >= 0) {
+      applyStep(list[index]!, step);
+    }
+    rescale();
+  };
+
+  const openPresenter = () => {
+    const url = new URL(location.href);
+    url.searchParams.set("mode", "presenter");
+    url.hash = formatPosition(index, step);
+    return window.open(url.href, "slider-presenter", "popup=yes,width=1400,height=860");
+  };
+
+  const initial = parsePosition(location.hash);
+  // every slide starts fully revealed (what you see when coming back to it)
+  for (const el of list) applyStep(el, stepsOf(el));
+  goto(initial?.index ?? 0, initial?.step ?? 0, true);
+  setView((params.get("view") as View | null) ?? "single");
+  window.addEventListener("resize", rescale);
+
+  if (mode !== "export") {
+    window.addEventListener("keydown", (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      switch (e.key) {
+        case "ArrowRight":
+        case "PageDown":
+        case " ":
+        case "Enter":
+          next();
+          break;
+        case "ArrowLeft":
+        case "PageUp":
+        case "Backspace":
+          prev();
+          break;
+        case "ArrowDown":
+          goto(index + 1, 0);
+          break;
+        case "ArrowUp":
+          goto(index - 1, Infinity);
+          break;
+        case "Home":
+          goto(0, 0);
+          break;
+        case "End":
+          goto(list.length - 1, Infinity);
+          break;
+        case "p":
+          if (mode === "presenter") return;
+          openPresenter();
+          break;
+        default:
+          return;
+      }
+      e.preventDefault();
+    });
+    window.addEventListener("hashchange", () => {
+      const p = parsePosition(location.hash);
+      if (p) goto(p.index, p.step);
+    });
+  }
+
+  const ready = (async (): Promise<ReadyResult> => {
+    const warnings: RenderWarning[] = [];
+    const clients = loadClients(config, warnings);
+    await loadUsedFonts(stage, warnings);
+    await decodeAllImages(stage, warnings);
+    // mount after fonts (clients may measure text, e.g. diagram layout); before fit
+    // clients may add data-step elements (e.g. diagram connectors): re-apply the step state
+    const reapplySteps = () => {
+      for (const el of list) applyStep(el, el === list[index] ? step : stepsOf(el));
+    };
+    await runClients("mount", await clients, stage, mode, warnings);
+    reapplySteps();
+    // layoutBoxes() — overlay / reserve / wrap (later milestone)
+    const fitScales = runFit(stage, warnings, config.fit);
+    await runClients("measure", await clients, stage, mode, warnings);
+    reapplySteps();
+    // detectOverlaps() — later milestone
+    await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+    const result = { fitScales, warnings };
+    for (const w of warnings) console.warn(`[slider] ${w.code}: ${w.message}`);
+    window.__sliderReady = result;
+    html.classList.add("is-ready");
+    return result;
+  })();
+
+  if (mode === "presenter") {
+    startPresenter({
+      config,
+      stage,
+      list,
+      ready,
+      position: () => ({ index, step }),
+      stepsAt,
+      setViewport: (f) => {
+        viewport = f;
+        rescale();
+      },
+    });
+  }
+
+  if (config.dev && mode !== "export") {
+    startDev(config.dev, {
+      ready,
+      current: () => index,
+      gotoIndex: (n) => goto(list.findIndex((s) => Number(s.dataset.index) === n), 0),
+      slides: list,
+      overlay: mode !== "presenter" && !embedded,
+      liveReload: !embedded,
+    });
+  }
+
+  post({ type: "hello" });
+
+  return {
+    config,
+    mode,
+    ready,
+    current: () => index,
+    step: () => step,
+    steps: (i?: number) => stepsAt(i ?? index),
+    count: () => list.length,
+    goto: (i, s) => goto(i, s),
+    next,
+    prev,
+    setView,
+    openPresenter,
+  };
+}
+
+window.slider = start();

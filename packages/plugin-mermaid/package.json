@@ -1,0 +1,30 @@
+{
+  "name": "@slider/plugin-mermaid",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "vendor",
+    "mermaid.css"
+  ],
+  "scripts": {
+    "build": "node scripts/vendor.mjs && tsc -b"
+  },
+  "dependencies": {
+    "@slider/core": "workspace:*",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@slider/plugin-highlight": "workspace:*",
+    "@types/hast": "^3.0.4",
+    "@types/mdast": "^4.0.4",
+    "mermaid": "~12.3.0"
+  }
+}

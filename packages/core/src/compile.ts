@@ -1,0 +1,1154 @@
+import { readFileSync, existsSync, statSync } from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { unified } from "unified";
+import remarkParse from "remark-parse";
+import remarkGfm from "remark-gfm";
+import remarkFrontmatter from "remark-frontmatter";
+import remarkDirective from "remark-directive";
+import { toHast } from "mdast-util-to-hast";
+import { toHtml } from "hast-util-to-html";
+import { visit, SKIP } from "unist-util-visit";
+import { parse as parseYaml } from "yaml";
+import type { Root, RootContent, Heading, Text, PhrasingContent, Definition, Nodes as MdastNodes } from "mdast";
+import type { ContainerDirective, LeafDirective, TextDirective } from "mdast-util-directive";
+import type { Element, ElementContent, Root as HastRoot, Properties } from "hast";
+
+import { remarkBlockAttrs, type BlockAttrs } from "./block-attrs.js";
+import {
+  LAYOUTS,
+  ALL_SLOT_NAMES,
+  MASTERLESS_LAYOUTS,
+  loadTheme,
+  resolveThemeDir,
+  themeToCss,
+  tokensToCss,
+  parseRange,
+  parseRatio,
+  splitColumns,
+  type LoadedTheme,
+  type SlotSpec,
+  type MasterElement,
+} from "./theme.js";
+import { cssWithAssets, registerAsset, type AssetSink } from "./css-assets.js";
+import { engineCss } from "./engine-css.js";
+import { interpolate, type TemplateContext } from "./template.js";
+import { expandIncludes, type IncludeEnv } from "./include.js";
+import { ComponentRegistry, expandComponents } from "./components.js";
+import { fileOf, stampPosition } from "./source-map.js";
+import { assignSteps, countSteps, stepOf } from "./steps.js";
+import { resolvePlugins, RESERVED_DIRECTIVES, type ActivePlugin, type PluginRegistry, type SliderPlugin, type TransformContext, type TransformHandler } from "./plugin.js";
+import type { AssetMap, CompiledDeck, OutlineSection, SectionState, DeckGrid, DeckSize, Diagnostic, GridArea, SlideOutput, SlotOutput } from "./types.js";
+
+export interface CompileOptions {
+  /** Absolute path of the deck file (used for relative paths and diagnostics). */
+  file: string;
+  /** Source text; read from `file` when omitted. */
+  source?: string;
+  /** Built-in themes: name → directory containing theme.yaml */
+  builtinThemes?: Record<string, string>;
+  /** URL prefix under which the deck directory is served. */
+  deckUrlPrefix?: string;
+  /** URL prefix for theme / library assets (fonts, CSS images). Default "/@asset/". */
+  assetUrlPrefix?: string;
+  /** Keep `hidden` slides in the output (preview). Default false. */
+  includeHidden?: boolean;
+  /** Plugins the deck can enable by name (`plugins: [name]`). */
+  plugins?: Record<string, SliderPlugin>;
+  /** Plugins enabled unless the deck disables them with `<name>: false`. */
+  defaultPlugins?: string[];
+  /**
+   * Editor support (GUI): stamp `data-src="<path relative to the deck dir>:<line>"` on slides
+   * and block elements, for click → source jumps. Off for exports. Default false.
+   */
+  sourceLines?: boolean;
+}
+
+const SLIDE_ATTRS = new Set(["layout", "id", "class", "bg", "footer", "hidden", "toc"]);
+
+export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
+  const file = path.resolve(opts.file);
+  const deckDir = path.dirname(file);
+  const source = opts.source ?? readFileSync(file, "utf8");
+  const diagnostics: Diagnostic[] = [];
+  const assets: AssetMap = {};
+  const sink: AssetSink = { map: assets, prefix: opts.assetUrlPrefix ?? "/@asset/" };
+  /** Local files the output depends on (watched by `slider dev`). Missing files are included too. */
+  const files = new Set<string>([file]);
+  const deckUrlPrefix = opts.deckUrlPrefix ?? "/@deck/";
+  const refs: DeckRefs = { files, assets };
+
+  // ---- frontmatter ---------------------------------------------------------
+  // Read before parsing: it decides which plugins (and so which syntax extensions) apply.
+  let meta: Record<string, unknown> = {};
+  const fm = FRONTMATTER_RE.exec(source);
+  if (fm) {
+    try {
+      const v = parseYaml(fm[1] ?? "");
+      if (v !== null && typeof v === "object" && !Array.isArray(v)) meta = v as Record<string, unknown>;
+      else if (v != null) throw new Error("must be a mapping");
+    } catch (e) {
+      diagnostics.push({ severity: "error", code: "frontmatter", message: `frontmatter: ${(e as Error).message}`, source: { file, line: 1 } });
+    }
+  }
+
+  const lang = typeof meta.lang === "string" ? meta.lang : "ja";
+  const size = parseSize(meta.size, diagnostics, file);
+  const grid = parseGrid(meta.grid, diagnostics, file);
+
+  // ---- theme ---------------------------------------------------------------
+  const themeName = typeof meta.theme === "string" ? meta.theme : "minimal";
+  let loaded: LoadedTheme | undefined;
+  const themeDir = resolveThemeDir(themeName, { deckDir, builtinThemes: opts.builtinThemes });
+  if (themeDir) {
+    loaded = loadTheme(themeDir, diagnostics);
+    files.add(loaded.file);
+    if (loaded.theme.css) files.add(path.resolve(loaded.dir, loaded.theme.css));
+  }
+  else {
+    diagnostics.push({ severity: "error", code: "theme-not-found", message: `theme not found: ${themeName}`, source: { file } });
+    const fallback = opts.builtinThemes?.minimal;
+    if (fallback) loaded = loadTheme(fallback, diagnostics);
+  }
+  const theme = loaded?.theme;
+  const knownTokens = new Set([...Object.keys(theme?.tokens ?? {}), ...ENGINE_TOKENS]);
+
+  // ---- plugins -------------------------------------------------------------
+  const registry = await resolvePlugins({
+    meta,
+    theme: theme as Record<string, unknown> | undefined,
+    available: opts.plugins ?? {},
+    defaults: opts.defaultPlugins ?? [],
+    load: (spec) => loadPluginModule(spec, deckDir, files),
+    reserved: ALL_SLOT_NAMES,
+    diagnostics,
+    file,
+  });
+
+  // ---- parse + include -----------------------------------------------------
+  const processor = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).use(remarkGfm).use(remarkDirective);
+  for (const a of registry.active) for (const r of a.plugin.remark ?? []) processor.use(r as never);
+  processor.use(remarkBlockAttrs);
+  const parseMd = async (src: string) => (await processor.run(processor.parse(src))) as Root;
+  const sources = new Map<string, string>([[file, source]]);
+  const tree = await parseMd(source);
+  const top: Root = { type: "root", children: tree.children.filter((n) => n.type !== "yaml") };
+  await expandIncludes(top, { parse: parseMd, deckDir, file, diagnostics, files, sources });
+  const sourceOf = (n: RootContent) => sources.get(fileOf(n, file)) ?? "";
+  const definitions = collectDefinitions(top, { file, deckDir, deckUrlPrefix, diagnostics, refs });
+
+  // ---- split into slides ---------------------------------------------------
+  const chunks: RootContent[][] = [[]];
+  for (const node of top.children) {
+    if (node.type === "thematicBreak" && isSlideBreak(node, sourceOf(node))) {
+      chunks.push([]);
+      continue;
+    }
+    if (node.type === "heading" && node.depth === 2 && isSetextDash(node, sourceOf(node))) {
+      diagnostics.push({
+        severity: "warning",
+        code: "setext-heading",
+        message: "a line followed by `---` became a heading; add a blank line before `---` to split slides",
+        source: pos(file, node),
+      });
+    }
+    chunks.at(-1)!.push(node);
+  }
+  // a leading `---` right after frontmatter would create an empty first slide
+  const nonEmpty = chunks.filter((c, i) => c.length > 0 || i > 0 || chunks.length === 1);
+
+  // ---- slide config --------------------------------------------------------
+  const makeDraft = (nodes: RootContent[], extraAttrs?: Record<string, string>): Draft => {
+    const rest = [...nodes];
+    let attrs: Record<string, string> = { ...extraAttrs };
+    const first = rest[0];
+    if (first?.type === "leafDirective" && first.name === "slide") {
+      attrs = { ...attrs, ...Object.fromEntries(Object.entries(first.attributes ?? {}).map(([k, v]) => [k, v ?? ""])) };
+      rest.shift();
+    }
+    for (const n of rest) {
+      if (n.type === "leafDirective" && n.name === "slide") {
+        diagnostics.push({ severity: "warning", code: "slide-directive-position", message: "`::slide{...}` must be the first element of a slide; ignored", source: pos(file, n) });
+      }
+    }
+    let layout = attrs.layout || "content";
+    if (!LAYOUTS[layout]) {
+      diagnostics.push({ severity: "warning", code: "unknown-layout", message: `unknown layout "${layout}", falling back to "content"`, source: pos(file, first) });
+      layout = "content";
+    }
+    const contract = LAYOUTS[layout]!;
+    const themeLayout = theme?.layouts[layout];
+    const params: Record<string, string> = {};
+    for (const p of contract.params) {
+      const v = attrs[p] ?? themeLayout?.params?.[p]?.default;
+      if (v !== undefined) params[p] = v;
+    }
+    return { nodes: rest.filter((n) => !(n.type === "leafDirective" && n.name === "slide")), attrs, layout, params, title: slideTitle(rest, layout), source: pos(file, first) };
+  };
+  const base = nonEmpty.map((nodes) => makeDraft(nodes));
+
+  // ---- insert rules (design §4.3) --------------------------------------------
+  const drafts = await applyInsertRules(base, meta.insert, {
+    makeDraft,
+    line: frontmatterKeyLine(fm?.[1], "insert"),
+    file,
+    diagnostics,
+    include: { parse: parseMd, deckDir, file, diagnostics, files, sources },
+  });
+
+  // ---- hidden slides -------------------------------------------------------
+  const visible = drafts.filter((d) => opts.includeHidden || !isTrue(d.attrs.hidden));
+
+  // ---- outline (deck context, design §4.1) ---------------------------------
+  // Page numbers count only non-hidden slides, so preview (includeHidden) and export agree.
+  const total = visible.filter((d) => !isTrue(d.attrs.hidden)).length;
+  const numbers: number[] = [];
+  {
+    let shown = 0;
+    for (const d of visible) numbers.push(isTrue(d.attrs.hidden) ? shown : ++shown);
+  }
+  const outline: OutlineSection[] = [];
+  const sectionOfDraft = new Map<Draft, OutlineSection>();
+  for (const [index, d] of visible.entries()) {
+    if (d.layout !== "section" || isTrue(d.attrs.hidden)) continue;
+    const title = interpolate(d.title, { ...meta, meta }).trim();
+    const entry: OutlineSection = {
+      id: d.attrs.id || `section-${outline.length + 1}`,
+      title,
+      tocTitle: d.attrs.toc || title,
+      index: outline.length,
+      number: outline.length + 1,
+      slideIndex: index,
+      page: numbers[index]!,
+    };
+    outline.push(entry);
+    sectionOfDraft.set(d, entry);
+  }
+  // each slide belongs to the latest section; a slide inserted *before* a section belongs to it
+  const sectionOf: (OutlineSection | undefined)[] = [];
+  {
+    let cur: OutlineSection | undefined;
+    for (const d of visible) {
+      cur = sectionOfDraft.get(d) ?? (d.insertedBefore && sectionOfDraft.get(d.insertedBefore)) ?? cur;
+      sectionOf.push(cur);
+    }
+  }
+
+  const components = new ComponentRegistry(
+    {
+      deck: path.join(deckDir, "components"),
+      theme: loaded ? path.join(loaded.dir, "components") : undefined,
+      builtin: BUILTIN_COMPONENTS,
+    },
+    files,
+    diagnostics,
+  );
+  const reservedNames = new Set([...RESERVED_DIRECTIVES, ...ALL_SLOT_NAMES]);
+  const srcOf = opts.sourceLines ? (f: string, line: number | undefined) => sourceAttr(deckDir, f, line) : undefined;
+  const pluginDirectives = new Set(registry.directives.keys());
+  const warned = new Set<string>();
+
+  // ---- build output ----------------------------------------------------------
+  const slides: SlideOutput[] = [];
+  const stage: Element = h("div", { className: ["slider-stage"] }, []);
+  let slideCss = "";
+
+  for (const [index, d] of visible.entries()) {
+    const cur = sectionOf[index];
+    const sections = outline.map((s) => ({
+      ...s,
+      state: (!cur ? "upcoming" : s.index < cur.index ? "done" : s.index === cur.index ? "current" : "upcoming") as SectionState,
+    }));
+    const section = cur ? { ...cur } : { id: "", title: "", tocTitle: "", index: -1, number: 0, slideIndex: -1, page: 0 };
+    const ctx: TemplateContext = {
+      ...meta,
+      meta,
+      slide: { index, number: numbers[index]!, total, id: d.attrs.id ?? "" },
+      section,
+      outline: { sections },
+    };
+    const onMissing = (name: string, n?: { position?: unknown }) =>
+      diagnostics.push({ severity: "warning", code: "template-missing", message: `unknown template variable {{${name}}}`, slide: index, source: pos(file, n as RootContent) });
+    const prep: PrepareCtx = { ctx, onMissing, theme: loaded, deckDir, deckUrlPrefix, diagnostics, slide: index, file, refs, registry, meta, sink, definitions, srcOf };
+
+    // components (design §4.2), then slot assignment (so a component may provide the title)
+    const expanded: Root = { type: "root", children: structuredClone(d.nodes) as Root["children"] };
+    await expandComponents(expanded as never, {
+      registry: components,
+      parse: parseMd,
+      scope: ctx,
+      reserved: reservedNames,
+      pluginDirectives,
+      diagnostics,
+      slide: index,
+      file,
+      warned,
+    });
+    assignSteps(expanded, { diagnostics, slide: index, file });
+    const { slots: draftSlots, notes: draftNotes } = assignSlots(expanded.children, d.layout, diagnostics, file);
+
+    const classes = ["slide", `layout-${d.layout}`];
+    if (d.attrs.class) classes.push(...d.attrs.class.split(/\s+/).filter(Boolean));
+    if (isTrue(d.attrs.hidden)) classes.push("is-hidden");
+
+    // tokens & unknown attributes
+    const slideTokens: Record<string, string> = {};
+    const contract = LAYOUTS[d.layout]!;
+    for (const [k, v] of Object.entries(d.attrs)) {
+      if (SLIDE_ATTRS.has(k) || contract.params.includes(k)) continue;
+      if (knownTokens.has(k)) slideTokens[k] = v;
+      else diagnostics.push({ severity: "warning", code: "unknown-slide-attr", message: `unknown ::slide attribute "${k}"`, slide: index, source: d.source });
+    }
+    if (Object.keys(slideTokens).length) slideCss += tokensToCss(`.slide[data-index="${index}"]`, slideTokens);
+
+    const style: string[] = [];
+    if (d.attrs.bg) style.push(backgroundCss(d.attrs.bg, deckDir, deckUrlPrefix, knownTokens, refs));
+
+    const slotOutputs: SlotOutput[] = [];
+    const slotHasts: HastRoot[] = [];
+    const contentEl = h("div", { className: ["slide-content"] }, []);
+    const themeLayout = theme?.layouts[d.layout];
+
+    for (const slotName of contract.slots) {
+      const spec: SlotSpec = { ...DEFAULT_SLOT_SPECS[d.layout]?.[slotName], ...themeLayout?.slots[slotName] };
+      let nodes = draftSlots.get(slotName);
+      if ((!nodes || nodes.length === 0) && spec.content) {
+        const text = interpolate(spec.content, ctx, (n) => onMissing(n)).trim();
+        if (text) nodes = [{ type: "paragraph", children: [{ type: "text", value: text }] }];
+      }
+      if (!nodes || nodes.length === 0) continue;
+
+      const area = slotArea(d.layout, slotName, spec, d.params, grid, (m) =>
+        diagnostics.push({ severity: "warning", code: "layout-param", message: m, slide: index, source: d.source }),
+      );
+      const styleName = spec.style ?? (slotName === "title" ? "title" : "body");
+      if (theme && !theme["paragraph-styles"][styleName]) {
+        diagnostics.push({ severity: "info", code: "unknown-paragraph-style", message: `theme has no paragraph style "${styleName}" (slot ${d.layout}.${slotName})`, slide: index });
+      }
+
+      const root: Root = { type: "root", children: structuredClone(nodes) as Root["children"] };
+      await prepareMdast(root, prep);
+      const hast = toSlotHast(root);
+      slotHasts.push(hast);
+      const html = toHtml(hast, { allowDangerousHtml: true });
+
+      const fit = spec.fit ?? "none";
+      const minScale = spec["min-scale"] ?? 0.5;
+      const fitGroup = spec["fit-group"] ?? false;
+      const valign = spec.valign ?? "top";
+      slotOutputs.push({ name: slotName, html, area, fit, minScale, fitGroup, valign });
+
+      contentEl.children.push(
+        h(
+          "div",
+          {
+            className: ["slot", `slot-${slotName}`],
+            dataSlot: slotName,
+            dataFit: fit,
+            dataMinScale: String(minScale),
+            dataFitGroup: fitGroup ? `${d.layout}/${slotName}` : undefined,
+            dataValign: valign,
+            style: `grid-column:${area.col[0]} / ${area.col[1] + 1};grid-row:${area.row[0]} / ${area.row[1] + 1}`,
+          },
+          [h("div", { className: ["slot-inner", `ps-${styleName}`] }, hast.children as ElementContent[])],
+        ),
+      );
+    }
+
+    const steps = countSteps(slotHasts);
+    const slideEl = h(
+      "section",
+      {
+        className: classes,
+        id: d.attrs.id || undefined,
+        dataIndex: String(index),
+        dataLayout: d.layout,
+        dataSteps: steps ? String(steps) : undefined,
+        dataSrc: srcOf?.(d.source.file, d.source.line),
+        ...Object.fromEntries(Object.entries(d.params).map(([k, v]) => [`data-param-${k}`, v])),
+        style: style.join(";") || undefined,
+      },
+      [contentEl],
+    );
+
+    // master elements
+    const showMaster = d.attrs.footer !== undefined ? !isFalse(d.attrs.footer) : !MASTERLESS_LAYOUTS.has(d.layout);
+    if (showMaster && theme?.master.elements.length) {
+      slideEl.children.push(masterHast(theme.master.elements, ctx, (n) => onMissing(n)));
+    }
+
+    let notesHtml: string | undefined;
+    if (draftNotes.length) {
+      const root: Root = { type: "root", children: structuredClone(draftNotes) as Root["children"] };
+      await prepareMdast(root, prep);
+      const hast = toSlotHast(root);
+      notesHtml = toHtml(hast, { allowDangerousHtml: true });
+      slideEl.children.push(h("aside", { className: ["notes"] }, hast.children as ElementContent[]));
+    }
+
+    stage.children.push(slideEl);
+    slides.push({
+      index,
+      id: d.attrs.id,
+      layout: d.layout,
+      params: d.params,
+      classes,
+      hidden: isTrue(d.attrs.hidden),
+      showMaster,
+      steps,
+      slots: slotOutputs,
+      notes: notesHtml,
+      source: d.source,
+    });
+  }
+
+  // ---- CSS -----------------------------------------------------------------
+  let pluginCss = "";
+  let pluginThemeCss = "";
+  for (const a of registry.active) {
+    for (const f of a.plugin.assets?.css ?? []) {
+      if (!existsSync(f)) {
+        diagnostics.push({ severity: "error", code: "plugin-asset-missing", message: `plugin "${a.plugin.name}": stylesheet not found: ${f}`, source: { file } });
+        continue;
+      }
+      files.add(f);
+      pluginCss += `/* plugin ${a.plugin.name}: ${path.basename(f)} */\n${cssWithAssets(f, sink, diagnostics)}\n`;
+    }
+    // watched like the plugin's stylesheets (dev reloads when a deck-local client changes)
+    if (a.plugin.client && existsSync(a.plugin.client)) files.add(a.plugin.client);
+    if (a.plugin.themeCss) pluginThemeCss += a.plugin.themeCss(a.theme);
+  }
+  const themeCss = loaded ? themeToCss(loaded, size, sink, diagnostics, Object.values(opts.builtinThemes ?? {})) : { fontFaces: "", layer: "" };
+  const deckTokens = (meta.tokens as Record<string, string | number> | undefined) ?? {};
+  for (const k of Object.keys(deckTokens)) {
+    if (!knownTokens.has(k)) diagnostics.push({ severity: "info", code: "unknown-token", message: `deck token "${k}" is not defined by the theme`, source: { file } });
+  }
+  const css = [
+    "@layer engine, plugin, theme, deck, slide;",
+    themeCss.fontFaces,
+    `@layer engine {\n${engineCss(size, grid)}\n}`,
+    `@layer plugin {\n${pluginCss}}`,
+    `@layer theme {\n${pluginThemeCss}${themeCss.layer}}`,
+    `@layer deck {\n${tokensToCss(":root", deckTokens)}}`,
+    `@layer slide {\n${slideCss}}`,
+  ].join("\n\n");
+
+  for (const f of Object.values(assets)) files.add(f);
+
+  return {
+    meta,
+    lang,
+    size,
+    grid,
+    theme: { name: loaded?.theme.name ?? themeName, dir: loaded?.dir ?? "" },
+    slides,
+    html: toHtml(stage, { allowDangerousHtml: true }),
+    css,
+    assets,
+    outline: { sections: outline },
+    plugins: registry.active.map((a) => ({ name: a.plugin.name, client: a.plugin.client })),
+    vocabulary: {
+      layouts: Object.fromEntries(Object.entries(LAYOUTS).map(([k, v]) => [k, { slots: v.slots, params: v.params }])),
+      directives: [...registry.directives].map(([name, r]) => ({
+        name,
+        kind: r.kind,
+        plugin: r.owner.plugin.name,
+        attributes: r.owner.plugin.directives?.[name]?.attributes,
+      })),
+      components: components.list(),
+      charStyles: Object.keys(theme?.["char-styles"] ?? {}),
+      paragraphStyles: Object.keys(theme?.["paragraph-styles"] ?? {}),
+      tokens: [...knownTokens].sort(),
+    },
+    files: [...files].filter((f) => !f.split(path.sep).includes("node_modules")).sort(),
+    diagnostics,
+  };
+}
+
+// ---------------------------------------------------------------------------
+
+/** Built-in components (agenda, ...), shipped with core. */
+const BUILTIN_COMPONENTS = fileURLToPath(new URL("../components/", import.meta.url));
+
+interface Draft {
+  nodes: RootContent[];
+  attrs: Record<string, string>;
+  layout: string;
+  params: Record<string, string>;
+  /** Title for the outline, from the source before component expansion */
+  title: string;
+  source: { file: string; line?: number };
+  /** Set on slides made by an insert rule `before:` (the slide it was inserted before) */
+  insertedBefore?: Draft;
+}
+
+/** Title as slot assignment will see it: `:::title`, else the first heading (if the layout has a title). */
+function slideTitle(nodes: RootContent[], layout: string): string {
+  const explicit = nodes.find((n) => n.type === "containerDirective" && n.name === "title");
+  if (explicit) return plainText(explicit as { children?: unknown[] });
+  if (!LAYOUTS[layout]?.slots.includes("title")) return "";
+  const heading = nodes.find((n) => n.type === "heading");
+  return heading ? plainText(heading as { children?: unknown[] }) : "";
+}
+
+/** Slot assignment (design §2.3). */
+function assignSlots(nodes: RootContent[], layout: string, diagnostics: Diagnostic[], file: string): { slots: Map<string, RootContent[]>; notes: RootContent[] } {
+  const contract = LAYOUTS[layout]!;
+  const slots = new Map<string, RootContent[]>();
+  const notes: RootContent[] = [];
+  const push = (slot: string, n: RootContent | RootContent[]) => {
+    if (!slots.has(slot)) slots.set(slot, []);
+    slots.get(slot)!.push(...(Array.isArray(n) ? n : [n]));
+  };
+  const explicitTitle = nodes.some((n) => n.type === "containerDirective" && n.name === "title");
+  let titleTaken = explicitTitle || !contract.slots.includes("title");
+
+  for (const n of nodes) {
+    if (n.type === "leafDirective" && n.name === "slide") continue;
+    if ((n.type === "containerDirective" || n.type === "leafDirective") && n.name === "notes") {
+      notes.push(...(n.type === "containerDirective" ? (n.children as RootContent[]) : [{ type: "paragraph", children: n.children } as RootContent]));
+      continue;
+    }
+    if (n.type === "containerDirective" && ALL_SLOT_NAMES.has(n.name)) {
+      if (contract.slots.includes(n.name)) push(n.name, n.children as RootContent[]);
+      else {
+        diagnostics.push({
+          severity: "warning",
+          code: "unknown-slot",
+          message: `layout "${layout}" has no slot "${n.name}"; content moved to "${contract.defaultSlot ?? "(none)"}"`,
+          source: pos(file, n),
+        });
+        if (contract.defaultSlot) push(contract.defaultSlot, n.children as RootContent[]);
+      }
+      continue;
+    }
+    if (!titleTaken && n.type === "heading") {
+      titleTaken = true;
+      push("title", n);
+      continue;
+    }
+    if (contract.defaultSlot) push(contract.defaultSlot, n);
+    else if (!(n.type === "html" && /^<!--[\s\S]*-->$/.test(n.value.trim()))) {
+      diagnostics.push({ severity: "warning", code: "content-dropped", message: `layout "${layout}" has no slots; content ignored`, source: pos(file, n) });
+    }
+  }
+  return { slots, notes };
+}
+
+interface InsertEnv {
+  makeDraft: (nodes: RootContent[], attrs?: Record<string, string>) => Draft;
+  /** Line of `insert:` in the deck file (inserted content is reported there) */
+  line: number | undefined;
+  file: string;
+  diagnostics: Diagnostic[];
+  include: IncludeEnv;
+}
+
+interface InsertRule {
+  where: "before" | "after";
+  match: { layout?: string; id?: string };
+  slide: Record<string, string>;
+  body: string;
+}
+
+/**
+ * `insert:` rules (design §4.3): add a slide before / after every slide that matches.
+ * Inserted slides inherit `hidden` from their target and are not matched again.
+ */
+async function applyInsertRules(drafts: Draft[], spec: unknown, env: InsertEnv): Promise<Draft[]> {
+  if (spec === undefined) return drafts;
+  const at = { file: env.file, line: env.line };
+  const warn = (m: string) => env.diagnostics.push({ severity: "warning", code: "insert", message: `insert: ${m}`, source: at });
+  if (!Array.isArray(spec)) {
+    warn("must be a list of rules");
+    return drafts;
+  }
+  const rules: InsertRule[] = [];
+  for (const [i, r] of spec.entries()) {
+    if (r === null || typeof r !== "object") {
+      warn(`rule ${i + 1} is not a mapping`);
+      continue;
+    }
+    const o = r as Record<string, unknown>;
+    const where = "before" in o ? "before" : "after" in o ? "after" : undefined;
+    if (!where || ("before" in o && "after" in o)) {
+      warn(`rule ${i + 1} needs exactly one of \`before\` / \`after\``);
+      continue;
+    }
+    const cond = (o[where] ?? {}) as Record<string, unknown>;
+    for (const k of Object.keys(cond)) if (k !== "layout" && k !== "id") warn(`rule ${i + 1}: unknown condition "${k}"`);
+    for (const k of Object.keys(o)) if (!["before", "after", "slide", "body"].includes(k)) warn(`rule ${i + 1}: unknown key "${k}"`);
+    const slide: Record<string, string> = {};
+    for (const [k, v] of Object.entries((o.slide ?? {}) as Record<string, unknown>)) slide[k] = v === true ? "" : String(v);
+    rules.push({
+      where,
+      match: { layout: cond.layout === undefined ? undefined : String(cond.layout), id: cond.id === undefined ? undefined : String(cond.id) },
+      slide,
+      body: typeof o.body === "string" ? o.body : "",
+    });
+  }
+  if (!rules.length) return drafts;
+
+  const make = async (rule: InsertRule, target: Draft): Promise<Draft> => {
+    const tree = await env.include.parse(rule.body);
+    const root: Root = { type: "root", children: tree.children.filter((n) => n.type !== "yaml") };
+    stampPosition(root, at.line ? { start: { line: at.line, column: 1 }, end: { line: at.line, column: 1 }, file: env.file } as never : undefined);
+    await expandIncludes(root, env.include);
+    const attrs = { ...rule.slide };
+    if (isTrue(target.attrs.hidden)) attrs.hidden = "true";
+    const d = env.makeDraft(root.children, attrs);
+    d.source = at;
+    if (rule.where === "before") d.insertedBefore = target;
+    return d;
+  };
+  const matches = (rule: InsertRule, d: Draft) =>
+    (rule.match.layout === undefined || rule.match.layout === d.layout) && (rule.match.id === undefined || rule.match.id === d.attrs.id);
+
+  const out: Draft[] = [];
+  for (const d of drafts) {
+    for (const rule of rules) if (rule.where === "before" && matches(rule, d)) out.push(await make(rule, d));
+    out.push(d);
+    for (const rule of rules) if (rule.where === "after" && matches(rule, d)) out.push(await make(rule, d));
+  }
+  return out;
+}
+
+/** 1-based line of a top-level key in the frontmatter (the file's line, counting the opening `---`). */
+function frontmatterKeyLine(fm: string | undefined, key: string): number | undefined {
+  if (!fm) return undefined;
+  const i = fm.split(/\r?\n/).findIndex((l) => l.startsWith(`${key}:`));
+  return i < 0 ? undefined : i + 2;
+}
+
+/** YAML frontmatter at the very start (same rule as remark-frontmatter). */
+const FRONTMATTER_RE = /^---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/;
+
+const ENGINE_TOKENS = [
+  "font-sans",
+  "font-mono",
+  "color-fg",
+  "color-bg",
+  "color-accent",
+  "color-muted",
+  "size-base",
+  "space-s",
+  "space-m",
+  "space-l",
+];
+
+/** Engine fallback geometry. Theme slot specs are merged on top. */
+const DEFAULT_SLOT_SPECS: Record<string, Record<string, SlotSpec>> = {
+  title: {
+    title: { col: "1..12", row: "2..3", style: "title", valign: "bottom", fit: "shrink" },
+    subtitle: { col: "1..12", row: 4, style: "subtitle", fit: "shrink" },
+    meta: { col: "1..12", row: "5..6", style: "caption", valign: "bottom" },
+  },
+  section: {
+    title: { col: "1..12", row: "2..4", style: "title", valign: "bottom", fit: "shrink" },
+    subtitle: { col: "1..12", row: 5, style: "subtitle" },
+  },
+  content: {
+    title: { col: "1..12", row: 1, style: "title", valign: "center", fit: "shrink" },
+    body: { col: "1..12", row: "2..6", style: "body", fit: "shrink" },
+  },
+  "two-col": {
+    title: { col: "1..12", row: 1, style: "title", valign: "center", fit: "shrink" },
+    left: { row: "2..6", style: "body", fit: "shrink" },
+    right: { row: "2..6", style: "body", fit: "shrink" },
+  },
+  compare: {
+    title: { col: "1..12", row: 1, style: "title", valign: "center", fit: "shrink" },
+    "left-head": { row: 2, style: "subtitle", valign: "bottom" },
+    left: { row: "3..6", style: "body", fit: "shrink" },
+    "right-head": { row: 2, style: "subtitle", valign: "bottom" },
+    right: { row: "3..6", style: "body", fit: "shrink" },
+  },
+  media: {
+    title: { col: "1..12", row: 1, style: "title", valign: "center", fit: "shrink" },
+    body: { row: "2..6", style: "body", fit: "shrink" },
+    media: { row: "2..5", style: "body" },
+    caption: { row: 6, style: "caption" },
+  },
+  statement: {
+    body: { col: "1..12", row: "1..6", style: "statement", valign: "center", fit: "shrink" },
+  },
+  agenda: {
+    title: { col: "1..12", row: 1, style: "title", valign: "center", fit: "shrink" },
+    body: { col: "1..12", row: "2..6", style: "body", fit: "shrink" },
+  },
+};
+
+function slotArea(
+  layout: string,
+  slot: string,
+  spec: SlotSpec,
+  params: Record<string, string>,
+  grid: DeckGrid,
+  warn: (m: string) => void,
+): GridArea {
+  const full: [number, number] = [1, grid.cols];
+  let col = parseRange(spec.col, full);
+  const row = parseRange(spec.row, [1, grid.rows]);
+
+  const ratioOf = (): [number, number] => {
+    const r = parseRatio(params.ratio ?? "1:1");
+    if (!r) {
+      warn(`invalid ratio "${params.ratio}", using 1:1`);
+      return [1, 1];
+    }
+    return r;
+  };
+  if (layout === "two-col" || layout === "compare") {
+    if (slot !== "title") {
+      const [l, r] = splitColumns(grid.cols, ratioOf());
+      col = slot.startsWith("left") ? l : r;
+    }
+  } else if (layout === "media" && slot !== "title") {
+    const side = params.side ?? "right";
+    const [l, r] = splitColumns(grid.cols, [1, 1]);
+    if (side === "full") col = full;
+    else if (slot === "body") col = side === "right" ? l : r;
+    else col = side === "right" ? r : l;
+  }
+  const clamp = (v: [number, number], max: number): [number, number] => {
+    const a = Math.min(Math.max(1, v[0]), max);
+    return [a, Math.min(Math.max(a, v[1]), max)];
+  };
+  return { col: clamp(col, grid.cols), row: clamp(row, grid.rows) };
+}
+
+interface PrepareCtx {
+  ctx: TemplateContext;
+  onMissing: (name: string, node?: { position?: unknown }) => void;
+  theme: LoadedTheme | undefined;
+  deckDir: string;
+  deckUrlPrefix: string;
+  diagnostics: Diagnostic[];
+  slide: number;
+  file: string;
+  refs: DeckRefs;
+  registry: PluginRegistry;
+  meta: Record<string, unknown>;
+  /** Theme / library asset sink (plugin `ctx.asset`) */
+  sink: AssetSink;
+  /** Link / image reference definitions of the whole deck (`[id]: url`) */
+  definitions: Definition[];
+  /** `data-src` value for a position (editor support; undefined = off) */
+  srcOf?: (file: string, line: number | undefined) => string | undefined;
+}
+
+interface PluginJob {
+  node: MdastNodes;
+  parent: { children: unknown[] };
+  owner: ActivePlugin;
+  handler: TransformHandler | undefined;
+}
+
+/** Marks a node a plugin declined (handler returned undefined): convert it the default way. */
+const DECLINED = "sliderDeclined";
+
+/**
+ * Template interpolation, directive → element mapping, block attrs, image URLs, and plugin
+ * transforms. Plugin-owned nodes are collected first (their subtrees are left to the plugin,
+ * which may call ctx.toHast on children) and transformed in source order afterwards.
+ */
+async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
+  const charStyles = p.theme?.theme["char-styles"] ?? {};
+  const paraStyles = p.theme?.theme["paragraph-styles"] ?? {};
+  const jobs: PluginJob[] = [];
+
+  visit(root, (node, index, parent) => {
+    const declined = (node.data as Record<string, unknown> | undefined)?.[DECLINED] === true;
+    const isDirective = node.type === "containerDirective" || node.type === "leafDirective" || node.type === "textDirective";
+    if (parent && !declined) {
+      if (isDirective) {
+        const d = node as ContainerDirective | LeafDirective | TextDirective;
+        const reg = p.registry.directives.get(d.name);
+        if (reg) {
+          const kind = d.type === "containerDirective" ? "container" : d.type === "leafDirective" ? "leaf" : "text";
+          if (kind === reg.kind) {
+            jobs.push({ node, parent, owner: reg.owner, handler: reg.owner.plugin.transform?.directive });
+            return SKIP;
+          }
+          p.diagnostics.push({
+            severity: "warning",
+            code: "directive-kind",
+            message: `"${d.name}" (plugin ${reg.owner.plugin.name}) is a ${reg.kind} directive, not ${kind}`,
+            slide: p.slide,
+            source: pos(p.file, d),
+          });
+        }
+      } else {
+        // `code:<lang>` (one language) takes precedence over `code` (all code blocks)
+        const lang = node.type === "code" && node.lang ? `code:${node.lang.toLowerCase()}` : undefined;
+        const key = lang && p.registry.nodes.has(lang) ? lang : node.type;
+        const owner = p.registry.nodes.get(key);
+        if (owner) {
+          jobs.push({ node, parent, owner, handler: owner.plugin.transform?.[key] });
+          return SKIP;
+        }
+      }
+    }
+
+    if (node.type === "text") {
+      if (node.value.includes("{{")) node.value = interpolate(node.value, p.ctx, (n) => p.onMissing(n, node));
+      return;
+    }
+    if (node.type === "textDirective") {
+      const d = node as TextDirective;
+      const hasAttrs = d.attributes && Object.keys(d.attributes).length > 0;
+      if (!declined && !charStyles[d.name] && d.children.length === 0 && !hasAttrs && parent && index !== undefined) {
+        // `注意:This` — not meant as a directive; restore the text
+        parent.children.splice(index, 1, { type: "text", value: `:${d.name}` } as Text as never);
+        return [SKIP, index];
+      }
+      if (!declined && !charStyles[d.name]) {
+        p.diagnostics.push({ severity: "warning", code: "unknown-char-style", message: `theme has no char style "${d.name}"`, slide: p.slide, source: pos(p.file, d) });
+      }
+      d.data = { hName: "span", hProperties: directiveProps(d.attributes, [`cs-${d.name}`]) };
+      return;
+    }
+    if (node.type === "containerDirective" && node.name === "step" && stepOf(node) !== undefined) {
+      const { at: _at, ...attrs } = node.attributes ?? {};
+      node.data = { ...node.data, hName: "div", hProperties: { ...directiveProps(attrs, ["step"]), "data-step": String(stepOf(node)) } };
+      return;
+    }
+    if (node.type === "containerDirective" || node.type === "leafDirective") {
+      const d = node as ContainerDirective | LeafDirective;
+      if (!declined) {
+        p.diagnostics.push({ severity: "warning", code: "unknown-directive", message: `unknown directive "${d.name}" rendered as a plain block`, slide: p.slide, source: pos(p.file, d) });
+      }
+      d.data = { hName: "div", hProperties: directiveProps(d.attributes, [`d-${d.name}`]) };
+      return;
+    }
+    if (node.type === "paragraph" || node.type === "heading" || node.type === "listItem") {
+      const attrs = (node.data as { blockAttrs?: BlockAttrs } | undefined)?.blockAttrs;
+      if (attrs) {
+        const classes = attrs.classes.map((c) => {
+          if (paraStyles[c]) return `ps-${c}`;
+          p.diagnostics.push({ severity: "info", code: "unknown-paragraph-style", message: `theme has no paragraph style "${c}"; kept as class`, slide: p.slide, source: pos(p.file, node) });
+          return c;
+        });
+        node.data = { ...node.data, hProperties: { ...attrs.attrs, id: attrs.id, className: classes.length ? classes : undefined } };
+      }
+      const step = stepOf(node);
+      if (step !== undefined) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, "data-step": String(step) } };
+      return;
+    }
+    if (node.type === "image") {
+      node.url = resolveDeckUrl(
+        node.url,
+        p.deckDir,
+        p.deckUrlPrefix,
+        (m) => p.diagnostics.push({ severity: "warning", code: "image-missing", message: m, slide: p.slide, source: pos(p.file, node) }),
+        p.refs,
+      );
+      return;
+    }
+  });
+
+  if (p.srcOf) stampSourceLines(root, p);
+  // references resolve against the whole deck (definitions render nothing)
+  if (p.definitions.length) root.children.push(...(structuredClone(p.definitions) as Root["children"]));
+
+  for (const job of jobs) {
+    const name = job.owner.plugin.name;
+    let out: ElementContent | ElementContent[] | undefined;
+    try {
+      out = job.handler ? await job.handler(job.node, pluginContext(job.owner, p)) : undefined;
+    } catch (e) {
+      p.diagnostics.push({
+        severity: "error",
+        code: "plugin-error",
+        message: `plugin "${name}" failed on ${job.node.type}: ${(e as Error).message}`,
+        slide: p.slide,
+        source: pos(p.file, job.node as RootContent),
+      });
+      out = undefined;
+    }
+    const i = job.parent.children.indexOf(job.node);
+    if (i < 0) continue;
+    if (out === undefined) {
+      // default conversion of the node and its subtree, without asking the plugin again
+      job.node.data = { ...job.node.data, [DECLINED]: true } as never;
+      await prepareMdast({ type: "root", children: [job.node as RootContent] }, p);
+      continue;
+    }
+    const outs = Array.isArray(out) ? out : [out];
+    const src = p.srcOf?.(fileOf(job.node as RootContent, p.file), job.node.position?.start.line);
+    if (src && BLOCK_TYPES.has(job.node.type)) {
+      for (const o of outs) if (o.type === "element" && o.properties.dataSrc === undefined) o.properties.dataSrc = src;
+    }
+    job.parent.children.splice(i, 1, { type: HAST_NODE, data: { hast: outs } });
+  }
+}
+
+function pluginContext(a: ActivePlugin, p: PrepareCtx): TransformContext {
+  const slide = p.ctx.slide as TransformContext["deck"]["slide"];
+  const section = p.ctx.section as TransformContext["deck"]["section"];
+  const outline = p.ctx.outline as TransformContext["deck"]["outline"];
+  return {
+    plugin: a.plugin.name,
+    options: a.options,
+    theme: a.theme,
+    state: a.state,
+    deck: { meta: p.meta, slide, section, outline },
+    deckDir: p.deckDir,
+    report: (message, o) =>
+      p.diagnostics.push({
+        severity: o?.severity ?? "warning",
+        code: o?.code ?? a.plugin.name,
+        message,
+        slide: p.slide,
+        source: pos(p.file, o?.node as RootContent | undefined),
+      }),
+    addFile: (f) => p.refs.files.add(path.resolve(p.deckDir, f)),
+    asset: (f) => registerAsset(p.sink, path.resolve(p.deckDir, f)),
+    toHast: async (nodes) => {
+      const root: Root = { type: "root", children: structuredClone(nodes) as Root["children"] };
+      await prepareMdast(root, p);
+      return toSlotHast(root).children as ElementContent[];
+    },
+  };
+}
+
+/** Load a deck-local (or package) plugin module; its default export is the plugin. */
+async function loadPluginModule(spec: string, deckDir: string, files: Set<string>): Promise<SliderPlugin> {
+  let abs: string;
+  if (spec.startsWith(".") || path.isAbsolute(spec)) abs = path.resolve(deckDir, spec);
+  else abs = createRequire(path.join(deckDir, "noop.js")).resolve(spec);
+  files.add(abs);
+  // bust the ESM cache so `slider dev` picks up edits to a local plugin
+  const url = pathToFileURL(abs);
+  url.searchParams.set("t", String(statSync(abs).mtimeMs));
+  const mod = (await import(url.href)) as { default?: SliderPlugin };
+  if (!mod.default || typeof mod.default.name !== "string") throw new Error("module has no default-exported plugin");
+  return mod.default;
+}
+
+/** Block nodes that get `data-src` (editor support). */
+const BLOCK_TYPES = new Set(["paragraph", "heading", "list", "listItem", "blockquote", "code", "table", "math", "html", "thematicBreak", "containerDirective", "leafDirective"]);
+
+export function sourceAttr(deckDir: string, file: string, line: number | undefined): string | undefined {
+  if (line === undefined) return undefined;
+  return `${path.relative(deckDir, file).split(path.sep).join("/")}:${line}`;
+}
+
+/** Stamp `data-src` on block nodes (after their hProperties are final; plugin-owned nodes are skipped). */
+function stampSourceLines(root: Root, p: PrepareCtx) {
+  visit(root, (node) => {
+    if (!BLOCK_TYPES.has(node.type)) return;
+    if ((node.type === "containerDirective" || node.type === "leafDirective") && !node.data?.hName) return; // plugin job
+    const src = p.srcOf!(fileOf(node as RootContent, p.file), node.position?.start.line);
+    if (!src) return;
+    const data = (node.data ?? {}) as { hProperties?: Properties };
+    node.data = { ...data, hProperties: { ...data.hProperties, "data-src": src } } as never;
+  });
+}
+
+function directiveProps(attrs: Record<string, string | null | undefined> | null | undefined, classes: string[]): Properties {
+  const props: Properties = {};
+  for (const [k, v] of Object.entries(attrs ?? {})) {
+    if (k === "class") classes.push(...(v ?? "").split(/\s+/).filter(Boolean));
+    else if (k === "id") props.id = v ?? undefined;
+    else props[`data-${k}`] = v ?? "";
+  }
+  props.className = classes;
+  return props;
+}
+
+/** mdast node carrying hast produced by a plugin. */
+const HAST_NODE = "sliderHast";
+
+function toSlotHast(root: Root): HastRoot {
+  return toHast(root, {
+    allowDangerousHtml: true,
+    handlers: { [HAST_NODE]: (_state: unknown, node: { data: { hast: ElementContent[] } }) => node.data.hast } as never,
+  }) as HastRoot;
+}
+
+function masterHast(elements: MasterElement[], ctx: TemplateContext, onMissing: (n: string) => void): Element {
+  const slideFrame: ElementContent[] = [];
+  const contentFrame: ElementContent[] = [];
+  for (const el of elements) {
+    const text = el.type === "page-number" ? String((ctx.slide as { number: number }).number) : interpolate(el.content ?? "", ctx, onMissing);
+    if (!text.trim()) continue;
+    const node = h(
+      "div",
+      { className: ["master-el", `master-${el.type}`, ...(el.style ? [`ps-${el.style}`] : [])], style: anchorCss(el.anchor, el.x, el.y) },
+      [{ type: "text", value: text }],
+    );
+    (el.frame === "content" ? contentFrame : slideFrame).push(node);
+  }
+  const children: ElementContent[] = [...slideFrame];
+  if (contentFrame.length) children.push(h("div", { className: ["master-content"] }, contentFrame));
+  return h("div", { className: ["master"] }, children);
+}
+
+/** Absolute placement relative to an anchor point of the frame. */
+export function anchorCss(anchor: string, x: number, y: number): string {
+  const [v, hz] = parseAnchor(anchor);
+  const css: string[] = [];
+  const tx = hz === "center" ? "-50%" : "0";
+  const ty = v === "center" ? "-50%" : "0";
+  if (hz === "left") css.push(`left:${x}px`);
+  else if (hz === "right") css.push(`right:${-x}px`);
+  else css.push(`left:calc(50% + ${x}px)`);
+  if (v === "top") css.push(`top:${y}px`);
+  else if (v === "bottom") css.push(`bottom:${-y}px`);
+  else css.push(`top:calc(50% + ${y}px)`);
+  if (tx !== "0" || ty !== "0") css.push(`transform:translate(${tx},${ty})`);
+  return css.join(";");
+}
+
+function parseAnchor(anchor: string): ["top" | "center" | "bottom", "left" | "center" | "right"] {
+  const parts = anchor.split("-");
+  let v: "top" | "center" | "bottom" = "top";
+  let hz: "left" | "center" | "right" = "left";
+  if (anchor === "center") return ["center", "center"];
+  for (const p of parts) {
+    if (p === "top" || p === "bottom") v = p;
+    else if (p === "left" || p === "right") hz = p;
+  }
+  if (parts.length === 1 && (parts[0] === "top" || parts[0] === "bottom")) hz = "center";
+  if (parts.length === 1 && (parts[0] === "left" || parts[0] === "right")) v = "center";
+  return [v, hz];
+}
+
+/**
+ * Reference definitions (`[id]: url`) are document-wide in Markdown, but slides are converted
+ * separately: take them out of the flow, resolve image URLs once, and hand them to every slot.
+ * Also reports definitions nobody uses and `[text][id]` references to an undefined id (which
+ * the parser leaves as plain text).
+ */
+function collectDefinitions(
+  top: Root,
+  o: { file: string; deckDir: string; deckUrlPrefix: string; diagnostics: Diagnostic[]; refs: DeckRefs },
+): Definition[] {
+  const defs: Definition[] = [];
+  const used = new Set<string>();
+  const images = new Set<string>();
+  const texts: Text[] = [];
+  visit(top, (n) => {
+    if (n.type === "definition") defs.push(n);
+    else if (n.type === "linkReference" || n.type === "imageReference") {
+      used.add(n.identifier);
+      if (n.type === "imageReference") images.add(n.identifier);
+    } else if (n.type === "text" && n.value.includes("][")) texts.push(n);
+  });
+  top.children = top.children.filter((n) => n.type !== "definition");
+  const defined = new Set(defs.map((d) => d.identifier));
+  for (const d of defs) {
+    if (images.has(d.identifier)) {
+      d.url = resolveDeckUrl(
+        d.url,
+        o.deckDir,
+        o.deckUrlPrefix,
+        (m) => o.diagnostics.push({ severity: "warning", code: "image-missing", message: m, source: pos(o.file, d) }),
+        o.refs,
+      );
+    }
+    if (!used.has(d.identifier)) {
+      o.diagnostics.push({ severity: "info", code: "unused-definition", message: `reference definition [${d.label ?? d.identifier}] is never used`, source: pos(o.file, d) });
+    }
+  }
+  const normalize = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+  for (const t of texts) {
+    for (const m of t.value.matchAll(/(!?)\[([^[\]\n]+)\]\[([^[\]\n]*)\]/g)) {
+      const id = normalize(m[3] || m[2]!);
+      if (!defined.has(id)) {
+        o.diagnostics.push({ severity: "warning", code: "undefined-reference", message: `${m[1] ? "image" : "link"} reference [${m[3] || m[2]}] is not defined`, source: pos(o.file, t) });
+      }
+    }
+  }
+  return defs;
+}
+
+/** Where referenced deck files are recorded: watch list + served asset map. */
+interface DeckRefs {
+  files: Set<string>;
+  assets: AssetMap;
+}
+
+function resolveDeckUrl(url: string, deckDir: string, prefix: string, warn: (m: string) => void, refs?: DeckRefs): string {
+  if (/^([a-z][a-z0-9+.-]*:|\/\/|#)/i.test(url) || url.startsWith("/")) return url;
+  const clean = decodeURIComponent(url.split(/[?#]/)[0]!);
+  const abs = path.resolve(deckDir, clean);
+  if (!abs.startsWith(deckDir + path.sep)) {
+    warn(`image outside the deck directory is not served: ${url}`);
+    return url;
+  }
+  refs?.files.add(abs);
+  const served = prefix + path.relative(deckDir, abs).split(path.sep).map(encodeURIComponent).join("/");
+  if (!existsSync(abs)) warn(`image not found: ${url}`);
+  else if (refs) refs.assets[served] = abs;
+  return served;
+}
+
+function backgroundCss(bg: string, deckDir: string, prefix: string, tokens: Set<string>, refs?: DeckRefs): string {
+  if (tokens.has(bg)) return `background:var(--${bg})`;
+  if (/\.(png|jpe?g|gif|svg|webp|avif)$/i.test(bg)) {
+    const url = resolveDeckUrl(bg, deckDir, prefix, () => {}, refs);
+    return `background:center / cover no-repeat url(${JSON.stringify(url)})`;
+  }
+  return `background:${bg.replace(/[;{}]/g, "")}`;
+}
+
+function parseSize(v: unknown, diagnostics: Diagnostic[], file: string): DeckSize {
+  const height = 1080;
+  if (v === undefined) return { width: 1920, height };
+  const m = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(String(v));
+  if (!m) {
+    diagnostics.push({ severity: "warning", code: "size", message: `invalid size "${String(v)}", using 16:9`, source: { file } });
+    return { width: 1920, height };
+  }
+  return { width: Math.round((height * Number(m[1])) / Number(m[2])), height };
+}
+
+function parseGrid(v: unknown, diagnostics: Diagnostic[], file: string): DeckGrid {
+  if (v === undefined) return { cols: 12, rows: 6 };
+  const m = /^(\d+)x(\d+)$/.exec(String(v));
+  if (!m || Number(m[1]) < 2 || Number(m[2]) < 1) {
+    diagnostics.push({ severity: "warning", code: "grid", message: `invalid grid "${String(v)}", using 12x6`, source: { file } });
+    return { cols: 12, rows: 6 };
+  }
+  return { cols: Number(m[1]), rows: Number(m[2]) };
+}
+
+function isSlideBreak(node: RootContent, source: string): boolean {
+  const s = node.position?.start.offset;
+  const e = node.position?.end.offset;
+  if (s === undefined || e === undefined) return false;
+  return /^-{3,}$/.test(source.slice(s, e).trim());
+}
+
+function isSetextDash(node: Heading, source: string): boolean {
+  const s = node.position?.start.offset;
+  const e = node.position?.end.offset;
+  if (s === undefined || e === undefined) return false;
+  const lines = source.slice(s, e).split("\n");
+  return lines.length > 1 && /^\s*-{3,}\s*$/.test(lines.at(-1)!);
+}
+
+function plainText(node: { children?: unknown[]; value?: unknown }): string {
+  if (typeof node.value === "string") return node.value;
+  return (node.children ?? []).map((c) => plainText(c as { children?: unknown[] })).join("");
+}
+
+function pos(file: string, node: RootContent | PhrasingContent | undefined): { file: string; line?: number; column?: number } {
+  return { file: fileOf(node, file), line: node?.position?.start.line, column: node?.position?.start.column };
+}
+
+function isTrue(v: string | undefined): boolean {
+  return v !== undefined && v !== "false" && v !== "0" && v !== "no";
+}
+function isFalse(v: string | undefined): boolean {
+  return v === "false" || v === "0" || v === "no";
+}
+
+function h(tagName: string, properties: Properties, children: ElementContent[]): Element {
+  const props: Properties = {};
+  for (const [k, v] of Object.entries(properties)) if (v !== undefined) props[k] = v;
+  return { type: "element", tagName, properties: props, children };
+}

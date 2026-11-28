@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.tsbuildinfo
+examples/out/
+.DS_Store
+packages/plugin-mermaid/vendor/
+release/

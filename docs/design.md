@@ -1,0 +1,844 @@
+# slider design
+
+A text-based slide tool. Write in Markdown, render in the browser, export to HTML / PDF / PNG / PPTX.
+
+- Status: M8 (Mermaid, PPTX, `--bake-fit`, `doctor`, style guide) and `slider init` implemented
+- Related documents: [README](../README.md), [HACKING](../HACKING.md), [writing themes](themes.md), [writing plugins](plugins.md), [distribution](distribution.md), [releasing](releasing.md)
+
+---
+
+## 1. Goals and non-goals
+
+### Goals
+
+- Written as plain text (Markdown + YAML frontmatter + remark-directive)
+- Math in TeX notation (KaTeX)
+- Layout and placement nearly as flexible as PowerPoint
+- Consistency through themes, paragraph styles and character styles
+- Automatic text shrinking (shrink on overflow)
+- Step-by-step reveal (pages + steps)
+- Export: HTML / PDF / PNG / PPTX (PPTX may be pasted images)
+- Both a browser-based GUI (editor + live preview + presenter view) and a CLI
+
+### Non-goals
+
+- Custom typesetting beyond what browsers do
+- Fancy animations and transitions
+- Editable native PPTX
+- Cross-referenced equation numbers and citations (a plugin, if ever needed)
+
+### Design principles
+
+1. **Structure belongs to the deck, looks belong to the theme, and missing pieces do not break anything (warning + fallback)**
+2. **A small core; features are plugins** (math, highlighting, diagrams and the table of contents are dogfooded)
+3. **One rendering path**: preview, presentation and export run the same renderer through the same serving code
+4. **General mechanisms over ad-hoc special cases**: deck context + logic-less templates + insert rules
+
+---
+
+## 2. Syntax
+
+Markdown (CommonMark + GFM) + YAML frontmatter + remark-directive.
+
+### 2.1 Deck
+
+```markdown
+---
+theme: minimal
+title: Talk title
+author: Name
+date: 2026-12-01
+size: 16:9
+plugins: [diagram, mermaid]
+tokens:
+  color-accent: "#e11d48"
+math:
+  macros: { "\\R": "\\mathbb{R}" }
+---
+
+::slide{layout=title}
+
+# {{title}}
+## Subtitle
+
+---
+
+# Without a layout, a slide is content
+
+Body text. :accent[A character style].
+
+A paragraph style {.lead}
+```
+
+### 2.2 Slides
+
+- Separator: `---` after the frontmatter (only `---` in the source; `***` and others do not count)
+- Slide settings: a leading leaf directive `::slide{...}`
+  - `layout`, `#id`, `bg`, `footer=false`, `hidden`, `toc="short name"`, token overrides, etc.
+- Speaker notes: `::notes[...]` or `:::notes`
+
+### 2.3 Slot assignment
+
+1. The first heading in a slide → the `title` slot (not when `:::title` is given explicitly)
+2. A `:::<slot name>` container → that slot (a slot name the layout does not have warns and goes to the default slot)
+3. Everything else → the layout's default slot (`title` → subtitle / `section` → subtitle / `content`, `agenda`, `media`, `statement` → body / `two-col`, `compare` → left / `blank` → none)
+
+- `hidden` slides are left out of the output (the `includeHidden` option keeps them)
+- `{{name}}` in the text is replaced from the frontmatter, `slide.*` and `section.*` (undefined → empty string + warning)
+
+### 2.4 Placement and coordinates
+
+Principle: **text flows, figures are placed**.
+
+| Kind | Means | Main use |
+|---|---|---|
+| Flow | slots, flow containers (`cols` / `stack` / `grid`) | body text, bullets |
+| Place | `:::box{x y w h}` (logical px / %) + optional `anchor` / `frame` | figures, annotations, stamps |
+| (helper) | `:::box{col=1..7 row=2..5}` | when it should line up with the grid |
+
+#### Logical coordinates
+
+- The logical size is **decided by the deck** (`size: 16:9` → 1920×1080, `4:3` → 1440×1080; the height is always 1080)
+- Themes do not change the logical size → px coordinates mean the same thing under any theme
+- Logical px are **resolution independent** (screen, PDF and PNG all scale from the logical size). A display with a different aspect ratio gets letterboxing (no reflow)
+- The aspect ratio is fixed per deck. To change it later, `slider convert --size 4:3` converts coordinates in bulk (x × 1440/1920; `anchor`, `%` and grid positions stay) and warns about overflow
+- Elements meant to be reused across aspect ratios should use `anchor` (offsets from an edge), `%` or the grid, which need no conversion
+
+#### Flow containers
+
+```markdown
+:::cols{ratio=2:1 gap=l}
+::::col
+Body text
+::::
+::::col
+![](fig.svg)
+::::
+:::
+
+:::stack{dir=row align=center gap=m}
+...
+:::
+
+:::grid{cols=3 gap=m}
+- Card 1
+- Card 2
+- Card 3
+:::
+```
+
+`gap` and similar take the names `s / m / l`; the values come from theme tokens.
+
+#### Placing (box)
+
+```markdown
+:::box{x=1120 y=360 w=640}
+![](fig3.png)
+:::
+
+:::box{anchor=bottom-right x=-40 y=-40 w=300}
+DRAFT
+:::
+
+:::box{col=8..12 row=2 style=callout}
+An annotation (no row end → the height follows the content)
+:::
+```
+
+| Attribute | Meaning |
+|---|---|
+| `x y w h` | logical px (default) or `%`. Without `h`, the height follows the content |
+| `anchor` | reference point: `top-left` (default) / `center` / `bottom-right` etc. `x y` are offsets from it |
+| `frame` | reference area: `content` (default; the area inside the margins) / `slide` (the whole slide, for bleeds) / `slot:<name>` |
+| `col=a..b row=c..d` | cells of the standard grid (1-based, inclusive) |
+| `z` | stacking order (default: source order) |
+| `fit=shrink` | only with a fixed height |
+
+- A `box` with placement attributes is not subject to slot assignment
+- The standard grid is **decided by the deck, not the theme**. Default 12 columns × 6 rows; `grid: 24x12` changes it per deck. The theme decides only the margins and the gap
+
+#### Figures and text
+
+| Setting | Behavior | Good for |
+|---|---|---|
+| `overlay` (default) | drawn on top without affecting text; warns on overlap | putting a figure in empty space |
+| `reserve=left\|right\|top\|bottom` | shrinks one side of the overlapped slot by the box | separating text and figure cleanly |
+| `wrap=left\|right` | text wraps around it (left or right edge only) | using the short lines beside a figure |
+
+```markdown
+:::box{x=1120 y=360 w=640 reserve=right}
+![](fig3.png)
+:::
+
+:::box{wrap=right y=240 w=640 gap=m shape=alpha target=body}
+![](fig3.png)
+:::
+```
+
+- `y` of `wrap` is the distance from the top of the target slot; `anchor=bottom` measures from the bottom
+- `shape=alpha` wraps along the image's transparency (`shape-outside`); `circle` / `polygon` also work
+- `target` names the slot to wrap (default: the overlapped slot)
+- Wrapping on both sides of a centered figure is impossible (Chromium does not implement CSS Exclusions); use three `cols` instead
+
+#### Image adjustments
+
+- `fit=contain|cover`, `crop=l,t,r,b` (cut each side by %)
+
+### 2.5 Styles
+
+- Paragraph styles: `{.lead}` at the end of a paragraph (a custom remark plugin). Attributes `{.x #id key=value}` work too
+  - The attributes of a list item's **first paragraph** go on the `<li>` (`- item {data-state=done}`; tight lists have no paragraph element)
+- Character styles: `:accent[text]` (a text directive)
+- No raw values (colors, sizes) in the text; refer to names. Raw HTML / `<style>` is allowed as an escape hatch
+
+### 2.6 Steps
+
+```markdown
+:::steps
+- First
+- Second
+:::
+
+:::step{at=3}
+![](result.png)
+:::
+```
+
+Elements get `data-step=n`. The renderer's state is (slide, step).
+
+- **Step 0 is the state right after entering the slide**. An element with `data-step=n` is shown at step ≥ n. Positions are 0..`steps` (`SlideOutput.steps` = the largest `data-step` in the slide; `data-steps` on the section element)
+- Numbering is per slide in source order (continuing across slots). Core assigns it on the mdast (after component expansion, before slot assignment)
+  - `:::steps`: the container itself is not output (unwrapped). A direct child list is numbered per **top-level item** (`<li data-step>`; nested items go with their parent); other blocks are wrapped in `<div class="step" data-step>` and numbered one by one. `at=n` sets the first number
+  - `:::step{at=n}`: outputs its contents as `<div class="step" data-step=n>`. Without `at`, the largest number so far + 1. `at` must be an integer ≥ 1 (otherwise a `step-at` warning and the next number)
+  - Any other container directive with a `steps` attribute (`:::diagram{type=process steps}`) stays as it is, and the **top-level items** of its direct child list get the next numbers (`steps=n` sets the first). The owning plugin reads the number with `stepOf(listItem)` (`@slider/core`) and puts `data-step` on its output
+  - Paragraph attributes `{data-step=2}` and `data-step` in plugin output use the same mechanism (the step count is the largest value in the output hast)
+  - `:::steps` / `:::step` inside `:::notes` keep their contents without numbering
+- The renderer adds `.step-future` to elements not yet reached and `.step-current` to those that just appeared. The engine CSS is `.step-future { visibility: hidden }` (**space is kept, so fit does not change with the step**). Themes may show them faded instead, but must not set `visibility: visible` (it would show through hidden slides)
+- Keys: → / Space / PageDown / Enter go to the next step (after the last, step 0 of the next slide); ← / PageUp / Backspace go back (entering the previous slide at its last step). ↓ / ↑ move by slide (↓ to step 0 of the next, ↑ to the last step of the previous). Home / End
+- The position in the URL is `#n` (step 0) / `#n.s`
+- Export: `--steps=final` (default; one page per slide with every step shown) / `all` (one page for each of step 0..N; PNG files are `NNN-S.png`)
+
+### 2.7 Splitting into files
+
+```markdown
+::include{src=sections/01-intro.md}
+::include{src=parts/callout.md title="Note"}
+```
+
+- An included file may contain `---` and expand into several slides
+- Relative paths resolve against the included file
+- Included files cannot have frontmatter (deck settings are in the root only)
+- Cycles are detected; included files are watched (missing ones too)
+- Source maps keep (file, position): nodes from an included file have `position.file`, so diagnostics and `SlideOutput.source` point at that file and line
+- Expansion happens on the mdast before slide splitting (`::include` works at any depth, but only `---` directly under the root breaks slides)
+- Relative image URLs in included files (`![]()`, `[id]: url`, `::slide{bg=x.png}`) are rewritten relative to the deck. Files outside the deck directory are not served (warning)
+- Attributes other than `src` are parameters: only those `{{name}}` in the included text whose name is a parameter are replaced (the others stay ordinary template variables)
+
+---
+
+## 3. Theme model
+
+### 3.1 Layouts (a contract fixed by the engine)
+
+The **layout kinds and slot names are fixed by the engine**; a theme implements the look of every kind (and may add more). There are few kinds; differences are expressed with parameters.
+
+| layout | slots | params |
+|---|---|---|
+| `title` | title, subtitle, meta | — |
+| `section` | title, subtitle | `number` |
+| `content` | title, body | — |
+| `two-col` | title, left, right | `ratio=1:1\|2:1\|1:2` |
+| `compare` | title, left-head, left, right-head, right | `ratio` |
+| `media` | title, media, caption, body | `side=left\|right\|full` |
+| `statement` | body | `align` |
+| `agenda` | title, body | — |
+| `blank` | — | — |
+
+Master elements (header, footer, page number, logo) are hidden on `title` / `section` by default; each slide can switch them.
+
+### 3.2 Cascade
+
+| Priority | Level |
+|---|---|
+| 1 (low) | engine defaults |
+| 2 | theme tokens |
+| 3 | theme paragraph / char styles |
+| 4 | theme master / layouts |
+| 5 | deck frontmatter |
+| 6 | slide (`::slide{...}`) |
+| 7 (high) | element (`{...}` attributes) |
+
+Implemented with CSS custom properties on `@layer engine, plugin, theme, deck, slide;`, leaving resolution to the browser. The `plugin` layer holds plugins' default CSS (KaTeX, default highlight colors), which themes can override.
+
+### 3.3 Theme definition
+
+YAML (structured data) + optional CSS.
+
+```yaml
+name: minimal
+# The logical size and the grid's columns and rows are decided by the deck (§2.4). The theme sets margins and gap only
+grid: { gap: 24, margin: [80, 96] }
+fonts:
+  - { family: "Noto Sans JP", src: ./fonts/NotoSansJP-Regular.woff2, weight: 400 }
+  - { family: "Noto Sans JP", src: ./fonts/NotoSansJP-Bold.woff2, weight: 700 }
+  # or CSS containing @font-face (fontsource etc.; relative urls are served as assets, local() is stripped)
+  # package names resolve from the theme dir, then from the built-in themes' dirs (so local themes can use bundled fonts)
+  - { css: "@fontsource-variable/noto-sans-jp/wght.css" }
+tokens:
+  font-sans: "Noto Sans JP, sans-serif"
+  color-fg: "#1a1a1a"
+  color-bg: "#ffffff"
+  color-accent: "#2563eb"
+  size-base: 40px
+paragraph-styles:
+  title: { font-size: 1.8em, font-weight: 700 }
+  body:  { font-size: 1em, line-height: 1.5 }
+  lead:  { font-size: 1.2em, color: var(--color-accent) }
+char-styles:
+  accent: { color: var(--color-accent), font-weight: 700 }
+master:
+  background: var(--color-bg)
+  elements:
+    - { type: page-number, frame: slide, anchor: bottom-right, x: -48, y: -32, style: caption }
+    - { type: text, frame: slide, anchor: bottom-left, x: 48, y: -32, style: caption, content: "{{section.title}}" }
+layouts:
+  content:
+    slots:
+      title: { col: 1..12, row: 1, style: title, fit: shrink }
+      body:  { col: 1..12, row: 2..6, style: body, fit: shrink, min-scale: 0.6, fit-group: true }
+      # also valign: top|center|bottom, content: "{{author}}" (a template used when the slot is empty)
+  two-col:
+    params: { ratio: { default: "1:1" } }
+    slots:
+      title: { col: 1..12, row: 1, style: title }
+      left:  { row: 2..6, style: body, fit: shrink }   # columns are computed from ratio
+      right: { row: 2..6, style: body, fit: shrink }
+  # ... every layout
+css: ./extra.css
+# sections added by plugins (examples)
+diagram: { palette: [...] }
+highlight: { tokens: { keyword: var(--color-accent) } }
+```
+
+- `layouts.<name>.css` emits per-layout declarations (e.g. `--size-base: 48px`) on `.slide.layout-<name>`
+- Layouts and slots missing from the theme get the engine's default geometry (the left/right columns of `two-col` / `compare` are always computed from `ratio`: left = round(columns × a/(a+b)), at least one column on each side)
+
+The schema is defined with zod; a JSON Schema generated from it drives editor completion.
+
+### 3.4 Theme style guide
+
+A generated deck showing every layout, style and diagram type, for developing themes and for visual regression tests.
+
+- `slider styleguide [theme] -o styleguide.md`: **only writes a Markdown deck** (preview and export work as for any deck: `slider dev` / `export`). The theme is a built-in name or a directory (written into the frontmatter relative to the output file)
+- Contents: a title, every layout (the 9 kinds in `LAYOUTS`; a sample in each slot via `:::<slot>`: body slots get a paragraph + bullets, heading and caption slots one line, media an inline SVG placeholder), paragraph styles (six per slide), character styles, tokens (`color-*` as swatches), headings, lists, tables and quotes, code and math, steps, diagrams (every type from plugin-diagram's `attributes.type`), Mermaid
+- No changing values such as dates (so that differences between exported images come only from theme changes). The generated file carries a marker; an existing file without the marker is not overwritten without `--force`
+
+---
+
+## 4. Reuse
+
+Instead of special-casing the table of contents and the like, three general mechanisms.
+
+### 4.1 Deck context (data)
+
+```ts
+{
+  ...meta, meta: { title, author, date, ... },   // frontmatter (also spread at the top level)
+  outline: { sections: [{ id, title, tocTitle, index, number, slideIndex, page, state }] },
+  section: { id, title, tocTitle, index, number, slideIndex, page },  // current section (index=-1 if none)
+  slide: { index, number, total, id },
+}
+```
+
+- A section is a non-hidden slide with `layout=section`. `id` is `::slide{#id}` or `section-<number>`; `tocTitle` is `toc=` or the title
+- The title comes from the source **before** component expansion (`:::title` or the first heading); components that produce section headings are not handled
+- Each slide belongs to the preceding section. **Slides inserted with an insert rule's `before:` belong to the section they are inserted before** (so in a table of contents before a section, the section about to start is current)
+- `state` is `done | current | upcoming` relative to the current section (before the first section everything is upcoming)
+- Available to templates (text, components, master elements) and plugins (`ctx.deck`). Also exposed without `state` as `CompiledDeck.outline`
+
+### 4.2 Components (logic-less templates)
+
+User-defined directives written in Markdown. Their features are **only variables, `each`, `if`, `children` and params**. Anything needing computation is a plugin (TS).
+
+```markdown
+<!-- components/agenda.md -->
+---
+params:
+  title: { default: "目次" }
+---
+# {{title}}
+
+{{#each outline.sections}}
+- {{tocTitle}} {data-state={{state}}}
+{{/each}}
+```
+
+```markdown
+<!-- components/callout.md -->
+---
+params:
+  title: { required: true }
+---
+:::box{style=callout}
+**{{title}}**
+
+{{children}}
+:::
+```
+
+```markdown
+<!-- components/figure.md: quoting a figure from a paper -->
+---
+params:
+  src: { required: true }
+  cite: {}
+  x: {}
+  y: {}
+  w: {}
+  h: {}
+  wrap: {}
+  reserve: {}
+---
+:::box{x={{x}} y={{y}} w={{w}} h={{h}} wrap={{wrap}} reserve={{reserve}} style=figure}
+![]({{src}})
+{{#if children}}{{children}} {.caption}{{/if}}
+{{#if cite}}Source: {{cite}} {.cite}{{/if}}
+:::
+```
+
+```markdown
+:::figure{src=papers/smith24-fig3.png x=1120 y=360 w=640 cite="Smith et al., 2024, Fig. 3"}
+Caption (optional)
+:::
+```
+
+- Calls: `::agenda` / `:::callout{title=Note}...:::` / `:badge[new]{color=red}` (a text directive needs a label or attributes, so `Note:This` is not a call)
+- Template syntax: `{{var}}`, `{{#each list}}…{{/each}}` (inside: the item's fields, `this`, `@index`, `@number`, `@first`, `@last`), `{{#if x}}…{{else}}…{{/if}}`, `{{children}}`. A line containing only block tags is removed entirely (no blank lines inside lists)
+- Processing: expand the body **as text** → parse with the same processor as the deck → replace the `{{children}}` markers with the caller's mdast (the caller's content keeps its positions, and `:::` nesting stays intact). A paragraph that is only a marker becomes the child blocks (if the child is one paragraph, the template's `{.attrs}` stay and only the content is replaced); inside a sentence it becomes the child's inline content
+- Embedding values: in text, Markdown characters are escaped; in `key={{x}}` positions (directive and paragraph attributes) the value is quoted, and an unset or empty value removes `key=` entirely
+- params: `{ default, required }`, string values only. A missing required param or an unknown param warns. `{{#if children}}` tests for children
+- Name resolution: deck `components/` → theme `components/` → built-in (`packages/core/components/`). A component hides a plugin directive of the same name (warning). Slot names and reserved names cannot be components. A text component with the same name as a char style wins
+- For names not found, the deck's candidate path (`components/<name>.md`) is still watched (dev picks it up once created)
+- Expanded **per slide** (because state differs per slide), before slot assignment (so a component can output a heading = title). Nested calls are fine; self-expansion is a `component-cycle` error
+- Positions of the expansion map to the call site, and the GUI treats it as atomic. Relative image URLs in the output are relative to the deck
+- Highlighting the current position in a table of contents is done in theme CSS (`li[data-state=current]` etc.)
+- Built-in: `agenda` (`title` param, default "目次" — "Contents" in Japanese)
+
+### 4.3 Insert rules
+
+```yaml
+insert:
+  - before: { layout: section }
+    slide: { layout: agenda }
+    body: "::agenda"
+```
+
+- Condition: exactly one of `before` / `after`, containing `layout` / `id` (AND; omitted keys match anything)
+- Inserted content: `slide` (attributes of `::slide{}`) and `body` (Markdown; include and components work)
+- Inserted slides inherit the target's `hidden` and are not targets of other rules. Diagnostics point at the `insert:` line of the frontmatter
+
+---
+
+## 5. Pipeline
+
+```
+.md
+ → parse frontmatter (decides plugins)
+ → mdast parse (remark-parse, gfm, directive, plugins' remark, paragraph attributes)
+ → expand includes (keeping per-file source maps)
+ → split slides, interpret ::slide
+ → apply insert rules
+ → collect the outline (build the deck context)
+ → per slide: expand components → assign slots
+ → plugin transforms (mdast → hast)
+ → resolve the theme (generate CSS)
+ → hast + CSS + plugin clients
+ → renderer (browser): DOM → wait for fonts and images → fit → plugin measure → ready
+ → display / export
+```
+
+---
+
+## 6. Renderer (browser runtime)
+
+- Plain DOM, no framework
+- **Lays out at a fixed logical size (1920×1080) and displays with `transform: scale()`**. No viewport units
+- Measurement runs on every slide in an area that is `visibility:hidden` but laid out
+
+### 6.1 Shrinking (fit)
+
+1. Render at the natural size; `scrollHeight > clientHeight` (with 1–2px tolerance) means overflow
+2. Binary search the scale variable (down to `min-scale`)
+3. The scale is **quantized to 0.05** (absorbing measurement noise)
+4. `fit-group`: the same slot of the same layout gets the smallest scale in the deck
+5. Warn if it does not fit even at the lower bound
+6. Results are cached by content hash
+
+### 6.2 Box placement
+
+- `overlay`: absolute positioning relative to `frame`
+- `reserve`: shrink one side of the target slot's rectangle, then run fit
+- `wrap`: move the box to the start of the target slot's flow and turn it into a spacer float + the box float
+
+```html
+<div class="slot-body">
+  <span class="wrap-spacer" style="float:right; width:0; height:240px"></span>
+  <figure class="wrap-box" style="float:right; clear:right; width:640px;
+          shape-outside:url(fig3.png); shape-margin:var(--space-m)">…</figure>
+  <p>Body text…</p>
+</div>
+```
+
+  - `anchor=bottom` measures the slot height to compute the spacer height
+  - spacer and box are in px, so fit (text scale) does not affect them
+
+### 6.3 Overlap detection
+
+- Intersect text line rectangles (`Range.getClientRects()`) with `overlay` box rectangles
+- Also check overflow after `wrap` / `reserve`
+- The preview highlights overlaps in red; the CLI warns
+
+### 6.4 The ready protocol
+
+```ts
+async function ready() {
+  await document.fonts.ready;
+  assertFontsLoaded();      // export fails if a font did not load
+  await decodeAllImages();
+  await runClients("mount");   // plugin clients (loading of clients starts in parallel at the beginning)
+  layoutBoxes();            // overlay / reserve / wrap
+  await runFit();
+  await runClients("measure"); // includes every plugin client promise
+  detectOverlaps();
+  window.__sliderReady = { fitScales, warnings };
+}
+```
+
+The preview runs the same function and shows the warnings in an overlay.
+
+### 6.5 Position, API and window sync
+
+- `window.slider`: `goto(slide, step=0)` (clamped; `Infinity` for the last step), `next()` / `prev()`, `current()` / `step()` / `steps(slide?)` / `count()`, `setView("single" | "all", { steps: "final" | "all" })`, `openPresenter()`
+- Every position change (slide or step) fires `slider:slidechange` on `window` (detail: `index, step, steps, slide`)
+- `setView("all", { steps: "all" })` inserts **clones** (`.is-step-clone`) of step 0..N-1 before each slide. They copy the DOM after fit and plugin mount, so they render identically. Switching back to `single` removes them
+- Several windows of the same deck (presentation, presenter view) sync through `BroadcastChannel("slider:<pathname>")`. A window sends `hello` on start; receivers reply with their position. A window that applied a received `goto` does not resend it. Not used in export. Confirmed to work on `file://` (`slider build`) in Chromium
+
+---
+
+## 7. Plugins
+
+What stays in core: what a slide cannot exist without, or mechanisms every plugin relies on.
+
+| core | plugin |
+|---|---|
+| parsing, slide splitting, slot assignment | math (KaTeX) |
+| theme resolution, cascade | highlight (Shiki, css-variables theme tied to tokens) |
+| fit / step / scale / ready | diagram (SmartArt-like) |
+| deck context, components, insert | mermaid (Mermaid, rendered in the browser) |
+| notes, include | agenda / figure components (built-in templates) |
+| box placement (overlay / reserve / wrap), overlap detection | pdf-figure (future) |
+| export pipeline | |
+
+A future plugin, **pdf-figure**: `![](papers/smith24.pdf){page=4 clip=0.1,0.2,0.9,0.6}` renders and clips the page with pdf.js at build time and caches it. The GUI selects a rectangle and writes `clip` back.
+
+### 7.1 API (provisional, unstable)
+
+Implementation: `packages/core/src/plugin.ts`. A plugin is a plain object.
+
+```ts
+export default definePlugin({
+  name: "diagram",
+  remark: [remarkSomething],                       // syntax extensions (math uses remark-math)
+  directives: { diagram: { kind: "container", attributes: { type: ["process", "cycle"] } } },  // owned directives (attributes are GUI completion hints, not validated)
+  transform: {
+    // keys are mdast node types; directive is for owned directives. Returning undefined means the default conversion
+    code: (node, ctx) => hast,
+    directive: async (node, ctx) => h("div", await ctx.toHast(node.children)),
+  },
+  // `code:<lang>` owns only code blocks of that language and takes precedence over `code` (mermaid and highlight coexist)
+  options: zodSchema,                               // validates the deck frontmatter `<name>:`
+  themeSchema: { key: "diagram", schema },          // validates the theme's `<key>:`
+  assets: { css: ["/abs/diagram.css"] },            // goes into the plugin layer
+  themeCss: (themeSection) => "...",                // goes into the theme layer (CSS derived from the theme)
+  client: "/abs/dist/client.js",                    // browser module
+});
+```
+
+- **Enabling**: the CLI enables the built-ins (math, highlight, diagram, mermaid) by default. A deck adds plugins with `plugins: [name | ./path.mjs]` and disables them with `<name>: false`. Local plugins are paths relative to the deck (dev picks up changes)
+- If a client adds elements with `data-step` in measure, the renderer re-applies the step state after mount and after measure
+- **ctx**: `options` / `theme` (validated), `state` (scratch space per compile and per plugin), `deck` (meta, slide, section, outline), `report()` (diagnostics), `addFile()` (add to the watched files), `asset(file)` (register a file to serve to the browser and get a page-relative URL: `/@asset/…` in dev / export, copied into `assets/…` by build; **only files asked for** are served or copied), `toHast(children)` (convert children including templates, styles and other plugins)
+- **Owning node types**: keys are mdast node types. Only `code` can be owned per language with `code:<lang>`, which takes precedence over a plugin owning `code` (conflicts are detected by exact key)
+- The subtree of an owned node is left to the plugin (core does not process its contents). Transforms run sequentially in source order. An exception gives a `plugin-error` diagnostic + the default conversion
+- **Conflicts**: two plugins owning the same node type or directive name is an error (no last-one-wins). Slot names and reserved names (`slide`, `notes`, `include`, `box`, `cols`, `steps`, etc.) cannot be directive names
+- Validation failure gives a warning + the schema defaults (`safeParse({})`). Any schema with `safeParse` works, not only zod
+
+```ts
+// client.ts — a self-contained ES module (type-only imports). tsc's output is served as is
+export default {
+  selector: "pre.shiki",
+  async mount(el, ctx) {},     // after fonts and images, before fit (build DOM)
+  async measure(el, ctx) {},   // after fit. Its promise is part of the ready condition
+} satisfies ClientDefinition<HTMLElement>;
+```
+
+- Serving: dev / export `import()` `/@plugin/<name>/client.js`. Build embeds the source in the page config and `import()`s it from a blob URL (imports from `file://` are blocked by CORS)
+- ctx: `slide`, `mode`, `warn(code, message)` (ready's warnings → warning overlay, export output). Exceptions in hooks become `plugin-client` warnings; rendering does not stop
+
+Built-in:
+
+- **plugin-math**: remark-math + KaTeX (`renderToString` called directly, CSS of the same version). `math: { macros }`. `\gdef` is shared within the deck
+- **plugin-highlight**: highlighting at build time with Shiki (css-variables theme). Colors are `--shiki-token-*` on the `.shiki` element, with defaults derived from theme tokens (`--color-accent` etc.); the theme's `highlight: { tokens: { keyword: ... } }` overrides them. Unknown languages are plain + info. The client warns about wrapped lines with `code-wrap`
+- **plugin-mermaid**: owns ` ```mermaid ` through `code:mermaid`. The transform outputs `div.mermaid[data-lib][data-config] > pre.mermaid-source`, and the client's `mount` (before fit) replaces it with SVG. The library (`mermaid.min.js`, a single ≈5 MB file) is copied into `vendor/` at build time (the `mermaid` package is a devDependency, for install size), served with `ctx.asset`, and loaded by the client as a classic script (works in a `file://` build too). Decks without mermaid blocks neither load nor copy it. Diagrams render one at a time (`mermaid.render` uses global configuration and a temporary DOM). Syntax errors and load failures keep the source and warn with `mermaid-error` / `mermaid-load`
+  - Size: Mermaid draws at 16px, and the `div.mermaid-svg` wrapping the SVG gets a width of `viewBox width / 16 × scale` **em** (set outside because the SVG itself has `font-size:16px`). Text in the diagram becomes `scale` times the surrounding text (default 0.7) and shrinks with the text when the slot fits. A diagram capped by `max-width: 100%` does not get smaller with fit
+  - Colors: the theme section `mermaid: { theme: base, scale, variables }`. The default variables for `base` are theme tokens (`var(--color-accent)`, `color-mix()` etc.), which the client resolves to `#rrggbb` at the diagram's position (so per-slide token overrides apply). The font is the element's computed `font-family` (labels are drawn after the font loads)
+- Directive name conflicts are errors
+- The API (§7.1) is **still provisional** as of M8 (the four built-ins exercise every extension point; M8 added `code:<lang>` and `ctx.asset`). It will not be frozen until an external plugin has been written
+
+### 7.2 Diagram templates (plugin-diagram)
+
+```markdown
+:::diagram{type=process steps}
+- Collect
+  gather the logs
+- Analyze
+- Report
+:::
+
+:::diagram{type=matrix x="Impact →" y="Effort →"}
+- Later
+- Plan it
+- On the side
+- Now
+:::
+```
+
+- One directive, `:::diagram`; the type is chosen with `type=` (a name per type would make unknown types unknown-directives and use up reserved names)
+- Structure (DOM, layout attributes, connector edges) belongs to the plugin; looks to the theme
+- Input is a bullet list: each top-level item is a node. The first line of its first paragraph (up to a soft / hard break) is the label; the remaining lines, following paragraphs and nested lists are the body (in hierarchy, nested lists are child nodes). Non-list blocks are ignored with a warning (`diagram-content`). Item attributes `- item {.x}` go on the node element
+- Nodes are HTML. Diagrams are part of the slot's flow (cycle also has its height in em), and the slot's fit shrinks the whole diagram uniformly (**font sizes inside a diagram stay consistent by construction**; no per-node fit). Fit (`scrollWidth`) also shrinks diagrams that overflow horizontally
+- Connectors are drawn as an SVG overlay in the client's `measure` (after fit). The transform passes the edges as `data-edges="0>1 1>2"` and the routing as `data-route` (`straight` = the line between centers, clipped by both node rectangles / `elbow` = down → across → down); the client does not know the type. Coordinates are logical px: `getBoundingClientRect` relative to `.dg`, divided by the stage scale (works with nesting and `translate`, and survives scaling and cloning). An edge's `<g>` takes the larger `data-step` of its two end nodes (or their containers), appearing together with the later one
+- Common attributes: `type`, `variant` (only emitted as `data-variant`, for themes), `steps`, `id`, `class`. Attributes not belonging to the type warn (`diagram-attr`)
+
+| Type | Attributes | Structure |
+|---|---|---|
+| `process` | `dir=row\|column` | one flex row, adjacent nodes joined by arrows |
+| `cards` | `cols` (default: one row for up to 4, otherwise more rows, evenly) | grid |
+| `matrix` | `cols` (default ⌈√n⌉), `x` / `y` (axis labels; y reads bottom to top) | grid; nodes in row-major order (from the top left) |
+| `cycle` | — | clockwise from the top on an ellipse (CSS `cos()` / `sin()`, the node's `--dg-i`). With 3 or more, an edge from last to first |
+| `hierarchy` | — | nested list = tree (several top-level items = forest). Nested flex `.dg-subtree > .dg-node + .dg-children`, elbow lines (no arrows). `data-index` is pre-order, `data-level` is depth, colors per depth. `steps` per top-level branch (`data-step` on `.dg-subtree`) |
+
+- DOM contract: `.dg.dg-<type>[data-variant][data-edges][data-route]` (`--dg-count` / `--dg-cols` / `--dg-rows` etc. in `style`), `.dg-node[data-index][data-level][data-palette][data-step]`, `.dg-label`, `.dg-body`, `.dg-axis.dg-axis-x|y`, `.dg-subtree` / `.dg-children`, `svg.dg-connectors > g.dg-edge > path.dg-connector + path.dg-arrowhead`
+- Colors: `--dg-color` (main color), `--dg-palette-N` (a node's `data-palette` = index (depth - 1 in hierarchy) mod palette length + 1, resolved to `--dg-node-color`), `--dg-connector-color`. Declared on the `.dg` element (so per-slide token overrides apply). The theme's `diagram: { color, palette: [...] }` overrides them (themeCss emits the rules for 7 or more colors)
+- Unknown types, a missing type or no items render as a plain bullet list (`div.d-diagram`) with a warning (`diagram-type`). `steps` still works
+- Future types: timeline, funnel, pyramid, venn, radial
+
+---
+
+## 8. Export
+
+| Command | Chromium | Contents |
+|---|---|---|
+| `slider dev deck.md` | not needed | local server; preview and present in your usual browser |
+| `slider build deck.md -o dist/` | not needed (needed for `--bake-fit`) | static HTML (CSS and renderer inlined, assets copied with relative paths; `--bake-fit` embeds the fit results) |
+| `slider export deck.md --pdf` | needed | `page.pdf()` (vector text, links kept) |
+| `slider export deck.md --png` | needed | `page.screenshot()`, `--scale` sets `deviceScaleFactor` |
+| `slider export deck.md --pptx` | needed | PNGs placed full-page with pptxgenjs + speaker notes |
+| `slider doctor deck.md` | needed (not with `--no-render`) | checks (§8.3) |
+| `slider styleguide [theme]` | not needed | writes a theme's style guide deck (§3.4) |
+| `slider init [dir]` | not needed | scaffold for a deck project (§8.4) |
+| `slider setup` | (installs it) | downloads Chromium for export (runs the bundled Playwright's installer; §8.5) |
+
+- Common options: `--steps=final|all` (§2.6), `--browser=chrome` (use an installed Chrome)
+- Export opens `?mode=export` through **the same serving code as dev** and waits for `window.__sliderReady`
+- One browser and page are reused, switching with the renderer API (`goto(slide, step)`)
+- PDF: `printBackground: true`, `preferCSSPageSize: true`, `@page { size: 1920px 1080px; margin: 0 }`, `emulateMedia({ media: 'screen' })`
+- Writes `fit-report.json` for comparing with the preview
+- **PPTX**: the same images as PNG (`--scale`; one per step with `--steps=all`), one per slide, full-page. Pages are 7.5in high with the deck's aspect ratio (16:9 → 13.333in wide). Notes: `SlideOutput.notes` (HTML) turned into text (paragraph = line, lists as `•` + indent, math as `$TeX$` from KaTeX's annotation) in each slide's speaker notes (per-step slides share the same notes). With `--pptx` alone no PNG files are written
+- **`--bake-fit`** (build): opens the same page as export in headless Chromium and embeds the fit results of `ready()` in the page config as `RendererConfig.fit` (`"<data-index>/<slot>"` → scale, after fit-group). The renderer applies those values and **does not search** (it still checks for overflow and warns). Scales then do not change with the font or engine differences of whatever opens the file
+
+### 8.1 Avoiding drift
+
+| Cause | Countermeasure |
+|---|---|
+| engine differences | the preview assumes Chromium; warns on other engines |
+| system fonts | woff2 bundled with the theme, no `local()`, fallbacks only to bundled fonts |
+| fonts not loaded | `fonts.ready` + `fonts.check()`; export fails otherwise |
+| synthesized bold / italic | `font-synthesis: none`, bundle the needed weights |
+| viewport dependence | fixed logical size + scale |
+| image paths and loading | the same serving code, remote images cached, wait for `decode()`, dimensions required, no lazy loading |
+| measuring hidden slides | measure in a `visibility:hidden` area |
+| measurement noise | quantized fit scales, tolerance |
+| OS differences | rarely an issue on a single macOS machine; pin with Docker once it runs in CI |
+
+`slider doctor` checks fonts, image paths and so on (§8.3).
+
+### 8.2 Serving and the dev server
+
+Dev and export serve with the same `serveDeck` (`packages/cli/src/server.ts`); build writes the same `renderPage` statically.
+
+| Path | Contents |
+|---|---|
+| `/` | the deck page (`renderPage`) |
+| `/@deck.css` / `/@deck.json` | deck CSS / compile result (everything but html and css: slides, diagnostics, files, assets) |
+| `/@renderer/*` | the renderer bundle |
+| `/@asset/<dir hash>/<file>` | assets from themes and libraries (fonts, images in CSS) |
+| `/@plugin/<name>/client.js` | a plugin's client module |
+| `/@deck/<relative path>` | files under the deck directory (images) |
+| `/@events` | dev only. SSE: `hello` (on connect, build ID), `build` (JSON: `id`, `changed`, `error`, `ms`), `reload` |
+| `/@app/` | dev only. The GUI editor (the built dist of `@slider/app`) |
+| `/@files` | dev only. The deck's dependency files the GUI can edit |
+| `/@file?path=` | dev only. GET returns `{ text, version }`; PUT writes (409 + the disk contents if `x-slider-base` differs from the current version) |
+
+- **Watched files are the compile result's `files`** (deck, theme.yaml, theme CSS, referenced images, plugin CSS and clients, local plugins, files added with `ctx.addFile`; missing referenced images too; nothing under node_modules). The **parent directory of each file is watched at depth 0 and filtered by path** (robust against editors that save by rename and images created later). Changes are debounced by 60ms → recompile → `reload`
+- Live reload is a **full reload** for now. The current slide is kept in `#n`. On reconnect, a different build ID in `hello` triggers a reload (for server restarts)
+- If compilation throws, an error page is served, and the next build reloads automatically
+- **Dev uses `sourceLines: true`**: slides and block elements get `data-src="<path relative to the deck dir>:<line>"` (for the GUI's source jump; not in exports). Plugin output gets it on its top-level elements
+- **Dev uses `includeHidden: true`**. Hidden slides are navigable and drawn hatched and translucent. Page numbers (`slide.number` / `slide.total`) do not count hidden slides, so they match the export
+- **Warning overlay**: shows `dev.diagnostics` from the page config (`#slider-config`, compile diagnostics) and the warnings of `ready()` (render warnings) as a pill + panel at the bottom left. It lives in a shadow DOM, so theme CSS does not affect it, and it is not in exports. Clicking a row goes to that slide; `w` toggles it. It opens automatically on errors
+- **`slider build`**: **inlines** the CSS and renderer into the page (module scripts cannot load from `file://`) and copies referenced assets into `assets/` and `deck/` with relative URLs. Works when `index.html` is opened directly and when the directory is hosted
+
+### 8.3 doctor
+
+`slider doctor deck.md`: **the same diagnostics** as dev's problem panel (compile diagnostics + `ready()` warnings of the same page as export), plus checks that are too slow or noisy for every build. Exits with 1 on errors (compile errors, `font-not-loaded`).
+
+| code | Contents |
+|---|---|
+| `font-glyph-missing` | characters in use that no **bundled** font of their font-family (including bundled fallback fonts) has a glyph for (drawn with system fonts). Collects "character × font-family" from the page and looks up the cmap of the `@font-face` src files in the deck CSS with fontkit |
+| `remote-image` | `http(s)` images (fetched on every render) |
+| `unused-component` | components in the deck's `components/` that are never called (info) |
+| `unused-file` | images in the same directories as the deck's images that are not used (info; the deck dir itself is skipped because outputs live there) |
+
+- Why the glyph check does not compare renderings in the page ("font, monospace" vs "monospace"): per-character system fallback depends on the first font, so even a missing character can get different fonts in the two (confirmed with emoji)
+- Reference checks (undefined `[text][id]` = `undefined-reference`, unused definitions = `unused-definition` (info)) are compile diagnostics (also in dev's panel). Reference definitions apply to the whole deck, as in Markdown (core takes them out of the flow and passes them to every slot)
+
+### 8.4 init (scaffold)
+
+`slider init [dir]`: creates a deck project. The templates are real files in `packages/cli/templates/` (`%%NAME%%` is replaced; a marker that does not clash with the deck's `{{var}}`).
+
+| Output | Contents |
+|---|---|
+| `slides.md` (`--deck`) | frontmatter (title, author, date, theme, an insert rule for the table of contents) + samples of title / section / content / two-col / steps / diagram / statement |
+| `Makefile` | `dev` `edit` `pdf` `png` `pptx` `html` `html-baked` `all` `doctor` `styleguide` `clean` `help`. `SLIDER` is `node_modules/.bin/slider`, then PATH. `DECK` `OUT` `DIST` `PORT` `SCALE` `STEPS` `THEME` can be overridden |
+| `.gitignore` | `out/` `dist/` `styleguide.md` (named `gitignore` in the templates, because npm leaves `.gitignore` out of packages) |
+| `components/quote.md`, `images/` | an example component, a place for images |
+| `.agents/skills/slider-deck/`, `AGENTS.md`, `CLAUDE.md`, `.claude/skills/slider-deck` | for AI agents (left out with `--no-ai`). The skill itself lives in the agent-neutral `.agents/skills/`, and `AGENTS.md` tells agents to read it (an existing `AGENTS.md` gets a marked section appended once). For Claude Code there are only thin adapters: `CLAUDE.md` (`@AGENTS.md`; an existing one is left alone) and a symlink in `.claude/skills/` (a copy if symlinks cannot be made) |
+| `themes/<name>/` (when `--theme` is not a built-in name) | a copy of minimal (`name:` rewritten; fonts resolve from the built-in theme, §3.3) |
+| `plugins/badge.mjs` / `.css` (`--plugin`) | an example deck-local plugin (text directive, options validation, plugin-layer CSS) |
+
+- Existing files are not overwritten (shown as `exists` and skipped); `--force` overwrites
+- Theme names must not be paths (`[\w-][\w.-]*`)
+- Why a Makefile is the build entry point: a deck project is not necessarily a Node project (no reliance on `package.json` scripts). make is everywhere, and `make help` lists the targets
+
+### 8.5 Published package
+
+Published to npm as **one package, `slider-cli`** (command `slider`, MIT). Every workspace package stays `private`. Procedure: [releasing.md](releasing.md); options considered: [distribution.md](distribution.md).
+
+- `scripts/pack.mjs` assembles `release/<name>/`: the root is the CLI (the `files` of `packages/cli`), and the other internal packages are bundled as they are in `node_modules/@slider/*` (`bundleDependencies`; npm does not bundle them unless they are also in `dependencies`, so they are listed in both). The internal packages' third-party dependencies are hoisted into the package's `dependencies` (pack stops if ranges disagree). The dependencies of the browser-bundled `app` / `renderer` are not included
+- **Asset resolution**: the CLI's lookups are collected in `cli/src/paths.ts` (`builtinThemes` / `rendererPath` / `appDir` / `templatesDir` / `packageInfo`). `@slider/*` are found by package name and the CLI's own files relative to `dist/`, so the same code runs in the workspace (pnpm links) and the published package (bundled). Each plugin and core finds its own assets relative to `import.meta.url` (works as long as the package shape is kept)
+- **Public API**: the package's `exports["."]` is `api.js` (`export * from "@slider/core"`). With slider installed in a deck, deck-local plugins can import `definePlugin` / `stepOf` / types
+- **Version**: only the `version` of `packages/cli/package.json`, printed by `slider --version`. `scripts/version.mjs` turns the CHANGELOG's Unreleased into a version section
+- **Chromium**: not in the package. `slider setup` runs the bundled Playwright's installer (`playwright/cli.js install chromium`). When the browser cannot start, `BrowserMissingError` (`cli/src/browser.ts`) points to `slider setup` / `--browser chrome` and exits with 1 (no stack trace)
+
+---
+
+## 9. GUI (app)
+
+`slider dev deck.md --edit` (or `/@app/` on the dev server). The dev server serves the static build of `packages/app` (Vite + Preact + CodeMirror 6); Vite is not used at run time.
+
+- **The preview is the deck page itself**: an iframe on the right loads `/?embed=app` (one rendering path). With `embed=app` the renderer does not show the warning overlay, live-reload itself or sync windows (the editor controls those)
+  - Each rebuild (SSE `build`) reloads with **double buffering**: a new iframe loads invisibly and replaces the old one when `slider.ready` resolves (no flicker). The position (slide, step) carries over
+- **Saving writes files through the server** (`PUT /@file`). Writes go through the same path as an external editor: watcher → recompile → `build` / `reload` (there is no path that compiles the unsaved buffer directly)
+  - Autosave (on by default, 350ms after typing stops); `⌘S` saves immediately. With autosave off, `⌘S` / the save button save
+  - Optimistic locking: each file remembers its on-disk version (SHA-1 of the contents) and sends it on save; the server answers 409 on mismatch
+  - **Changes from an external editor**: open files listed in `build.changed` are re-fetched. Without unsaved edits the buffer is updated (as a single-range replacement, keeping the cursor and undo); with unsaved edits the file becomes "conflicted" and a banner offers "load from disk / overwrite with the editor's contents" (no autosave until chosen)
+  - Only **the deck's dependency files (`files`) under the deck dir and local theme dirs, of type md / yaml / css etc.** can be written. Not built-in themes, built-in components or plugins. A Host header other than localhost / the bind host gets 403 (against DNS rebinding; cross-origin PUTs are stopped by the CORS preflight)
+- **Source jump** (`data-src`, §8.2)
+  - Clicking the preview → the file and line of the nearest `[data-src]` (opening a tab for another file)
+  - Moving the cursor → `goto(…, last step)` to the slide of the element with the largest `data-src` line ≤ the cursor line in that file. On the same line, the later one in document order (the section slide itself rather than a table of contents inserted before it)
+  - When keys in the preview change the slide, the cursor moves if that slide's source is the open file (tabs are not switched)
+- **The problem panel and the editor's diagnostics are the same list**: compile diagnostics (`diagnostics` of `/@deck.json`) + render warnings (the preview's `ready()`; the line is the slide's source). Shown as CodeMirror lint markers; clicking a panel row goes to the file and line and to the slide
+- **Completion** (minimal, from the compile result's `vocabulary`): directive names after `::` / `:::` at the start of a line (reserved, plugins, components; `:::` also offers the slot names of the slide's layout), attribute names and values inside `{` (`::slide`'s layout / params / tokens, plugins' `attributes`, components' params, files for `::include{src=}`), paragraph styles after ` {.`, character styles after ` :x`
+- Editor display: frontmatter in the meta color; directives, attribute blocks and `{{variables}}` highlighted; a band on `---` slide separator lines
+- Parsing **stays on the dev server** (no Web Worker): recompiling the demo (19 slides) takes 15–35ms, and most of the ≈580ms from keystroke to preview swap is the autosave delay (350ms) and repainting the page
+- Presenter view: a separate window synced over BroadcastChannel (current and next slide, notes, timer). Can be opened from the GUI toolbar
+  - **Implemented in the renderer in M5** (not waiting for the GUI): `p` in the presentation opens `?mode=presenter` in a new window. Same page, same renderer: the stage goes into a frame on the left; on the right a preview of the "next position" (the next step of the same slide or step 0 of the next slide; a clone of the rendered slide) and the notes (`+` / `-` for font size, localStorage); at the bottom the slide number, step, elapsed time (click to pause, `r` to reset, kept across live reloads in sessionStorage) and a clock
+  - Dev's live reload also works in the presenter view (without the warning overlay)
+- Not implemented: dragging and resizing boxes (placement is hard to decide without seeing the empty space, so the GUI is the main path for it)
+  - Free movement + smart guides (snap to other elements' edges and centers, slot edges, grid lines)
+  - Written back in logical px, rounded to 8px. Grid-placed boxes write back `col` / `row`
+  - `wrap` boxes snap to the left / right edge; only `y` is free
+  - Inside flow containers, dragging = reordering (swapping source order)
+- Future: completion from the zod schemas (plugin options, themes), incremental rendering
+- If it ever becomes a desktop app: Electron (to stay on Chromium; Tauri renders with WebKit and differs)
+
+---
+
+## 10. Tech stack
+
+| Purpose | Choice |
+|---|---|
+| Language | TypeScript |
+| Runtime | Node.js LTS |
+| Package management | pnpm workspaces |
+| Build, dev server | Vite |
+| Markdown | unified, remark-parse, remark-gfm, remark-frontmatter, remark-directive, remark-math, remark-rehype |
+| YAML / schema | yaml, zod |
+| Math | KaTeX |
+| Highlighting | Shiki |
+| Headless browser | Playwright (Chromium) |
+| PPTX | pptxgenjs |
+| File watching | chokidar |
+| Diagrams (text notation) | Mermaid (UMD bundle in the browser) |
+| Font checks | fontkit |
+| CLI | commander or citty |
+| Editor (GUI) | CodeMirror 6 + Preact |
+| Tests | Vitest + Playwright (visual regression) |
+
+### 10.1 Repository layout
+
+```
+slider/
+  package.json
+  pnpm-workspace.yaml
+  tsconfig.base.json
+  packages/
+    core/              # parse → AST → deck context → components → hast (no DOM)
+    renderer/          # DOM, fit, steps, scale, ready (browser bundle)
+    cli/               # dev / build / export / doctor / styleguide / init / setup (templates/ holds the scaffold and the AI skill)
+    app/               # GUI editor (Preact + CodeMirror, served by the dev server at /@app/)
+    plugin-math/       # @slider/plugin-math (KaTeX)
+    plugin-highlight/  # @slider/plugin-highlight (Shiki)
+    plugin-diagram/
+    plugin-mermaid/    # @slider/plugin-mermaid (Mermaid rendered in the browser)
+  themes/
+    minimal/           # built-in theme (workspace package @slider/theme-minimal)
+  examples/
+    demo.md            # golden deck with math, Japanese text, fit, images and diagrams
+  scripts/             # pack.mjs / smoke.mjs / version.mjs (release)
+  README.md / README.ja.md / HACKING.md / CHANGELOG.md / LICENSE
+  docs/                # design.md, themes.md, plugins.md, distribution.md, releasing.md
+```
+
+---
+
+## 11. Milestones
+
+1. **M1 Minimal pipeline**: core (parsing, slide splitting, slots) + renderer (scale, fit, ready) + minimal theme + `slider export --pdf --png`
+2. **M2 dev and preview**: `slider dev`, live reload, warning overlay
+3. **M3 Plugin API**: math and highlight as plugins
+4. **M4 Reuse**: include, deck context, components, insert, agenda
+5. **M5 Steps and presenter view**
+6. **M6 Diagram templates**: process / cards / matrix / cycle / hierarchy (done)
+7. **M7 GUI editor**: CodeMirror, source jump, completion (done)
+8. **M8** Mermaid, PPTX, `--bake-fit`, `doctor`, theme style guide (done)
+
+---
+
+## 12. Open questions
+
+- The exact specification of the paragraph attribute syntax `{.lead}` (how far the remark plugin goes)
+- How `reserve` combines when several boxes reserve the same side
+- Theme search path (besides the deck-local `./themes/` and built-ins, a `~/.slider/themes`?)
+- Types for component params (string only as of M4)
+- A general block container (a component needs `:::box` to output a styled frame, but it is not implemented and gives an unknown-directive warning; to be designed together with placement, §2.4)
+- A fit strategy for tables
