@@ -276,3 +276,19 @@ describe("master elements", () => {
     expect(d.html).toContain(">2 / 2</div>");
   });
 });
+
+describe("installed fonts", () => {
+  it("passes fonts: - { system } to the renderer instead of bundling them", async () => {
+    const { mkdtempSync, writeFileSync, mkdirSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { renderPage } = await import("./page.js");
+    const dir = mkdtempSync(path.join(tmpdir(), "slider-sysfont-"));
+    mkdirSync(path.join(dir, "themes", "s"), { recursive: true });
+    writeFileSync(path.join(dir, "themes", "s", "theme.yaml"), 'name: s\nfonts:\n  - { system: "Hiragino Sans" }\ntokens:\n  font-sans: "\'Hiragino Sans\', sans-serif"\n');
+    const d = await compileDeck({ file: path.join(dir, "deck.md"), source: "---\ntheme: s\n---\n\n# T\n", builtinThemes });
+    expect(d.diagnostics.filter((x) => x.severity === "error")).toEqual([]);
+    expect(d.systemFonts).toEqual(["Hiragino Sans"]);
+    expect(d.css).not.toContain("@font-face");
+    expect(renderPage(d, { rendererUrl: "/r.js" })).toContain('"systemFonts":["Hiragino Sans"]');
+  });
+});

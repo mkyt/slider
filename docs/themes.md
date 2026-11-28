@@ -51,6 +51,8 @@ fonts:
   # or font files directly
   - { family: "My Sans", src: ./fonts/MySans-Regular.woff2, weight: 400 }
   - { family: "My Sans", src: ./fonts/MySans-Bold.woff2, weight: 700 }
+  # or a font installed on the machine, by family name (not bundled; see Fonts below)
+  - { system: "Hiragino Sans" }
 
 tokens:                 # become CSS custom properties (--color-accent etc.)
   font-sans: "'Noto Sans JP Variable', sans-serif"
@@ -271,6 +273,16 @@ Notes:
 ### Fonts
 
 - To keep exports consistent, **bundle every glyph you use** (`local()` is stripped). Characters drawn with system fonts are reported by `slider doctor` (`font-glyph-missing`) and the render warning `font-not-bundled`
+- To use a font installed on the machine instead (a theme ported from Marp that names an OS font), declare it by family name and use the name in the tokens:
+
+  ```yaml
+  fonts:
+    - { system: "Hiragino UD Sans Rd StdN" }
+  tokens:
+    font-sans: "'Hiragino UD Sans Rd StdN', 'Noto Sans JP Variable', sans-serif"
+  ```
+
+  Nothing is bundled and the OS picks the weights. On a machine without the font, the preview, `slider doctor` and export report `font-system-missing`. Exports then depend on the machine: PDF and PNG keep what was drawn, but a `slider build` page needs the font on the viewer's machine, and `font-glyph-missing` cannot check installed fonts
 - Bundle bold / italic weights (`font-synthesis: none`)
 - For Japanese (and other CJK) text, list a bundled CJK font after the Latin font (see `font-mono` above)
 

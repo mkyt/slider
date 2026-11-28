@@ -22,6 +22,8 @@ export interface RendererConfig {
   lang: string;
   /** Plugin client modules (url, or inline source in a static build) */
   plugins?: { name: string; url?: string; source?: string }[];
+  /** Installed font families the theme declares (`fonts: - { system: … }`): checked, not bundled */
+  systemFonts?: string[];
   /** Baked fit scales (`slider build --bake-fit`): "<slide data-index>/<slot>" → scale */
   fit?: Record<string, number>;
   /** Present only when served by `slider dev` */
@@ -356,7 +358,24 @@ function firstFamily(fontFamily: string): string | undefined {
  * Make sure every (family, weight, style) actually used is loaded for the characters it renders.
  * `document.fonts.ready` alone is not enough with unicode-range subsets.
  */
-async function loadUsedFonts(root: HTMLElement, warnings: RenderWarning[]) {
+/**
+ * Whether an installed font family is available: text drawn with `"family", <generic>` differs from
+ * `<generic>` for at least one generic family (a missing family falls back to the generic one).
+ */
+function isFontInstalled(family: string): boolean {
+  const ctx = document.createElement("canvas").getContext("2d");
+  if (!ctx) return true;
+  const sample = "mmmmmmmmmmlli WW 0123 あア漢字";
+  for (const generic of ["monospace", "serif", "sans-serif"]) {
+    ctx.font = `72px ${generic}`;
+    const base = ctx.measureText(sample).width;
+    ctx.font = `72px ${JSON.stringify(family)}, ${generic}`;
+    if (ctx.measureText(sample).width !== base) return true;
+  }
+  return false;
+}
+
+async function loadUsedFonts(root: HTMLElement, warnings: RenderWarning[], systemFonts: string[] = []) {
   await document.fonts.ready;
   const used = new Map<string, { family: string; chars: Set<string>; slide: number }>();
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -379,12 +398,23 @@ async function loadUsedFonts(root: HTMLElement, warnings: RenderWarning[]) {
 
   const bundled = new Set<string>();
   document.fonts.forEach((f) => bundled.add(f.family.replace(/^['"]|['"]$/g, "")));
+  const system = new Set(systemFonts);
+  const checked = new Set<string>();
 
   await Promise.all(
     [...used].map(async ([font, { family, chars, slide }]) => {
       if (GENERIC.has(family)) return;
+      if (system.has(family)) {
+        if (!checked.has(family)) {
+          checked.add(family);
+          if (!isFontInstalled(family)) {
+            warnings.push({ code: "font-system-missing", message: `font "${family}" (fonts: system) is not installed on this machine; a fallback font is used`, slide });
+          }
+        }
+        return;
+      }
       if (!bundled.has(family)) {
-        warnings.push({ code: "font-not-bundled", message: `font "${family}" is not bundled (system font fallback)`, slide });
+        warnings.push({ code: "font-not-bundled", message: `font "${family}" is not bundled (system font fallback); bundle it, or declare an installed font in the theme with \`fonts: - { system: "${family}" }\``, slide });
         return;
       }
       const text = [...chars].join("");
@@ -669,7 +699,7 @@ function start(): SliderApi {
   const ready = (async (): Promise<ReadyResult> => {
     const warnings: RenderWarning[] = [];
     const clients = loadClients(config, warnings);
-    await loadUsedFonts(stage, warnings);
+    await loadUsedFonts(stage, warnings, config.systemFonts ?? []);
     await decodeAllImages(stage, warnings);
     // mount after fonts (clients may measure text, e.g. diagram layout); before fit
     // clients may add data-step elements (e.g. diagram connectors): re-apply the step state

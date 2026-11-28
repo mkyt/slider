@@ -101,6 +101,8 @@ export interface CompiledDeck {
   assets: AssetMap;
   /** Enabled plugins, in order; `client` is the absolute path of the browser module. */
   plugins: { name: string; client?: string }[];
+  /** Installed (not bundled) font families the theme declares with `fonts: - { system: … }` */
+  systemFonts: string[];
   /** Local source files the output depends on, outside node_modules (watch list for dev). */
   files: string[];
   diagnostics: Diagnostic[];
@@ -127,6 +129,8 @@ export interface RendererConfig {
   lang: string;
   /** Plugin client modules: loaded from `url`, or from inline `source` (static build). */
   plugins?: { name: string; url?: string; source?: string }[];
+  /** Installed font families the theme declares (`fonts: - { system: … }`): checked, not bundled */
+  systemFonts?: string[];
   /**
    * Fit scales computed ahead of time (`slider build --bake-fit`): `"<slide data-index>/<slot>"` →
    * scale. The renderer applies them instead of searching (design §6.1).

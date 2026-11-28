@@ -58,6 +58,11 @@ export const FontSchema = z.union([
   }).strict(),
   /** A stylesheet containing @font-face rules (e.g. a fontsource package). Relative urls are served as assets. */
   z.object({ css: z.string() }).strict(),
+  /**
+   * A font installed on the machine, by family name (design §3.3): not bundled, so exports depend on
+   * the machine. The renderer reports `font-system-missing` when it is not installed.
+   */
+  z.object({ system: z.string().min(1) }).strict(),
 ]);
 
 export const MasterElementSchema = z
@@ -302,6 +307,8 @@ function cssIdent(name: string): string {
 export interface ThemeCssResult {
   fontFaces: string;
   layer: string;
+  /** Family names of `fonts: - { system: … }` (installed fonts, not bundled) */
+  systemFonts: string[];
 }
 
 const require = createRequire(import.meta.url);
@@ -326,8 +333,13 @@ export function themeToCss(
 ): ThemeCssResult {
   const { theme, dir } = loaded;
   const fontFaces: string[] = [];
+  const systemFonts: string[] = [];
 
   for (const font of theme.fonts) {
+    if ("system" in font) {
+      systemFonts.push(font.system);
+      continue;
+    }
     if ("css" in font) {
       let file: string;
       try {
@@ -391,6 +403,6 @@ export function themeToCss(
     else diagnostics.push({ severity: "warning", code: "theme-css-missing", message: `theme css not found: ${theme.css}`, source: { file: loaded.file } });
   }
 
-  return { fontFaces: fontFaces.join("\n"), layer: out };
+  return { fontFaces: fontFaces.join("\n"), layer: out, systemFonts };
 }
 

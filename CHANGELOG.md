@@ -25,6 +25,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 - **Placed slots in themes**: a slot spec takes `x y w h anchor frame` (logical px, as for boxes) to sit anywhere on the slide instead of in grid cells, e.g. a title in a header band of fixed height: `title: { frame: slide, x: 0, y: 0, h: 120 }`
 - **Master elements**: `class` adds class names (style one footer part without `:nth-child`), and `content` on a `page-number` sets its format (`"{{slide.number}} / {{slide.total}}"`)
 - **Section levels**: `::slide{section="Depression" level=2}` (or `layout=section level=2`) starts a section inside the previous chapter. `outline.sections` / `{{section}}` get `level` and `parent`, `number` counts within the parent, and `state` gets `ancestor` for the chapter that encloses the current section. The built-in `::agenda` puts `data-level` on each item; `minimal` indents level 2 and 3 and keeps the enclosing chapter dark
+- **Installed fonts by name**: `fonts: - { system: "Hiragino UD Sans Rd StdN" }` in theme.yaml uses a font of the machine without bundling it (no absolute paths to font files). The preview, `slider doctor` and export warn `font-system-missing` when the font is not installed; `font-not-bundled` now suggests this form
 
 ### Fixed
 

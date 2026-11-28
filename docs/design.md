@@ -306,6 +306,8 @@ fonts:
   # or CSS containing @font-face (fontsource etc.; relative urls are served as assets, local() is stripped)
   # package names resolve from the theme dir, then from the built-in themes' dirs (so local themes can use bundled fonts)
   - { css: "@fontsource-variable/noto-sans-jp/wght.css" }
+  # or a font installed on the machine, by family name (not bundled; checked by the renderer)
+  - { system: "Hiragino UD Sans Rd StdN" }
 tokens:
   font-sans: "Noto Sans JP, sans-serif"
   color-fg: "#1a1a1a"
@@ -345,6 +347,10 @@ diagram: { palette: [...] }
 highlight: { tokens: { keyword: var(--color-accent) } }
 ```
 
+- **Installed fonts**: `fonts: - { system: "<family>" }` declares a font of the machine by its family name. Nothing is bundled (no `@font-face`); the tokens use the family as usual and the OS picks the weights. The renderer checks that the family is installed (text drawn with `"<family>", <generic>` must differ from `<generic>` for one of monospace / serif / sans-serif) and otherwise gives the render warning `font-system-missing` (dev panel, `doctor`, export log). Declared families are exempt from `font-not-bundled`, whose message now points to this form
+  - Why: themes ported from Marp often name a font of the OS (ヒラギノUD丸ゴ). Bundling it took an absolute path to the font file in theme.yaml (works, but the theme does not move to another machine, and the file may not be licensed for distribution), and a font named only in CSS gave `font-not-bundled` with no way to say it is intended
+  - Trade-off: exports depend on the machine's fonts (§8.1). PDF / PNG / PPTX embed or rasterize what was drawn; a `slider build` page needs the font on the viewer's machine. The glyph check (`font-glyph-missing`) reads font files, so it does not cover installed fonts
+  - Rejected: `src: local("…")` in `@font-face` (local() matches one face by full or PostScript name, so every weight needs its own entry with names the user has to look up); resolving the family to a file and bundling it (needs a font-name index of the OS; distribution concerns as above)
 - **Master elements** (`master.elements`): `type` (`page-number` / `text`), `frame`, `anchor`, `x` / `y`, `style`, `content` (a template; for `page-number` the default is `{{slide.number}}`, so `"{{slide.number}} / {{slide.total}}"` changes the format) and `class` (extra class names)
   - Why `class`: a footer of several parts (deck title, course, chapter) styled separately needed `.master-el:nth-child(n)`, which breaks when an element is added or removed. Rejected: an `id` (the element is repeated on every slide)
 - `layouts.<name>.css` emits per-layout declarations (e.g. `--size-base: 48px`) on `.slide.layout-<name>`
@@ -699,7 +705,7 @@ Built-in:
 | Cause | Countermeasure |
 |---|---|
 | engine differences | the preview assumes Chromium; warns on other engines |
-| system fonts | woff2 bundled with the theme, no `local()`, fallbacks only to bundled fonts |
+| system fonts | woff2 bundled with the theme, no `local()`, fallbacks only to bundled fonts. An installed font is used only when the theme declares it (`fonts: - { system }`), and then `font-system-missing` reports a machine without it |
 | fonts not loaded | `fonts.ready` + `fonts.check()`; export fails otherwise |
 | synthesized bold / italic | `font-synthesis: none`, bundle the needed weights |
 | viewport dependence | fixed logical size + scale |

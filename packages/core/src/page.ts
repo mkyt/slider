@@ -33,6 +33,7 @@ export function renderPage(deck: CompiledDeck, opts: PageOptions): string {
     );
   }
   if (opts.fit) config.fit = opts.fit;
+  if (deck.systemFonts?.length) config.systemFonts = deck.systemFonts;
   if (opts.devEvents) config.dev = { events: opts.devEvents, diagnostics: deck.diagnostics };
   const title = opts.title ?? (typeof deck.meta.title === "string" ? deck.meta.title : "slider");
   const css = opts.cssUrl

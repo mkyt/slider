@@ -506,7 +506,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     if (a.plugin.client && existsSync(a.plugin.client)) files.add(a.plugin.client);
     if (a.plugin.themeCss) pluginThemeCss += a.plugin.themeCss(a.theme);
   }
-  const themeCss = loaded ? themeToCss(loaded, size, sink, diagnostics, Object.values(opts.builtinThemes ?? {})) : { fontFaces: "", layer: "" };
+  const themeCss = loaded ? themeToCss(loaded, size, sink, diagnostics, Object.values(opts.builtinThemes ?? {})) : { fontFaces: "", layer: "", systemFonts: [] };
   const deckTokens = (meta.tokens as Record<string, string | number> | undefined) ?? {};
   for (const k of Object.keys(deckTokens)) {
     if (!knownTokens.has(k)) diagnostics.push({ severity: "info", code: "unknown-token", message: `deck token "${k}" is not defined by the theme`, source: { file } });
@@ -535,6 +535,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     assets,
     outline: { sections: outline },
     plugins: registry.active.map((a) => ({ name: a.plugin.name, client: a.plugin.client })),
+    systemFonts: themeCss.systemFonts,
     vocabulary: {
       layouts: Object.fromEntries(Object.entries(LAYOUTS).map(([k, v]) => [k, { slots: v.slots, params: v.params }])),
       directives: [...registry.directives].map(([name, r]) => ({
