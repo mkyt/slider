@@ -54,8 +54,10 @@ slider setup        # 書き出し用の Chromium をダウンロード(初回�
 git clone https://github.com/mkyt/slider.git && cd slider
 pnpm install && pnpm build
 pnpm slider setup                         # 書き出し用の Chromium
-cd packages/cli && pnpm link --global     # `slider` を PATH に
+cd packages/cli && pnpm add -g "link:$PWD"  # `slider` を PATH に
 ```
+
+初回は `pnpm setup` で pnpm のグローバル bin を PATH に入れておく(入っていないと `pnpm add -g` が止まる)。`slider` は手元のリポジトリへのリンクなので、`pnpm build` すればすぐ反映される。
 
 `--browser chrome` を付ければ、slider の Chromium の代わりにインストール済みの Chrome で書き出す。配布の検討は [docs/distribution.md](docs/distribution.md)、リリースの手順は [docs/releasing.md](docs/releasing.md)、変更履歴は [CHANGELOG.md](CHANGELOG.md)。
 

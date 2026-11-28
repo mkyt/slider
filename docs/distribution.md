@@ -6,7 +6,7 @@ How slider is made usable outside this repository: the options considered and th
 
 | Stage | Method | When |
 |---|---|---|
-| **0** | Clone the repository, build, and `pnpm link --global` to put `slider` on PATH | development |
+| **0** | Clone the repository, build, and `pnpm add -g "link:$PWD"` (in `packages/cli`) to put `slider` on PATH | development |
 | **1** | **Publish one npm package, `slider-cli`** (the internal workspace packages bundled inside). Deck projects can pin the version in `devDependencies` | now (prepared; see releasing.md) |
 | **2** | A **Docker image** for export (Node + bundled fonts + a fixed Chromium) | once export runs in CI or visual regression tests start |
 
@@ -24,14 +24,15 @@ A single binary (Node SEA / `bun build --compile`) and Homebrew are rejected (se
 
 ## Options
 
-### A. Clone + `pnpm link --global` (stage 0)
+### A. Clone + global link (stage 0)
 
 ```sh
 git clone https://github.com/mkyt/slider.git && cd slider && pnpm install && pnpm build
 pnpm slider setup
-cd packages/cli && pnpm link --global     # the first time, `pnpm setup` puts pnpm's global bin on PATH
+cd packages/cli && pnpm add -g "link:$PWD"  # the first time, `pnpm setup` puts pnpm's global bin on PATH
 ```
 
+- pnpm 12 removed `pnpm link --global`; `pnpm add -g` with the `link:` protocol makes the same symlink
 - Pros: nothing extra to do; changes take effect right away (after `pnpm build`)
 - Cons: a build after every pull; every deck uses the same version (an old deck that breaks with a new version goes unnoticed); manual setup on other machines
 - The Makefile from `slider init` looks for `node_modules/.bin/slider` first, then `slider` on PATH, so decks need no change when moving to stage 1

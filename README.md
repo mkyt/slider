@@ -55,8 +55,10 @@ To pin the version per deck project, use `npm install -D slider-cli` (the Makefi
 git clone https://github.com/mkyt/slider.git && cd slider
 pnpm install && pnpm build
 pnpm slider setup                         # Chromium for export
-cd packages/cli && pnpm link --global     # puts `slider` on PATH
+cd packages/cli && pnpm add -g "link:$PWD"  # puts `slider` on PATH
 ```
+
+The first time, `pnpm setup` adds pnpm's global bin directory to PATH (`pnpm add -g` refuses to run until it is). Since `slider` is a link to the checkout, a `pnpm build` takes effect right away.
 
 With `--browser chrome`, export uses your installed Chrome instead of slider's Chromium.
 
