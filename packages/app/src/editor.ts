@@ -65,7 +65,7 @@ const highlight = HighlightStyle.define([
 
 /** Directives, attribute blocks and template variables (not part of the Markdown grammar). */
 const sliderSyntax = new MatchDecorator({
-  regexp: /^(\s*:{2,}[\w-]*)|(:[\w-]+)(?=[[{])|(\{[.#]?[\w-][^{}\n]*\})|(\{\{[^}\n]*\}\})/gm,
+  regexp: /^(\s*:{2,}\/?[\w-]*)|(:[\w-]+)(?=[[{])|(\{[.#]?[\w-][^{}\n]*\})|(\{\{[^}\n]*\}\})/gm,
   decoration: (m) =>
     Decoration.mark({ class: m[1] ? "cm-sl-directive" : m[2] ? "cm-sl-text-directive" : m[3] ? "cm-sl-attrs" : "cm-sl-var" }),
 });

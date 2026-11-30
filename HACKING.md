@@ -24,6 +24,7 @@ packages/
     src/include.ts     ::include expansion and source mapping
     src/steps.ts       step numbering
     src/block-attrs.ts block attributes {.lead #id k=v}
+    src/fences.ts      pairing container fences before parsing (`:::/name`, innermost `:::`)
     src/page.ts        renderPage (assembles the HTML page; shared by dev / export / build)
     src/engine-css.ts  CSS of the engine layer (slide, slots, grid)
     components/        built-in components (agenda.md)

@@ -88,11 +88,11 @@ The left column is the default slot. `:::right` fills the right column.
 - Image paths are relative to the deck
 - Fit waits for `img.decode()`
 - PDFs embed images as vectors
-:::
+:::/left
 
 :::right
 ![Pipeline](assets/pipeline.svg)
-:::
+:::/right
 
 ---
 
@@ -108,7 +108,7 @@ Text flows; figures are placed. `![](fig.svg){x y w}` puts a figure anywhere in 
 
 :::box{anchor=bottom-right x=0 y=0 style=stamp overlap=allow}
 SAMPLE
-:::
+:::/box
 
 ---
 
@@ -120,13 +120,13 @@ SAMPLE
 This slide alone overrides `color-accent`, so the :accent[accent color] changes.
 
 The ratio is `ratio=2:1`: the 12-column grid splits into 8 and 4 columns.
-:::
+:::/left
 
 :::right
 $$
 \sum_{k=1}^{n} k = \frac{n(n+1)}{2}
 $$
-:::
+:::/right
 
 ---
 
@@ -155,18 +155,18 @@ export default definePlugin({
 - List items inside `:::steps` appear one at a time
 - → / Space for the next step, ← to go back
 - Steps not yet reached keep their space (fit does not change)
-:::
+:::/steps
 
 :::step
 `:::step{at=n}` shows any block at step n. Press `p` for the presenter view. {.lead}
-:::
+:::/step
 
 :::notes
 Speaker notes, shown in the presenter view (`p`).
 
 - The current step and the next position are previewed
 - Click the timer to pause it; `r` resets it
-:::
+:::/notes
 
 ---
 
@@ -179,7 +179,7 @@ Speaker notes, shown in the presenter view (`p`).
   drawn and fit in Chromium
 - Export
   HTML / PDF / PNG / PPTX
-:::
+:::/diagram
 
 The first line of each bullet is the label, the following lines the body. With `steps` the nodes appear in order, and arrows appear with them. {.caption}
 
@@ -198,16 +198,16 @@ The first line of each bullet is the label, the following lines the body. With `
   missing pieces do not break
 - Extensions
   through plugins
-:::
+:::/diagram
 
-::::right
+:::right
 :::diagram{type=matrix x="Impact →" y="Effort →"}
 - Later
 - Plan it
 - On the side
 - Now
-:::
-::::
+:::/diagram
+:::/right
 ---
 
 ::slide{layout=two-col ratio=1:1}
@@ -219,9 +219,9 @@ The first line of each bullet is the label, the following lines the body. With `
 - Do
 - Check
 - Act
-:::
+:::/diagram
 
-::::right
+:::right
 :::diagram{type=hierarchy}
 - slider
   - core
@@ -231,8 +231,8 @@ The first line of each bullet is the label, the following lines the body. With `
   - plugins
     - math
     - diagram
-:::
-::::
+:::/diagram
+:::/right
 ---
 
 ::slide{layout=two-col ratio=1:1}
@@ -245,14 +245,14 @@ flowchart TD
   renderer --> pdf[PDF] & png[PNG] & pptx[PPTX]
 ```
 
-::::right
+:::right
 ```mermaid
 sequenceDiagram
   Editor->>Dev server: save
   Dev server-->>Preview: build event
   Preview->>Preview: swap with double buffering
 ```
-::::
+:::/right
 
 ---
 

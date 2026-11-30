@@ -5,6 +5,7 @@
  */
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import type { EditorState } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
 import type { Vocabulary } from "./protocol.js";
 
 export interface CompletionData {
@@ -72,6 +73,57 @@ export function layoutAt(state: EditorState, pos: number): string {
   return "content";
 }
 
+/**
+ * Container directives open at the start of `pos`'s line, innermost last. Pairs fences the way
+ * core does (`:::/name` closes by name, a bare `:::` the innermost; design §2.8) and skips fenced
+ * code.
+ */
+export function openContainers(state: EditorState, pos: number): string[] {
+  const doc = state.doc;
+  const stack: string[] = [];
+  let fence: string | undefined;
+  const fm = frontmatterEnd(state);
+  for (let n = fm ? doc.lineAt(Math.min(fm, doc.length)).number : 1; n < doc.lineAt(pos).number; n++) {
+    const text = doc.line(n).text;
+    const f = /^\s*(`{3,}|~{3,})/.exec(text);
+    if (fence) {
+      if (f && f[1]![0] === fence[0] && f[1]!.length >= fence.length && /^\s*[`~]+\s*$/.test(text)) fence = undefined;
+      continue;
+    }
+    if (f) {
+      fence = f[1];
+      continue;
+    }
+    let m = /^\s*:{3,}\/([\w-]+)\s*$/.exec(text);
+    if (m) {
+      const i = stack.lastIndexOf(m[1]!);
+      if (i >= 0) stack.length = i;
+      continue;
+    }
+    if (/^\s*:{3,}\s*$/.test(text)) {
+      stack.pop();
+      continue;
+    }
+    m = /^\s*:{3,}([A-Za-z][\w-]*)/.exec(text);
+    if (m) stack.push(m[1]!);
+  }
+  return stack;
+}
+
+/** Completing a container name on an otherwise empty line also adds its closing line `:::/name`. */
+function withClosingLine(name: string, indent: string) {
+  return (view: EditorView, _c: Completion, from: number, to: number) => {
+    const line = view.state.doc.lineAt(from);
+    view.dispatch({
+      changes: [
+        { from, to, insert: name },
+        { from: line.to, insert: `\n\n${indent}:::/${name}` },
+      ],
+      selection: { anchor: from + name.length },
+    });
+  };
+}
+
 /** Offset just after the frontmatter (0 if none). */
 function frontmatterEnd(state: EditorState): number {
   const doc = state.doc;
@@ -123,14 +175,26 @@ export function sliderCompletions(get: () => CompletionData) {
     if (m) {
       return { from: cx.pos - m[1]!.length, options: options(data.vocabulary?.paragraphStyles ?? [], "class"), validFor: /^[\w-]*$/ };
     }
-    // directive name at line start: `::na` / `:::na`
-    m = /^\s*(:{2,})([\w-]*)$/.exec(before);
+    // closing fence: `:::/na` → the open containers, innermost first
+    m = /^\s*:{3,}\/([\w-]*)$/.exec(before);
     if (m) {
-      const kind: Kind = m[1]!.length === 2 ? "leaf" : "container";
-      const list = all.filter((d) => d.kinds.includes(kind));
+      const open = openContainers(state, cx.pos).reverse();
+      if (!open.length) return null;
       return {
-        from: cx.pos - m[2]!.length,
-        options: list.map((d) => ({ label: d.name, type: "keyword", detail: d.detail })),
+        from: cx.pos - m[1]!.length,
+        options: [...new Set(open)].map((label, i) => ({ label, type: "keyword", detail: i === 0 ? "innermost" : undefined, boost: -i })),
+        validFor: /^[\w-]*$/,
+      };
+    }
+    // directive name at line start: `::na` / `:::na`
+    m = /^(\s*)(:{2,})([\w-]*)$/.exec(before);
+    if (m) {
+      const kind: Kind = m[2]!.length === 2 ? "leaf" : "container";
+      const list = all.filter((d) => d.kinds.includes(kind));
+      const closes = kind === "container" && line.text.slice(cx.pos - line.from).trim() === "";
+      return {
+        from: cx.pos - m[3]!.length,
+        options: list.map((d) => ({ label: d.name, type: "keyword", detail: d.detail, apply: closes ? withClosingLine(d.name, m![1]!) : undefined })),
         validFor: /^[\w-]*$/,
       };
     }

@@ -9,6 +9,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 ### Changed
 
 - **Line breaks inside a paragraph are kept** (`breaks: true` is the default): each line of a paragraph is a line on the slide, as in Marp. Before, lines were joined as in CommonMark, which in Japanese left a visible space at every line end. `breaks: false` in the frontmatter restores the old behavior
+- **A bare `:::` closes only the innermost open container.** Before, a `:::` meant for an inner `:::box` also closed the `:::step` around it, and the rest of the step silently fell outside (nesting needed `::::step`). Decks that already used longer outer fences mean the same as before
 
 ### Added
 
@@ -25,6 +26,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 - **Placed slots in themes**: a slot spec takes `x y w h anchor frame` (logical px, as for boxes) to sit anywhere on the slide instead of in grid cells, e.g. a title in a header band of fixed height: `title: { frame: slide, x: 0, y: 0, h: 120 }`
 - **Master elements**: `class` adds class names (style one footer part without `:nth-child`), and `content` on a `page-number` sets its format (`"{{slide.number}} / {{slide.total}}"`)
 - **Section levels**: `::slide{section="Depression" level=2}` (or `layout=section level=2`) starts a section inside the previous chapter. `outline.sections` / `{{section}}` get `level` and `parent`, `number` counts within the parent, and `state` gets `ancestor` for the chapter that encloses the current section. The built-in `::agenda` puts `data-level` on each item; `minimal` indents level 2 and 3 and keeps the enclosing chapter dark
+- **Closing containers by name**: `:::/step` closes the innermost open `:::step`, so containers nest without counting colons and a block keeps working when pasted at another depth (`:::step` … `:::box` … `:::/box` … `:::/step`). This is now the recommended style (skill, README, examples, `slider init` and the style guide use it). Warnings `directive-close-mismatch` (a close that also closes blocks opened inside), `directive-close-stray` (no open block of that name) and `directive-unclosed`. The editor highlights `:::/name`, completes it with the open containers, and completing a container name on an empty line inserts its closing line
 - **Installed fonts by name**: `fonts: - { system: "Hiragino UD Sans Rd StdN" }` in theme.yaml uses a font of the machine without bundling it (no absolute paths to font files). The preview, `slider doctor` and export warn `font-system-missing` when the font is not installed; `font-not-bundled` now suggests this form
 
 ### Fixed

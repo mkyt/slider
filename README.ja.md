@@ -25,7 +25,7 @@ title: 発表タイトル
 - 計測
 - 仮説
 - 検証
-:::
+:::/diagram
 ```
 
 - **構造は本文、見た目はテーマ**: 本文にはレイアウト名・スロット名・スタイル名だけを書き、色・大きさ・配置はテーマ(YAML + CSS)が決める
@@ -112,10 +112,10 @@ make help                  # ほかのターゲット
 |---|---|
 | スライドの区切り | `---` だけの行 |
 | レイアウト | `::slide{layout=two-col ratio=2:1}`(スライドの先頭) |
-| スロット | `:::right` … `:::`(最初の見出しは自動で title) |
+| スロット | `:::right` … `:::/right`(最初の見出しは自動で title) |
 | 改行 | そのまま改行(フロントマター `breaks: false` で行をつなげる) |
 | 段落スタイル / 文字スタイル | `段落 {.lead}` / `:accent[強調]` |
-| 発表者ノート | `::notes[...]` / `:::notes` … `:::` |
+| 発表者ノート | `::notes[...]` / `:::notes` … `:::/notes` |
 | 段階表示 | `:::steps` + 箇条書き、`:::step{at=2}` |
 | 図 | `:::diagram{type=process\|cards\|matrix\|cycle\|hierarchy}` + 箇条書き、` ```mermaid ` |
 | 数式 | `$...$` / `$$...$$` |
@@ -124,8 +124,9 @@ make help                  # ほかのターゲット
 | 章の中の節 | `::slide{section="2.1 方法" level=2}`(`::agenda` では字下げして表示) |
 | ファイル分割 | `::include{src=sections/02.md}` |
 | コンポーネント | `components/<name>.md` に書いて `:::name{...}` で呼ぶ |
-| 図の配置 | `![](fig.png){x=1120 y=360 w=640}`(`anchor`、`col=8..12 row=2..5`、`reserve=right`、`wrap=right`)。画像以外は `:::box{x y w}` … `:::` |
-| 枠付きのブロック | `:::box{style=callout}` … `:::` |
+| 図の配置 | `![](fig.png){x=1120 y=360 w=640}`(`anchor`、`col=8..12 row=2..5`、`reserve=right`、`wrap=right`)。画像以外は `:::box{x y w}` … `:::/box` |
+| 枠付きのブロック | `:::box{style=callout}` … `:::/box` |
+| ブロックを閉じる | `:::/name` で、開いている一番内側の `name` を閉じる(推奨。`:::` だけなら一番内側のブロックを閉じる)。コロンの数を数えずに入れ子にできる |
 
 レイアウトは `title` / `section` / `content`(既定)/ `two-col` / `compare` / `media` / `statement` / `agenda` / `blank`。詳しくは [デッキの書き方(AI 向けスキル)](packages/cli/templates/skills/slider-deck/reference.md) と [設計書 §2](docs/design.md#2-syntax)。完全な例は [examples/demo.md](examples/demo.md)。
 

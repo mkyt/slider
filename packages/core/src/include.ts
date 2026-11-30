@@ -19,7 +19,7 @@ import { stringify } from "./template.js";
 
 export interface IncludeEnv {
   /** Parse Markdown with the deck's processor (plugins' syntax, block attrs). */
-  parse: (src: string) => Promise<Root>;
+  parse: (src: string, srcFile?: string) => Promise<Root>;
   deckDir: string;
   /** Root deck file (fallback for nodes without a file). */
   file: string;
@@ -64,7 +64,7 @@ async function loadInclude(node: LeafDirective, env: IncludeEnv, stack: string[]
 
   const text = readFileSync(abs, "utf8");
   env.sources.set(abs, text);
-  const tree = await env.parse(text);
+  const tree = await env.parse(text, abs);
   stampFile(tree, abs);
 
   const children: RootContent[] = [];

@@ -138,7 +138,7 @@ export class ComponentRegistry {
 export interface ExpandEnv {
   registry: ComponentRegistry;
   /** Parse Markdown with the deck's processor. */
-  parse: (src: string) => Promise<Root>;
+  parse: (src: string, srcFile?: string) => Promise<Root>;
   /** Deck context (meta, outline, slide, section) */
   scope: TemplateContext;
   /** Names that are never components (slots, reserved directives) */

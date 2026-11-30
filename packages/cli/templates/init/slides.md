@@ -47,13 +47,13 @@ Put the key point in a lead paragraph. {.lead}
 The left column (the default slot).
 
 - `ratio=2:1` changes the width ratio
-:::
+:::/left
 
-::::right
+:::right
 :::quote{by="Alan Kay"}
 The best way to predict the future is to invent it.
-:::
-::::
+:::/quote
+:::/right
 
 ---
 
@@ -68,7 +68,7 @@ The best way to predict the future is to invent it.
 :::steps
 - Items appear one at a time (→ / Space)
 - Export shows every step on one page by default
-:::
+:::/steps
 
 :::diagram{type=process}
 - Write
@@ -77,7 +77,7 @@ The best way to predict the future is to invent it.
   make dev / make doctor
 - Export
   make pdf
-:::
+:::/diagram
 
 ---
 

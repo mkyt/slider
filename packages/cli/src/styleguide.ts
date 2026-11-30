@@ -83,7 +83,7 @@ All ${Object.keys(LAYOUTS).length} kinds and their slots`);
           : MAIN_SLOTS.has(slot)
             ? `\`${slot}\` slot — ${SAMPLE}\n\n- A bullet\n- Another one`
             : `\`${slot}\` slot`;
-      body.push(`:::${slot}\n${content}\n:::`);
+      body.push(`:::${slot}\n${content}\n:::/${slot}`);
     }
     const title = contract.slots.includes("title") ? `# layout: ${name}\n\n` : "";
     const params2 = contract.params.length ? `Parameters: ${contract.params.map((p) => `\`${p}\``).join(", ")}` : "";
@@ -115,7 +115,7 @@ ${chars.map((c) => `- \`:${c}[…]\` — a :${c}[${c} sample] inside body text`)
   if (boxes.length) {
     add(`# Box styles
 
-${boxes.map((b) => `:::box{style=${b}}\n\`:::box{style=${b}}\` — a ${b} box\n:::`).join("\n\n")}`);
+${boxes.map((b) => `:::box{style=${b}}\n\`:::box{style=${b}}\` — a ${b} box\n:::/box`).join("\n\n")}`);
   }
   const tokens = Object.entries(theme.tokens);
   if (tokens.length) {
@@ -195,8 +195,8 @@ Inline math $E = mc^2$`);
 All ${types.length} types`);
     for (const pair of chunks(types, 2)) {
       const parts = pair.map((t, i) => {
-        const block = `:::diagram{type=${t}${t === "matrix" ? ' x="Impact →" y="Effort →"' : ""}}\n${diagramSample(t)}\n:::`;
-        return i === 0 ? block : `::::right\n${block}\n::::`;
+        const block = `:::diagram{type=${t}${t === "matrix" ? ' x="Impact →" y="Effort →"' : ""}}\n${diagramSample(t)}\n:::/diagram`;
+        return i === 0 ? block : `:::right\n${block}\n:::/right`;
       });
       add(`::slide{layout=${pair.length > 1 ? "two-col" : "content"}}
 

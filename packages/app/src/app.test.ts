@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CompletionContext } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { diffText, parseSrc, slideAt } from "./source.js";
-import { layoutAt, sliderCompletions } from "./complete.js";
+import { layoutAt, openContainers, sliderCompletions } from "./complete.js";
 import type { Vocabulary } from "./protocol.js";
 import { diffAttrs, findBoxAttrs, fmtCells, fmtLen, nearestTrack, parseAnchor, parseCells, placeFromRect, rectFromPlace, snapAxis, tracksOf, updateAttrBlock } from "./boxedit.js";
 
@@ -46,6 +46,25 @@ function complete(doc: string, explicit = false) {
 }
 
 describe("completion", () => {
+  it("closing fences: open containers, innermost first", () => {
+    expect(complete(":::steps\n:::step\nA\n:::/|")).toEqual(["step", "steps"]);
+    expect(complete(":::steps\n:::step\nA\n:::/step\n:::/|")).toEqual(["steps"]);
+    expect(complete(":::left\nA\n:::\n:::/|")).toBeNull();
+  });
+  it("open containers skip fenced code and pair bare and named closes", () => {
+    const open = (doc: string) => openContainers(EditorState.create({ doc }), doc.length);
+    expect(open("---\ntheme: x\n---\n:::step\n```\n:::box\n:::\n```\n:::box\n:::\n")).toEqual(["step"]);
+    expect(open(":::a\n:::b\n:::c\n:::/b\n")).toEqual(["a"]);
+  });
+  it("container names on an empty line also insert the closing line", () => {
+    const pos = 3;
+    const state = EditorState.create({ doc: ":::" });
+    const r = sliderCompletions(() => ({ vocabulary }))(new CompletionContext(state, pos, false));
+    expect(typeof r!.options.find((o) => o.label === "steps")!.apply).toBe("function");
+    const s2 = EditorState.create({ doc: ":::{x=1}" });
+    const r2 = sliderCompletions(() => ({ vocabulary }))(new CompletionContext(s2, 3, false));
+    expect(r2!.options.find((o) => o.label === "steps")!.apply).toBeUndefined();
+  });
   it("directive names by colon count; slots follow the slide's layout", () => {
     expect(complete("::sl|")).toEqual(expect.arrayContaining(["slide", "include", "notes", "quote"]));
     expect(complete("::sl|")).not.toContain("diagram");

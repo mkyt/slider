@@ -25,7 +25,7 @@ title: Talk title
 - Measure
 - Hypothesize
 - Verify
-:::
+:::/diagram
 ```
 
 - **Structure in the text, looks in the theme**: the deck only names layouts, slots and styles; colors, sizes and placement come from the theme (YAML + CSS)
@@ -113,10 +113,10 @@ make help                  # other targets
 |---|---|
 | slide break | a line with only `---` |
 | layout | `::slide{layout=two-col ratio=2:1}` (at the top of the slide) |
-| slot | `:::right` … `:::` (the first heading goes to the title automatically) |
+| slot | `:::right` … `:::/right` (the first heading goes to the title automatically) |
 | line break | a line break (kept as is; `breaks: false` in the frontmatter joins lines) |
 | paragraph / character style | `Paragraph {.lead}` / `:accent[emphasis]` |
-| speaker notes | `::notes[...]` / `:::notes` … `:::` |
+| speaker notes | `::notes[...]` / `:::notes` … `:::/notes` |
 | step-by-step reveal | `:::steps` + a list, `:::step{at=2}` |
 | diagram | `:::diagram{type=process\|cards\|matrix\|cycle\|hierarchy}` + a list, ` ```mermaid ` |
 | math | `$...$` / `$$...$$` |
@@ -125,8 +125,9 @@ make help                  # other targets
 | a section inside a chapter | `::slide{section="2.1 Method" level=2}` (indented in `::agenda`) |
 | split files | `::include{src=sections/02.md}` |
 | components | write `components/<name>.md`, call it with `:::name{...}` |
-| place a figure | `![](fig.png){x=1120 y=360 w=640}` (`anchor`, `col=8..12 row=2..5`, `reserve=right`, `wrap=right`); `:::box{x y w}` … `:::` for anything else |
-| framed block | `:::box{style=callout}` … `:::` |
+| place a figure | `![](fig.png){x=1120 y=360 w=640}` (`anchor`, `col=8..12 row=2..5`, `reserve=right`, `wrap=right`); `:::box{x y w}` … `:::/box` for anything else |
+| framed block | `:::box{style=callout}` … `:::/box` |
+| close a block | `:::/name` closes the innermost open `name` (recommended; a bare `:::` closes the innermost block), so blocks nest without counting colons |
 
 Layouts: `title` / `section` / `content` (default) / `two-col` / `compare` / `media` / `statement` / `agenda` / `blank`. Details in the [syntax reference](packages/cli/templates/skills/slider-deck/reference.md) and the [design document §2](docs/design.md#2-syntax). A full example: [examples/demo.md](examples/demo.md).
 

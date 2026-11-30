@@ -41,6 +41,7 @@ import { ComponentRegistry, expandComponents } from "./components.js";
 import { fileOf, stampPosition } from "./source-map.js";
 import { assignSteps, countSteps, stepOf } from "./steps.js";
 import { boxProperties, boxSpecOf, imageBox, isBox, isMediaBox, parseAnchor, parseBox, placeCss, wrapSpacerHtml, type BoxSpec } from "./box.js";
+import { opaqueLines, pairDirectiveFences } from "./fences.js";
 import { resolvePlugins, RESERVED_DIRECTIVES, type ActivePlugin, type PluginRegistry, type SliderPlugin, type TransformContext, type TransformHandler } from "./plugin.js";
 import type { AssetMap, CompiledDeck, OutlineSection, SectionState, DeckGrid, DeckSize, Diagnostic, GridArea, SlideOutput, SlotOutput } from "./types.js";
 
@@ -135,9 +136,21 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   processor.use(remarkBlockAttrs);
   // line breaks inside paragraphs are kept unless the deck says `breaks: false` (design §2.1)
   if (meta.breaks !== false) processor.use(remarkHardBreaks);
-  const parseMd = async (src: string) => (await processor.run(processor.parse(src), src)) as Root;
+  // the same syntax without directives, to find code / math / HTML blocks before pairing fences
+  const flowOnly = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).use(remarkGfm);
+  for (const a of registry.active) for (const r of a.plugin.remark ?? []) flowOnly.use(r as never);
   const sources = new Map<string, string>([[file, source]]);
-  const tree = await parseMd(source);
+  // fences are paired with a stack first (`:::/name`, fences.ts); `srcFile` gets the diagnostics,
+  // and `sources` keeps the text that was parsed (offsets in the tree refer to it)
+  const parseMd = async (src: string, srcFile?: string) => {
+    const { text, issues } = pairDirectiveFences(src, () => opaqueLines(flowOnly.parse(src) as Root));
+    if (srcFile) {
+      sources.set(srcFile, text);
+      for (const i of issues) diagnostics.push({ severity: "warning", code: i.code, message: i.message, source: { file: srcFile, line: i.line, column: i.column } });
+    }
+    return (await processor.run(processor.parse(text), text)) as Root;
+  };
+  const tree = await parseMd(source, file);
   const top: Root = { type: "root", children: tree.children.filter((n) => n.type !== "yaml") };
   await expandIncludes(top, { parse: parseMd, deckDir, file, diagnostics, files, sources });
   const sourceOf = (n: RootContent) => sources.get(fileOf(n, file)) ?? "";

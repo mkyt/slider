@@ -88,7 +88,7 @@ directives: {
 }
 ```
 
-- `kind`: `container` (`:::name` … `:::`) / `leaf` (`::name[...]{...}`) / `text` (`:name[...]{...}`)
+- `kind`: `container` (`:::name` … `:::/name`) / `leaf` (`::name[...]{...}`) / `text` (`:name[...]{...}`)
 - `attributes` are completion hints for the editor (arrays of values; empty means free-form). They are **not validated** (report problems with `ctx.report` in the transform)
 - Names you cannot use: the reserved names `slide` `notes` `include` `box` `cols` `col` `stack` `grid` `steps` `step` and slot names. Two plugins owning the same name is an error (no last-one-wins). A component with the same name takes precedence (with a warning)
 

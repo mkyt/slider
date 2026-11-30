@@ -20,6 +20,6 @@ This section lives in `sections/reuse.md` and is pulled into the deck with `::in
 
 :::quote{by="Alan Kay"}
 The best way to predict the future is to invent it.
-:::
+:::/quote
 
 The table of contents slides are the built-in `::agenda`, inserted before each section by the `insert:` rule in the frontmatter. {.caption}

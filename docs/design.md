@@ -113,23 +113,23 @@ Principle: **text flows, figures are placed**.
 
 ```markdown
 :::cols{ratio=2:1 gap=l}
-::::col
+:::col
 Body text
-::::
-::::col
+:::/col
+:::col
 ![](fig.svg)
-::::
-:::
+:::/col
+:::/cols
 
 :::stack{dir=row align=center gap=m}
 ...
-:::
+:::/stack
 
 :::grid{cols=3 gap=m}
 - Card 1
 - Card 2
 - Card 3
-:::
+:::/grid
 ```
 
 `gap` and similar take the names `s / m / l`; the values come from theme tokens.
@@ -139,15 +139,15 @@ Body text
 ```markdown
 :::box{x=1120 y=360 w=640}
 ![](fig3.png)
-:::
+:::/box
 
 :::box{anchor=bottom-right x=-40 y=-40 w=300}
 DRAFT
-:::
+:::/box
 
 :::box{col=8..12 row=2 style=callout}
 An annotation (no row end → the height follows the content)
-:::
+:::/box
 ```
 
 | Attribute | Meaning |
@@ -182,11 +182,11 @@ An annotation (no row end → the height follows the content)
 ```markdown
 :::box{x=1120 y=360 w=640 reserve=right}
 ![](fig3.png)
-:::
+:::/box
 
 :::box{wrap=right y=240 w=640 gap=m shape=alpha target=body}
 ![](fig3.png)
-:::
+:::/box
 ```
 
 - `y` of `wrap` is the distance from the top of the target slot; `anchor=bottom` measures from the bottom
@@ -216,11 +216,11 @@ An annotation (no row end → the height follows the content)
 :::steps
 - First
 - Second
-:::
+:::/steps
 
 :::step{at=3}
 ![](result.png)
-:::
+:::/step
 ```
 
 Elements get `data-step=n`. The renderer's state is (slide, step).
@@ -255,6 +255,51 @@ Elements get `data-step=n`. The renderer's state is (slide, step).
   - Why: macOS and Windows find the file, so the deck looks right while writing and the image is missing on Linux (CI, a server). Seen when porting a deck that referred to `hippocrates.jpg` for `Hippocrates.jpg`
   - Names that differ only in Unicode normalization (NFC / NFD) are treated as the same file
 - Attributes other than `src` are parameters: only those `{{name}}` in the included text whose name is a parameter are replaced (the others stay ordinary template variables)
+
+### 2.8 Closing container directives
+
+```markdown
+:::step
+Appears first
+
+:::box{style=callout}
+Inside the step
+:::/box
+
+Still in the step
+:::/step
+```
+
+- **`:::/name` closes the innermost open `name`**. It is the recommended way to close a container (the skill, README, examples and generated decks use it); a bare `:::` still works
+- **A bare `:::` closes the innermost open container** (one whose opening fence is not longer than it). Explicit fence lengths (`::::step` around `:::box`) keep working and mean the same as before
+- Diagnostics (warnings, with the line):
+  - `directive-close-mismatch`: a closing line also closes containers opened inside the one it closes (`:::/step` while `:::box` is open). HTML-like recovery: they are closed there
+  - `directive-close-stray`: `:::/name` with no open `name`; the line is ignored
+  - `directive-unclosed`: a container still open at the end of the file (it runs to the end, as in remark-directive)
+- Implementation: before parsing, core pairs fence lines with a stack and rewrites fence lengths so that remark-directive sees the same nesting (each container gets one colon more than the longest fence inside it, including `:::` lines inside code blocks it contains, which would otherwise close it). Lines inside code, math, HTML and frontmatter are skipped; they are found by parsing the same source without remark-directive (with it, a `:::` in a code block can close the container around it and break the code block). Only fence lines change and the line count stays, so source mapping by line is unaffected. Included files are paired on their own
+- The editor highlights `:::/name`, completes it with the open containers (innermost first), and completing a container name on an empty line also inserts its `:::/name`
+- Why:
+  - remark-directive pairs fences by length, like code fences, and CommonMark checks containers from the outside in: a bare `:::` meant for an inner `:::box` closes the outer `:::step` (and the box with it), and the rest of the step silently falls outside. Nesting needed longer fences outside
+  - With lengths, the depth information lives **outside** the pasted text: moving a `:::box` into a `:::step` means lengthening the step's fence, not anything in the pasted lines. Named closes paired with a stack make a balanced block self-contained, so it works at any depth (copy and paste between slides and decks, AI edits)
+  - Readability: a long slot or a run of `:::left-head` / `:::left` / `:::right-head` / `:::right` is easier to follow when the closing line says what it closes
+  - Mistakes surface as warnings (a mismatched or missing name) instead of content silently moving out of a block
+- Rejected: forking remark-directive to close the innermost container (keeping up with upstream); keeping length-based nesting with a warning only (the burden stays on the writer and on paste); making `:::/name` mandatory (breaks existing decks, verbose for short blocks such as a few lines of `:::notes`); a warning for bare `:::` in `doctor` (noise for existing decks)
+
+### 2.9 Code block attributes (planned)
+
+````markdown
+```ts {2-3|5|all}
+```
+
+```ts {2-3|5 at=3 lines=true start=12}
+```
+````
+
+- **Not implemented yet** (the syntax is fixed now so that the highlight plugin and the step system can grow into it)
+- The info string after the language takes one attribute block. A **leading positional value** is the line highlight, written as in Marp and Slidev: line numbers and ranges separated by `,`, steps separated by `|`, plus `all` / `none`. Each `|` is a step on the step timeline of §2.6 (`at=n` sets the number of the first change; otherwise the next number)
+- The other attributes use slider's own `key=value` form (`lines=true`, `start=12`), as in every other attribute block
+- Why: decks ported from Marp and Slidev keep their highlights unchanged (`{2,4-5}` / `{2-3|5}`), and slider's attributes stay one form (`=`, not Slidev's `{lines:true}` object). reveal.js's `[1-2|3]` is not accepted (a second syntax for the same thing)
+- Rejected: `{lines="2-3|5"}` only (every ported highlight would need rewriting); Slidev's second brace group `{2,3}{lines:true}` (two attribute forms in one deck)
 
 ---
 
@@ -424,7 +469,7 @@ params:
 **{{title}}**
 
 {{children}}
-:::
+:::/box
 ```
 
 ```markdown
@@ -444,13 +489,13 @@ params:
 ![]({{src}})
 {{#if children}}{{children}} {.caption}{{/if}}
 {{#if cite}}Source: {{cite}} {.cite}{{/if}}
-:::
+:::/box
 ```
 
 ```markdown
 :::figure{src=papers/smith24-fig3.png x=1120 y=360 w=640 cite="Smith et al., 2024, Fig. 3"}
 Caption (optional)
-:::
+:::/figure
 ```
 
 - Calls: `::agenda` / `:::callout{title=Note}...:::` / `:badge[new]{color=red}` (a text directive needs a label or attributes, so `Note:This` is not a call)
@@ -646,14 +691,14 @@ Built-in:
   gather the logs
 - Analyze
 - Report
-:::
+:::/diagram
 
 :::diagram{type=matrix x="Impact →" y="Effort →"}
 - Later
 - Plan it
 - On the side
 - Now
-:::
+:::/diagram
 ```
 
 - One directive, `:::diagram`; the type is chosen with `type=` (a name per type would make unknown types unknown-directives and use up reserved names)

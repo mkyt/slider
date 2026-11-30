@@ -40,7 +40,7 @@ Body (goes to the default slot)
 
 :::notes
 Longer notes. Markdown works here
-:::
+:::/notes
 ```
 
 | Attribute | Meaning |
@@ -71,7 +71,8 @@ Longer notes. Markdown works here
 | `blank` | none | — |
 
 - The first heading → `title`. With an explicit `:::title`, nothing is assigned automatically
-- `:::<slot name>` … `:::` puts content in that slot. An unknown slot name warns and goes to the default slot
+- `:::<slot name>` … `:::/<slot name>` puts content in that slot. An unknown slot name warns and goes to the default slot
+- Close every container by name: `:::/name` closes the innermost open `name`, so blocks nest without counting colons (`:::step` … `:::box` … `:::/box` … `:::/step`). A bare `:::` also works (it closes the innermost block). Warnings: `directive-close-mismatch` (the close skips an inner block), `directive-close-stray`, `directive-unclosed`
 - Unassigned content goes to the default slot
 - The `meta` slot of the `title` layout gets `{{author}} {{date}}` when empty (minimal)
 
@@ -82,19 +83,19 @@ Longer notes. Markdown works here
 
 :::left-head
 Option A
-:::
+:::/left-head
 
 - Fast
 - Expensive
 
 :::right-head
 Option B
-:::
+:::/right-head
 
 :::right
 - Slow
 - Cheap
-:::
+:::/right
 ```
 
 ## Styles
@@ -120,15 +121,15 @@ For other themes, look at `paragraph-styles` / `char-styles` / `tokens` in `them
 - First (step 1)
 - Second (step 2)
   - nested items come with their parent
-:::
+:::/steps
 
 :::step
 Any block (step 3)
-:::
+:::/step
 
 :::step{at=1}
 Appears together with the first
-:::
+:::/step
 ```
 
 - Step 0 = right after entering the slide. Elements not yet reached keep their space (the layout does not move)
@@ -143,7 +144,7 @@ Appears together with the first
   gather the logs (lines after the first are the description)
 - Analyze
 - Report
-:::
+:::/diagram
 ```
 
 | type | Attributes | Use |
@@ -190,7 +191,7 @@ This is shorthand for an image alone in a box; use the full form for anything el
 ![Pipeline](images/pipeline.svg)
 
 Source: … {.caption}
-:::
+:::/box
 ```
 
 - A box with a placement attribute (`x y anchor frame col row reserve wrap`) leaves the flow and is drawn at that position. A box holding only an image: the image fills the box width (with `h` too: `fit=contain` (default) / `cover` / `fill`)
@@ -202,7 +203,7 @@ Source: … {.caption}
 - Text next to a figure: `reserve=right` (shrinks the overlapped slot on that side so text clears the box) or `wrap=right y=40 w=600` (text wraps around it; `gap=s|m|l`, `shape=alpha|circle|ellipse`, `target=<slot>`). Without either, a box over text gives a `box-overlap` warning; `overlap=allow` silences it (stamps, labels)
 - Text in a fixed-size box: `h=300 fit=shrink`
 - `![](fig.png){w=50%}` (no placement attribute) only sizes the image in the flow
-- Inside `:::step` (with a longer fence: `::::step` … `:::box{…}` … `:::` … `::::`) the box appears at that step
+- Inside `:::step` (`:::step` … `:::box{…}` … `:::/box` … `:::/step`) the box appears at that step
 - Without placement attributes, `:::box{style=callout}` is a framed block in the flow. `minimal` has `callout`, `card`, `stamp`, `caption`
 
 ## Variables
@@ -231,7 +232,7 @@ params:
 > — {{by}}{{#if role}} ({{role}}){{/if}} {.caption}
 ```
 
-Calls: `:::quote{by="Alan Kay"}` … `:::` (block), `::name{...}` (no content), `:name[label]{...}` (inline).
+Calls: `:::quote{by="Alan Kay"}` … `:::/quote` (block), `::name{...}` (no content), `:name[label]{...}` (inline).
 The template syntax is only `{{var}}`, `{{#each list}}…{{/each}}` (`this` / `@index` / `@number` / `@first` / `@last`), `{{#if x}}…{{else}}…{{/if}}` and `{{children}}` (no computation).
 
 Built-in component: `::agenda` (table of contents; `title` param, default "Contents"; e.g. `::agenda{title=目次}` for another language).
@@ -248,9 +249,10 @@ Built-in component: `::agenda` (table of contents; `title` param, default "Conte
 | line breaks (Marp's `breaks: true`) | the same by default (`breaks: false` to join lines) |
 | `![w:200](x.png)` / `![h:170](x.png)` | `![](x.png){w=200}` / `![](x.png){h=170}` (logical px of 1920×1080: Marp's 1280×720 sizes × 1.5) |
 | `<style>` + `img[alt~=x] { position: absolute; … }` | `![](x.png){frame=slide anchor=top-right x=-30 y=105 w=645 reserve=right}`; a small figure the text flows around: `![](x.png){wrap=right w=300}` |
-| an image centered on a slide of its own | `:::box{frame=slot:body anchor=center w=1500}` + the image + `:::` |
+| an image centered on a slide of its own | `:::box{frame=slot:body anchor=center w=1500}` + the image + `:::/box` |
 | `{.class}` (markdown-it-attrs) | ` {.class}` with a space before `{`; the class must be a paragraph style of the theme |
 | `<table>` with inline styles | a GFM table; size it with a box style (`:::box{style=compact}`) |
+| fragmented lists (`*` bullets, `1)`) | `:::steps` + the list + `:::/steps` |
 | `<br>` for spacing | a blank line (a new paragraph) |
 | a theme naming an OS font | `fonts: - { system: "Family" }` in theme.yaml |
 | images in `../img/` | images must be inside the deck directory (a symlink to the folder works) |
