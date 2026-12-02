@@ -1,7 +1,7 @@
 # Builds a slider deck. `make help` lists the targets.
 #
-#   make dev     preview (live reload)               make pdf    PDF into out/
-#   make edit    GUI editor                          make all    PDF + PNG + PPTX + HTML
+#   make dev     GUI editor (editor + live preview)  make pdf    PDF into out/
+#   make show    slideshow (live reload)             make all    PDF + PNG + PPTX + HTML
 #   make doctor  checks (glyphs, images, unused files)
 #
 # Variables can be overridden: make pdf DECK=talk.md OUT=build
@@ -20,16 +20,16 @@ STEPS  ?= final
 
 EXPORT = $(SLIDER) export $(DECK) -o $(OUT) --scale $(SCALE) --steps $(STEPS)
 
-.PHONY: help dev edit pdf png pptx html html-baked all doctor styleguide clean
+.PHONY: help dev show pdf png pptx html html-baked all doctor styleguide clean
 
 help: ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN { FS = ":.*## " } { printf "  %-12s %s\n", $$1, $$2 }'
 
-dev: ## preview (opens the browser; p for the presenter view)
-	$(SLIDER) dev $(DECK) --open --port $(PORT)
-
-edit: ## GUI editor (editor + preview)
+dev: ## GUI editor (editor + live preview; opens the browser)
 	$(SLIDER) dev $(DECK) --edit --port $(PORT)
+
+show: ## slideshow (live reload; opens the browser; p for the presenter view)
+	$(SLIDER) dev $(DECK) --open --port $(PORT)
 
 pdf: ## export a PDF into $(OUT)/
 	$(EXPORT) --pdf

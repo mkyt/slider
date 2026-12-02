@@ -8,6 +8,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Changed
 
+- **`slider init` Makefile: `make dev` opens the GUI editor, `make show` the slideshow.** Before, `make dev` was the slideshow and `make edit` the editor; `edit` is gone. Existing deck projects keep their Makefile
 - **Line breaks inside a paragraph are kept** (`breaks: true` is the default): each line of a paragraph is a line on the slide, as in Marp. Before, lines were joined as in CommonMark, which in Japanese left a visible space at every line end. `breaks: false` in the frontmatter restores the old behavior
 - **A bare `:::` closes only the innermost open container.** Before, a `:::` meant for an inner `:::box` also closed the `:::step` around it, and the rest of the step silently fell outside (nesting needed `::::step`). Decks that already used longer outer fences mean the same as before
 

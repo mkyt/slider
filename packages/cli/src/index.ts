@@ -187,7 +187,7 @@ program
     for (const f of res.updated) console.log(`  update  ${rel(f)} (slider section appended)`);
     for (const f of res.skipped) console.log(`  exists  ${rel(f)} (kept; --force to overwrite)`);
     const at = path.relative(cwd, root);
-    console.log(`\nnext:\n${at ? `  cd ${at}\n` : ""}  make dev      # preview (or: slider dev ${o.deck} --open)\n  make pdf      # export to out/\n  make help     # all targets`);
+    console.log(`\nnext:\n${at ? `  cd ${at}\n` : ""}  make dev      # GUI editor (or: slider dev ${o.deck} --edit)\n  make show     # slideshow (or: slider dev ${o.deck} --open)\n  make pdf      # export to out/\n  make help     # all targets`);
   });
 
 program

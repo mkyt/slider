@@ -66,7 +66,8 @@ cd packages/cli && pnpm add -g "link:$PWD"  # `slider` を PATH に
 ```sh
 slider init my-talk        # slides.md, Makefile, .gitignore, components/, AGENTS.md + AI 用スキル
 cd my-talk
-make dev                   # プレビュー(保存すると再描画。p で発表者ツール)
+make dev                   # GUI エディタ(エディタ + ライブプレビュー)
+make show                  # スライドショー(保存すると再描画。p で発表者ツール)
 make pdf                   # out/slides.pdf
 make help                  # ほかのターゲット
 ```

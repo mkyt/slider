@@ -7,7 +7,7 @@ import { builtinThemes, templatesDir } from "./paths.js";
  * `slider init`: scaffold a deck project (design §8.4).
  *
  *   slides.md            template deck (frontmatter, title / section / content / two-col / steps / diagram)
- *   Makefile             dev / edit / pdf / png / pptx / html / doctor / clean
+ *   Makefile             dev / show / pdf / png / pptx / html / doctor / clean
  *   .gitignore           out/, dist/
  *   components/quote.md  example component
  *   images/              place for images

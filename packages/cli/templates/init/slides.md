@@ -74,7 +74,7 @@ The best way to predict the future is to invent it.
 - Write
   edit slides.md
 - Check
-  make dev / make doctor
+  make dev (editor) / make doctor
 - Export
   make pdf
 :::/diagram

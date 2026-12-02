@@ -810,7 +810,7 @@ Dev and export serve with the same `serveDeck` (`packages/cli/src/server.ts`); b
 | Output | Contents |
 |---|---|
 | `slides.md` (`--deck`) | frontmatter (title, author, date, theme, an insert rule for the table of contents) + samples of title / section / content / two-col / steps / diagram / statement |
-| `Makefile` | `dev` `edit` `pdf` `png` `pptx` `html` `html-baked` `all` `doctor` `styleguide` `clean` `help`. `SLIDER` is `node_modules/.bin/slider`, then PATH. `DECK` `OUT` `DIST` `PORT` `SCALE` `STEPS` `THEME` can be overridden |
+| `Makefile` | `dev` (GUI editor) `show` (slideshow) `pdf` `png` `pptx` `html` `html-baked` `all` `doctor` `styleguide` `clean` `help`. `SLIDER` is `node_modules/.bin/slider`, then PATH. `DECK` `OUT` `DIST` `PORT` `SCALE` `STEPS` `THEME` can be overridden |
 | `.gitignore` | `out/` `dist/` `styleguide.md` (named `gitignore` in the templates, because npm leaves `.gitignore` out of packages) |
 | `components/quote.md`, `images/` | an example component, a place for images |
 | `.agents/skills/slider-deck/`, `AGENTS.md`, `CLAUDE.md`, `.claude/skills/slider-deck` | for AI agents (left out with `--no-ai`). The skill itself lives in the agent-neutral `.agents/skills/`, and `AGENTS.md` tells agents to read it (an existing `AGENTS.md` gets a marked section appended once). For Claude Code there are only thin adapters: `CLAUDE.md` (`@AGENTS.md`; an existing one is left alone) and a symlink in `.claude/skills/` (a copy if symlinks cannot be made) |

@@ -67,7 +67,8 @@ With `--browser chrome`, export uses your installed Chrome instead of slider's C
 ```sh
 slider init my-talk        # slides.md, Makefile, .gitignore, components/, AGENTS.md + AI writing skill
 cd my-talk
-make dev                   # preview (re-renders on save; press p for the presenter view)
+make dev                   # GUI editor (editor + live preview)
+make show                  # slideshow (re-renders on save; press p for the presenter view)
 make pdf                   # out/slides.pdf
 make help                  # other targets
 ```
