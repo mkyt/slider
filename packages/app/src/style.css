@@ -118,8 +118,11 @@ button:disabled { opacity: 0.4; cursor: default; }
 .cm-sl-attrs { color: #7ee787; }
 .cm-sl-var { color: var(--hl-code); }
 .cm-sl-break { background: rgba(139, 92, 246, 0.12); color: var(--accent); }
-.cm-tooltip { background: var(--bg-3); border: 1px solid var(--line); color: var(--fg); }
-.cm-tooltip-autocomplete > ul > li[aria-selected] { background: rgba(139, 92, 246, 0.4); color: var(--fg); }
+.cm-slider-help { max-width: 420px; padding: 6px 8px; font: 12px/1.5 system-ui, sans-serif; white-space: normal; }
+.cm-slider-help-title { display: flex; gap: 8px; align-items: baseline; margin-bottom: 2px; }
+.cm-slider-help-title > code { font-weight: 600; }
+.cm-slider-help-title > span { color: var(--fg-dim); }
+.cm-slider-help code { font-family: ui-monospace, monospace; font-size: 11.5px; }
 .cm-completionDetail { color: var(--fg-dim); margin-left: 8px; font-style: normal; }
 .cm-panels { background: var(--bg-2); color: var(--fg); border-color: var(--line); }
 .cm-panels input, .cm-panels button { background: var(--bg-3); color: var(--fg); border: 1px solid var(--line); }

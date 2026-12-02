@@ -1,11 +1,12 @@
 /**
- * Minimal completion (design §9): directive names, attribute names and values, char styles,
- * paragraph styles. Driven by the deck's `vocabulary` (compiled by the dev server) plus the
- * engine's own directives. Schema-driven completion is future work.
+ * Completion and hover help (design §9): directive names, attribute names and values, char
+ * styles, paragraph styles. Driven by the deck's `vocabulary` (compiled by the dev server) plus
+ * the engine's own directives, whose attributes carry short docs (`ATTR_DOCS` below; shown in the
+ * completion popup and when hovering a name). Schema-driven completion is future work.
  */
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import type { EditorState } from "@codemirror/state";
-import type { EditorView } from "@codemirror/view";
+import { hoverTooltip, type EditorView } from "@codemirror/view";
 import type { Vocabulary } from "./protocol.js";
 
 export interface CompletionData {
@@ -16,44 +17,204 @@ export interface CompletionData {
 
 type Kind = "leaf" | "container" | "text";
 
-interface DirectiveInfo {
+export interface AttrInfo {
+  /** Suggested values (empty = free-form) */
+  values: string[];
+  /** One-line summary next to the name (`px | %`) */
+  detail?: string;
+  doc?: string;
+  /** Docs of individual values */
+  valueDocs?: Record<string, string>;
+}
+
+export interface DirectiveInfo {
   name: string;
   kinds: Kind[];
   detail: string;
-  attributes: Record<string, string[]>;
+  doc?: string;
+  attributes: Record<string, AttrInfo>;
 }
 
-/** Attributes written without a value (`::slide{hidden}`) */
-const FLAGS = new Set(["hidden"]);
-
-const SLIDE_ATTRS: Record<string, string[]> = { layout: [], class: [], bg: [], footer: ["false"], hidden: ["true"], toc: [], section: [], level: ["2", "3"], "step-style": [] };
+/** Attributes usually written without a value (`::slide{hidden}`, `:::cols{steps}`): completed bare */
+const BARE = new Set(["hidden", "steps", "section"]);
 
 const GAPS = ["s", "m", "l"];
 const VALIGNS = ["top", "center", "bottom"];
 const ALIGNS = ["left", "center", "right"];
+const ANCHORS = ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"];
+
+const attr = (doc: string, values: string[] = [], detail?: string, valueDocs?: Record<string, string>): AttrInfo => ({ values, doc, detail, valueDocs });
+const free = (names: Iterable<string>, doc?: string): Record<string, AttrInfo> => Object.fromEntries([...names].map((n) => [n, { values: [], doc }]));
+
+const ID_CLASS = {
+  id: attr("Element id (`{#id}` in an attribute block)."),
+  class: attr("Classes, space-separated."),
+};
+
+/** `w` / `h` / `fit` / `style` / `id` / `class`: shared by `:::box` and `:::block`. */
+function sizeAttrs(boxStyles: string[], shrink: boolean): Record<string, AttrInfo> {
+  const fitDocs: Record<string, string> = {
+    contain: "the single image fits inside the box (default)",
+    cover: "the single image covers the box, cropped",
+    fill: "the single image is stretched to the box",
+  };
+  return {
+    w: attr("Width in logical px (default unit) or `%` of the frame. A box holding one image scales it to this width.", [], "px | %"),
+    h: attr("Height in logical px or `%`. Without it the height follows the content.", [], "px | %"),
+    fit: attr(
+      shrink
+        ? "`shrink`: shrink the text to fit a fixed `h` (placed boxes only). `contain` / `cover` / `fill`: how a single image fills a box with a fixed `h`."
+        : "How a single image fills a block with a fixed `h` (`object-fit`).",
+      shrink ? ["shrink", "contain", "cover", "fill"] : ["contain", "cover", "fill"],
+      undefined,
+      shrink ? { shrink: "shrink the text to fit the fixed height `h`", ...fitDocs } : fitDocs,
+    ),
+    style: attr("A box style of the theme (`box-styles` in theme.yaml → `.bs-<name>`).", boxStyles),
+    ...ID_CLASS,
+  };
+}
+
+/** Attributes of a placed box (`:::box{…}` and the image shorthand `![](…){…}`), design §2.4. */
+function boxAttrs(boxStyles: string[], slots: string[]): Record<string, AttrInfo> {
+  return {
+    x: attr("Horizontal offset from the anchor, in logical px (default unit) or `%`. Negative values go left. Ignored with `wrap`.", [], "px | %"),
+    y: attr("Vertical offset from the anchor, in logical px or `%`. With `wrap`: px from the target slot's top (bottom with `anchor=bottom`).", [], "px | %"),
+    ...sizeAttrs(boxStyles, true),
+    anchor: attr("Reference point of the frame that `x` / `y` offset from (default `top-left`).", ANCHORS),
+    frame: attr(
+      "Reference area: `content` (default; inside the margins), `slide` (the whole slide, for bleeds) or `slot:<name>` (a slot's grid area).",
+      ["content", "slide", ...slots.map((s) => `slot:${s}`)],
+      undefined,
+      { content: "the area inside the margins (default)", slide: "the whole slide, for bleeds" },
+    ),
+    col: attr("Columns of the standard grid, 1-based and inclusive (`8..12`, or one column `3`). Replaces `frame`.", [], "a..b"),
+    row: attr("Rows of the standard grid (`2`: the height follows the content; `2..5`: the box fills the cells).", [], "a..b"),
+    z: attr("Stacking order (default: source order). Negative goes behind the slot text.", [], "integer"),
+    reserve: attr("Shrink the overlapped slot on this side, so the text makes room for the box.", ["left", "right", "top", "bottom"]),
+    wrap: attr("Float the box at the target slot's left or right edge; the text wraps around it. `x` is ignored, `y` is px from the slot's top.", ["left", "right"]),
+    gap: attr("Space between the text and the box with `reserve` / `wrap`: `s`, `m` (default), `l` or logical px.", GAPS),
+    shape: attr(
+      "With `wrap`: the outline the text follows (`shape-outside`).",
+      ["alpha", "circle", "ellipse"],
+      undefined,
+      { alpha: "along the image's transparency", circle: "a circle in the box", ellipse: "an ellipse in the box" },
+    ),
+    target: attr("With `reserve` / `wrap`: the slot to act on (default: the slot the box is written in, else the layout's default slot).", slots),
+    overlap: attr("`allow`: no overlap warning (stamps, labels meant to sit on text).", ["allow", "warn"]),
+  };
+}
+
+/** Box attribute names that make no sense next to the ones already written (not offered). */
+function boxConflicts(used: Set<string>): Set<string> {
+  const out = new Set<string>();
+  const add = (...k: string[]) => k.forEach((x) => out.add(x));
+  if (used.has("wrap")) add("reserve", "x", "col", "row", "frame");
+  if (used.has("reserve")) add("wrap");
+  if (!used.has("wrap")) add("shape");
+  if (!used.has("wrap") && !used.has("reserve")) add("target", "gap");
+  if (used.has("col") || used.has("row")) add("frame");
+  if (used.has("frame")) add("col", "row");
+  return out;
+}
+
+const STEP_DOCS = {
+  at: "Step number where the content appears (integer ≥ 1; default: the next number).",
+  until: "Step number from which the content is hidden again.",
+};
 
 function directives(data: CompletionData, layout: string): DirectiveInfo[] {
   const v = data.vocabulary;
   const layouts = v?.layouts ?? {};
-  const params = layouts[layout]?.params ?? [];
-  const slideAttrs: Record<string, string[]> = { ...SLIDE_ATTRS, layout: Object.keys(layouts) };
-  for (const p of params) slideAttrs[p] = [];
-  for (const t of v?.tokens ?? []) slideAttrs[t] ??= [];
+  const slots = layouts[layout]?.slots ?? [];
+  const boxStyles = v?.boxStyles ?? [];
+  const stepStyles = v?.stepStyles ?? [];
+  const slideAttrs: Record<string, AttrInfo> = {
+    layout: attr("The slide's layout (decides the slots).", Object.keys(layouts)),
+    class: attr("Classes on the slide's section element."),
+    bg: attr("Background: an image path or a color."),
+    footer: attr("`false` hides the theme's master elements (footer) on this slide.", ["false", "true"]),
+    hidden: attr("Leave this slide out of the output.", ["true"]),
+    toc: attr("Short name of the section in the table of contents."),
+    section: attr("Start a section at this slide (`section` alone: titled by the slide's title; `section=\"Title\"`)."),
+    level: attr("Section level: `2` puts the section inside the previous chapter.", ["2", "3"]),
+    "step-style": attr("Step style of the theme for this slide's steps (`none` turns the deck's off).", ["none", ...stepStyles]),
+  };
+  for (const p of layouts[layout]?.params ?? []) slideAttrs[p] ??= attr(`Parameter of the \`${layout}\` layout.`);
+  for (const t of v?.tokens ?? []) slideAttrs[t] ??= attr("Theme token override for this slide.", [], "token");
+  const flowAttrs = (extra: Record<string, AttrInfo>): Record<string, AttrInfo> => ({
+    ...extra,
+    gap: attr("Space between cells: `s`, `m` (default), `l` or logical px.", GAPS),
+    valign: attr("Vertical alignment of the cells' content (default: cells stretch, content at the top).", VALIGNS),
+    align: attr("Horizontal alignment of text and inline images (default `left`).", ALIGNS),
+  });
   const out: DirectiveInfo[] = [
-    { name: "slide", kinds: ["leaf"], detail: "slide settings", attributes: slideAttrs },
-    { name: "notes", kinds: ["leaf", "container"], detail: "speaker notes", attributes: {} },
-    { name: "include", kinds: ["leaf"], detail: "include a file", attributes: { src: data.markdownFiles ?? [] } },
-    { name: "steps", kinds: ["container"], detail: "reveal items one by one", attributes: { at: [], until: [], style: [] } },
-    { name: "step", kinds: ["container"], detail: "reveal at a step", attributes: { at: [], until: [], style: [] } },
-    { name: "block", kinds: ["container"], detail: "container in the flow", attributes: { w: [], h: [], style: [], fit: ["contain", "cover", "fill"] } },
-    { name: "cols", kinds: ["container"], detail: "columns", attributes: { ratio: ["1:1", "2:1", "1:2"], gap: GAPS, valign: VALIGNS, align: ALIGNS, steps: [] } },
-    { name: "grid", kinds: ["container"], detail: "grid of cells", attributes: { cols: [], gap: GAPS, valign: VALIGNS, align: ALIGNS, steps: [] } },
-    { name: "swap", kinds: ["container"], detail: "layers shown one at a time", attributes: { at: [], valign: VALIGNS, align: ALIGNS } },
+    { name: "slide", kinds: ["leaf"], detail: "slide settings", doc: "Settings of the current slide; put it first in the slide.", attributes: slideAttrs },
+    { name: "notes", kinds: ["leaf", "container"], detail: "speaker notes", doc: "Speaker notes (`[step]` at the start of a paragraph begins the part for the next step).", attributes: {} },
+    { name: "include", kinds: ["leaf"], detail: "include a file", doc: "Insert another Markdown file here.", attributes: { src: attr("Path of the Markdown file, relative to this file.", data.markdownFiles ?? []) } },
+    {
+      name: "steps",
+      kinds: ["container"],
+      detail: "reveal items one by one",
+      doc: "Reveals the top-level list items (or blocks) one step at a time.",
+      attributes: {
+        at: attr("Step number of the first item (default: the next number)."),
+        until: attr(STEP_DOCS.until + " Must come after the last item."),
+        style: attr("Step style of the theme (`step-styles`), e.g. dim past items.", stepStyles),
+      },
+    },
+    {
+      name: "step",
+      kinds: ["container"],
+      detail: "reveal at a step",
+      doc: "Shows its content from a step on (and, with `until`, hides it again).",
+      attributes: { at: attr(STEP_DOCS.at), until: attr(STEP_DOCS.until), style: attr("Step style of the theme (`step-styles`).", stepStyles) },
+    },
+    {
+      name: "box",
+      kinds: ["container"],
+      detail: "placed box",
+      doc: "A box placed by coordinates (`x y w h`, `anchor`, `frame`) or on the grid (`col row`), out of the text flow. `reserve` / `wrap` make the text give way.",
+      attributes: boxAttrs(boxStyles, slots),
+    },
+    {
+      name: "block",
+      kinds: ["container"],
+      detail: "container in the flow",
+      doc: "A container in the text flow: a cell of `cols` / `grid`, or a framed group with `style`.",
+      attributes: sizeAttrs(boxStyles, false),
+    },
+    {
+      name: "cols",
+      kinds: ["container"],
+      detail: "columns",
+      doc: "One row of columns. Cells: the items of a single list, else each block (group blocks with `:::block`).",
+      attributes: flowAttrs({
+        ratio: attr("Column widths as parts (`2:1`, `1:2:1`; default: equal).", ["1:1", "2:1", "1:2", "1:1:1"], "a:b"),
+        steps: attr("Reveal the cells one by one (`steps=n` starts at step n)."),
+      }),
+    },
+    {
+      name: "grid",
+      kinds: ["container"],
+      detail: "grid of cells",
+      doc: "Equal cells wrapping into rows. Cells: the items of a single list, else each block.",
+      attributes: flowAttrs({
+        cols: attr("Number of columns (default: one row up to 4 cells, then balanced rows).", [], "n"),
+        steps: attr("Reveal the cells one by one (`steps=n` starts at step n)."),
+      }),
+    },
+    {
+      name: "swap",
+      kinds: ["container"],
+      detail: "layers shown one at a time",
+      doc: "Layers in one place; each step shows the next layer only. The container is as large as its largest layer.",
+      attributes: { at: attr("Step number of the second layer (to follow a `:::steps` list)."), valign: attr("Vertical alignment of the layers.", VALIGNS), align: attr("Horizontal alignment of the layers.", ALIGNS) },
+    },
   ];
   // slots of the current slide's layout
-  for (const slot of layouts[layout]?.slots ?? []) out.push({ name: slot, kinds: ["container"], detail: `slot (${layout})`, attributes: {} });
+  for (const slot of slots) out.push({ name: slot, kinds: ["container"], detail: `slot (${layout})`, doc: `Content for the \`${slot}\` slot of the \`${layout}\` layout.`, attributes: {} });
   for (const d of v?.directives ?? []) {
-    out.push({ name: d.name, kinds: [d.kind], detail: `plugin ${d.plugin}`, attributes: d.attributes ?? {} });
+    out.push({ name: d.name, kinds: [d.kind], detail: `plugin ${d.plugin}`, attributes: Object.fromEntries(Object.entries(d.attributes ?? {}).map(([k, vals]) => [k, { values: vals }])) });
   }
   for (const c of v?.components ?? []) {
     if (out.some((d) => d.name === c.name)) continue;
@@ -61,10 +222,17 @@ function directives(data: CompletionData, layout: string): DirectiveInfo[] {
       name: c.name,
       kinds: ["leaf", "container", "text"],
       detail: `component (${c.origin})`,
-      attributes: Object.fromEntries(c.params.map((p) => [p, []])),
+      doc: c.params.length ? `Parameters: ${c.params.join(", ")}.` : undefined,
+      attributes: free(c.params, "Component parameter."),
     });
   }
   return out;
+}
+
+/** The image shorthand `![](…){…}`: an image whose attribute block holds box attributes. */
+function imageShorthand(data: CompletionData, layout: string): DirectiveInfo {
+  const box = directives(data, layout).find((d) => d.name === "box")!;
+  return { ...box, name: "image", kinds: ["text"], detail: "image shorthand", doc: "Box attributes after an image (alone in its paragraph) make it a placed box: `![](fig.png){x=1120 y=360 w=640}`." };
 }
 
 /** Layout of the slide around `pos`: the nearest `::slide{layout=…}` above, up to the slide break. */
@@ -140,8 +308,43 @@ function frontmatterEnd(state: EditorState): number {
   return 0;
 }
 
+/** Help as DOM: `code` spans in backticks. */
+export function helpNode(title: string, detail: string | undefined, doc: string | undefined): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "cm-slider-help";
+  const h = el.appendChild(document.createElement("div"));
+  h.className = "cm-slider-help-title";
+  h.appendChild(document.createElement("code")).textContent = title;
+  if (detail) h.appendChild(document.createElement("span")).textContent = detail;
+  if (doc) {
+    const p = el.appendChild(document.createElement("div"));
+    doc.split("`").forEach((part, i) => {
+      if (!part) return;
+      if (i % 2) p.appendChild(document.createElement("code")).textContent = part;
+      else p.appendChild(document.createTextNode(part));
+    });
+  }
+  return el;
+}
+
+const info = (title: string, detail?: string, doc?: string) => (doc ? () => helpNode(title, detail, doc) : undefined);
+
 function options(names: Iterable<string>, type: string, detail?: (n: string) => string | undefined): Completion[] {
   return [...new Set(names)].map((label) => ({ label, type, detail: detail?.(label) }));
+}
+
+const kindOf = (colons: string): Kind => (colons.length === 1 ? "text" : colons.length === 2 ? "leaf" : "container");
+
+/** The directive whose attribute block `before` (a line prefix) ends inside, and that block's text so far. */
+function attrTarget(before: string, all: DirectiveInfo[], image: () => DirectiveInfo): { d: DirectiveInfo | undefined; inside: string } | undefined {
+  const m = /(:{1,})([\w-]+)(?:\[[^\]]*\])?\{([^}]*)$/.exec(before);
+  if (m) {
+    const kind = kindOf(m[1]!);
+    return { d: all.find((x) => x.name === m[2] && x.kinds.includes(kind)), inside: m[3]! };
+  }
+  const im = /!\[[^\]]*\]\([^)]*\)\{([^}]*)$/.exec(before);
+  if (im && !/^\s*[.#]/.test(im[1]!)) return { d: image(), inside: im[1]! };
+  return undefined;
 }
 
 export function sliderCompletions(get: () => CompletionData) {
@@ -153,28 +356,37 @@ export function sliderCompletions(get: () => CompletionData) {
     const before = line.text.slice(0, cx.pos - line.from);
     const layout = layoutAt(state, cx.pos);
     const all = directives(data, layout);
+    let m: RegExpExecArray | null;
 
-    // attribute value: `name{… key=val`
-    let m = /(:{1,})([\w-]+)(?:\[[^\]]*\])?\{((?:[^}]*\s)?)([\w-]+)=("?)([^\s"}]*)$/.exec(before);
-    if (m) {
-      const kind: Kind = m[1]!.length === 1 ? "text" : m[1]!.length === 2 ? "leaf" : "container";
-      const d = all.find((x) => x.name === m![2] && x.kinds.includes(kind));
-      const values = d?.attributes[m[4]!] ?? [];
-      if (!values.length) return null;
-      return { from: cx.pos - m[6]!.length, options: options(values, "enum"), validFor: /^[\w./-]*$/ };
-    }
-    // attribute name: `name{… ke`
-    m = /(:{1,})([\w-]+)(?:\[[^\]]*\])?\{((?:[^}]*\s)?)([\w-]*)$/.exec(before);
-    if (m) {
-      const kind: Kind = m[1]!.length === 1 ? "text" : m[1]!.length === 2 ? "leaf" : "container";
-      const d = all.find((x) => x.name === m![2] && x.kinds.includes(kind));
+    const target = attrTarget(before, all, () => imageShorthand(data, layout));
+    if (target) {
+      const { d, inside } = target;
       if (!d) return null;
-      const used = new Set([...m[3]!.matchAll(/([\w-]+)=/g)].map((x) => x[1]));
-      const names = Object.keys(d.attributes).filter((a) => !used.has(a));
+      // attribute value: `… key=val`
+      m = /(?:^|\s)([\w-]+)=("?)([^\s"}]*)$/.exec(inside);
+      if (m) {
+        const a = d.attributes[m[1]!];
+        if (!a?.values.length) return null;
+        return {
+          from: cx.pos - m[3]!.length,
+          options: [...new Set(a.values)].map((label) => ({ label, type: "enum", info: info(`${m![1]}=${label}`, undefined, a.valueDocs?.[label]) })),
+          validFor: /^[\w./:-]*$/,
+        };
+      }
+      // attribute name: `… ke`
+      m = /(?:^|\s)([\w-]*)$/.exec(inside);
+      if (!m) return null;
+      const used = new Set([...inside.matchAll(/(?:^|\s)([\w-]+)(?==|\s|$)/g)].map((x) => x[1]!));
+      used.delete(m[1]!);
+      const hide = d.name === "box" || d.name === "image" ? boxConflicts(used) : new Set<string>();
+      const names = Object.keys(d.attributes).filter((a) => !used.has(a) && !hide.has(a));
       if (!names.length) return null;
       return {
-        from: cx.pos - m[4]!.length,
-        options: names.map((label) => ({ label, type: "property", apply: FLAGS.has(label) ? label : `${label}=` })),
+        from: cx.pos - m[1]!.length,
+        options: names.map((label) => {
+          const a = d.attributes[label]!;
+          return { label, type: "property", detail: a.detail, info: info(label, a.detail, a.doc), apply: BARE.has(label) ? label : `${label}=` };
+        }),
         validFor: /^[\w-]*$/,
       };
     }
@@ -202,7 +414,13 @@ export function sliderCompletions(get: () => CompletionData) {
       const closes = kind === "container" && line.text.slice(cx.pos - line.from).trim() === "";
       return {
         from: cx.pos - m[3]!.length,
-        options: list.map((d) => ({ label: d.name, type: "keyword", detail: d.detail, apply: closes ? withClosingLine(d.name, m![1]!) : undefined })),
+        options: list.map((d) => ({
+          label: d.name,
+          type: "keyword",
+          detail: d.detail,
+          info: info(`${m![2]}${d.name}`, d.detail, d.doc),
+          apply: closes ? withClosingLine(d.name, m![1]!) : undefined,
+        })),
         validFor: /^[\w-]*$/,
       };
     }
@@ -218,4 +436,79 @@ export function sliderCompletions(get: () => CompletionData) {
     }
     return null;
   };
+}
+
+export interface Help {
+  from: number;
+  to: number;
+  title: string;
+  detail?: string;
+  doc?: string;
+}
+
+/**
+ * Help for the word at `pos`: a directive name, or an attribute name / value in a directive's or an
+ * image shorthand's attribute block. Undefined when there is nothing to say.
+ */
+export function helpAt(state: EditorState, pos: number, data: CompletionData): Help | undefined {
+  if (pos < frontmatterEnd(state)) return undefined;
+  const line = state.doc.lineAt(pos);
+  const text = line.text;
+  const at = pos - line.from;
+  const layout = layoutAt(state, pos);
+  let all: DirectiveInfo[] | undefined;
+  const list = () => (all ??= directives(data, layout));
+
+  const inBlock = (d: DirectiveInfo | undefined, blockFrom: number, block: string): Help | undefined => {
+    if (!d) return undefined;
+    for (const a of block.matchAll(/([\w-]+)(?:=("[^"]*"|[^\s}]*))?/g)) {
+      const s = blockFrom + a.index!;
+      const nameEnd = s + a[1]!.length;
+      const end = s + a[0].length;
+      if (at < s || at > end) continue;
+      const info = d.attributes[a[1]!];
+      if (!info) return undefined;
+      const value = a[2]?.replace(/^"|"$/g, "");
+      if (at > nameEnd && value && info.valueDocs?.[value]) {
+        return { from: line.from + nameEnd + 1, to: line.from + end, title: `${a[1]}=${value}`, doc: info.valueDocs[value] };
+      }
+      if (!info.doc) return undefined;
+      return { from: line.from + s, to: line.from + end, title: a[1]!, detail: info.detail, doc: info.doc };
+    }
+    return undefined;
+  };
+
+  for (const m of text.matchAll(/(:{1,3})([A-Za-z][\w-]*)(\[[^\]]*\])?(\{[^}]*\}?)?/g)) {
+    const start = m.index!;
+    if (at < start || at > start + m[0].length) continue;
+    const kind = kindOf(m[1]!);
+    if (kind !== "text" && text.slice(0, start).trim()) continue;
+    const d = list().find((x) => x.name === m[2] && x.kinds.includes(kind));
+    if (!d) continue;
+    const nameFrom = start + m[1]!.length;
+    if (at <= nameFrom + m[2]!.length) {
+      return { from: line.from + start, to: line.from + nameFrom + m[2]!.length, title: `${m[1]}${d.name}`, detail: d.detail, doc: d.doc };
+    }
+    if (m[4]) {
+      const blockFrom = nameFrom + m[2]!.length + (m[3]?.length ?? 0) + 1;
+      return inBlock(d, blockFrom, m[4].slice(1));
+    }
+    return undefined;
+  }
+  for (const m of text.matchAll(/!\[[^\]]*\]\([^)]*\)(\{[^}]*\}?)/g)) {
+    const blockFrom = m.index! + m[0].length - m[1]!.length + 1;
+    if (at < blockFrom || at > m.index! + m[0].length) continue;
+    if (/^\s*[.#]/.test(m[1]!.slice(1))) return undefined;
+    return inBlock(imageShorthand(data, layout), blockFrom, m[1]!.slice(1));
+  }
+  return undefined;
+}
+
+/** Hover tooltips with `helpAt`. */
+export function sliderHover(get: () => CompletionData) {
+  return hoverTooltip((view: EditorView, pos: number) => {
+    const h = helpAt(view.state, pos, get());
+    if (!h) return null;
+    return { pos: h.from, end: h.to, above: true, create: () => ({ dom: helpNode(h.title, h.detail, h.doc) }) };
+  });
 }

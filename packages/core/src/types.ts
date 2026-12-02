@@ -136,6 +136,10 @@ export interface Vocabulary {
   components: { name: string; origin: "deck" | "theme" | "builtin"; params: string[]; used: boolean }[];
   charStyles: string[];
   paragraphStyles: string[];
+  /** Theme box styles (`style=` of `:::box` / `:::block`) */
+  boxStyles: string[];
+  /** Theme step styles (`style=` of `:::steps` / `:::step`, `::slide{step-style=}`) */
+  stepStyles: string[];
   /** Theme and engine tokens (usable as `::slide` attributes and in `tokens:`) */
   tokens: string[];
 }

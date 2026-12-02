@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CompletionContext } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { diffText, parseSrc, slideAt } from "./source.js";
-import { layoutAt, openContainers, sliderCompletions } from "./complete.js";
+import { helpAt, layoutAt, openContainers, sliderCompletions } from "./complete.js";
 import type { Vocabulary } from "./protocol.js";
 import { diffAttrs, findBoxAttrs, fmtCells, fmtLen, nearestTrack, parseAnchor, parseCells, placeFromRect, rectFromPlace, snapAxis, tracksOf, updateAttrBlock } from "./boxedit.js";
 
@@ -35,6 +35,8 @@ const vocabulary: Vocabulary = {
   components: [{ name: "quote", origin: "deck", params: ["by"], used: true }],
   charStyles: ["accent", "mark"],
   paragraphStyles: ["lead", "small"],
+  boxStyles: ["card", "callout"],
+  stepStyles: ["dim"],
   tokens: ["color-accent"],
 };
 
@@ -86,6 +88,46 @@ describe("completion", () => {
     expect(complete("text :ac|")).toEqual(["accent", "mark", "quote"]);
     expect(complete("Note:|")).toBeNull();
     expect(complete("---\ntheme: x\n::sl|\n---\n")).toBeNull();
+  });
+  it("box attributes: names with docs, values, conflicts", () => {
+    expect(complete(":::box{|")).toEqual(expect.arrayContaining(["x", "y", "w", "h", "anchor", "frame", "col", "row", "reserve", "wrap", "style", "fit"]));
+    expect(complete(":::box{|")).not.toContain("shape"); // only with wrap
+    expect(complete(":::box{anchor=|")).toEqual(expect.arrayContaining(["top-left", "bottom-right", "center"]));
+    expect(complete(":::box{style=|")).toEqual(["card", "callout"]);
+    expect(complete("::slide{layout=two-col}\n\n:::box{frame=slot:|")).toEqual(["content", "slide", "slot:title", "slot:left", "slot:right"]);
+    const wrap = complete(":::box{wrap=right |")!;
+    expect(wrap).toEqual(expect.arrayContaining(["shape", "target", "gap", "y"]));
+    expect(wrap).not.toContain("x");
+    expect(wrap).not.toContain("reserve");
+    expect(complete(":::box{col=8..12 |")).not.toContain("frame");
+    expect(complete(":::block{|")).toEqual(["w", "h", "fit", "style", "id", "class"]);
+    expect(complete(":::steps{style=|")).toEqual(["dim"]);
+    expect(complete(":::cols{|")).toEqual(expect.arrayContaining(["ratio", "gap", "valign", "align", "steps"]));
+    const pos = 7;
+    const r = sliderCompletions(() => ({ vocabulary }))(new CompletionContext(EditorState.create({ doc: ":::box{" }), pos, false))!;
+    const x = r.options.find((o) => o.label === "x")!;
+    expect(x.detail).toBe("px | %");
+    expect(typeof x.info).toBe("function");
+  });
+  it("image shorthand takes box attributes; {. stays a paragraph style", () => {
+    expect(complete("![](a.png){x=10 |")).toEqual(expect.arrayContaining(["y", "w", "reserve"]));
+    expect(complete("![](a.png){x=10 |")).not.toContain("x");
+    expect(complete("![](a.png){reserve=|")).toEqual(["left", "right", "top", "bottom"]);
+    expect(complete("![](a.png) {.|")).toEqual(["lead", "small"]);
+  });
+  it("hover help for directive names, attribute names and values", () => {
+    const help = (doc: string) => {
+      const pos = doc.indexOf("|");
+      return helpAt(EditorState.create({ doc: doc.replace("|", "") }), pos, { vocabulary });
+    };
+    expect(help(":::b|ox{x=1}")).toMatchObject({ title: ":::box", detail: "placed box" });
+    expect(help(":::box{x=1 anc|hor=center}")).toMatchObject({ title: "anchor" });
+    expect(help(":::box{fit=sh|rink h=200}")).toMatchObject({ title: "fit=shrink" });
+    expect(help("![](a.png){w=640 res|erve=right}")).toMatchObject({ title: "reserve" });
+    expect(help("![](a.png){frame=slot:body w|=6}")).toMatchObject({ title: "w" });
+    expect(help("::slide{la|yout=content}")).toMatchObject({ title: "layout" });
+    expect(help("plain te|xt")).toBeUndefined();
+    expect(help(":::diagram{ty|pe=cycle}")).toBeUndefined(); // plugin attributes have no docs
   });
   it("layoutAt stops at the slide break", () => {
     const state = EditorState.create({ doc: "::slide{layout=two-col}\n\nx\n\n---\n\ny" });

@@ -584,6 +584,8 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
       components: components.list(),
       charStyles: Object.keys(theme?.["char-styles"] ?? {}),
       paragraphStyles: Object.keys(theme?.["paragraph-styles"] ?? {}),
+      boxStyles: Object.keys(theme?.["box-styles"] ?? {}),
+      stepStyles: Object.keys(theme?.["step-styles"] ?? {}),
       tokens: [...knownTokens].sort(),
     },
     files: [...files].filter((f) => !f.split(path.sep).includes("node_modules")).sort(),

@@ -23,7 +23,7 @@ import {
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import type { MarkdownConfig } from "@lezer/markdown";
-import { sliderCompletions, type CompletionData } from "./complete.js";
+import { sliderCompletions, sliderHover, type CompletionData } from "./complete.js";
 
 /** YAML frontmatter at the top of the file (lezer-markdown would read it as hr + setext heading). */
 const Frontmatter: MarkdownConfig = {
@@ -217,6 +217,20 @@ function stepGutter(hooks: EditorHooks): Extension {
   ];
 }
 
+/**
+ * Dark tooltips (completion, its info, hover help, lint). CodeMirror's base theme paints tooltips
+ * light with a scoped, more specific selector, so plain CSS in style.css does not win.
+ */
+const tooltipTheme = EditorView.theme(
+  {
+    ".cm-tooltip": { backgroundColor: "var(--bg-3)", border: "1px solid var(--line)", color: "var(--fg)" },
+    ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "rgba(139, 92, 246, 0.4)", color: "var(--fg)" },
+    ".cm-tooltip.cm-completionInfo": { padding: "0" },
+    ".cm-diagnostic": { color: "var(--fg)" },
+  },
+  { dark: true },
+);
+
 export interface EditorHooks {
   /** A step chip in the gutter: click shows that step; enter / leave preview it */
   onStep?: (slide: number, step: number, action: "click" | "enter" | "leave") => void;
@@ -243,9 +257,10 @@ export function editorExtensions(hooks: EditorHooks, lang: "markdown" | "plain")
     search({ top: true }),
     EditorView.lineWrapping,
     lintGutter(),
+    tooltipTheme,
     syntaxHighlighting(highlight),
     lang === "markdown" ? [markdown({ base: markdownLanguage, extensions: [Frontmatter] }), sliderSyntaxPlugin, slideBreaks] : [],
-    lang === "markdown" ? autocompletion({ override: [sliderCompletions(hooks.completion)], icons: false }) : [],
+    lang === "markdown" ? [autocompletion({ override: [sliderCompletions(hooks.completion)], icons: false }), sliderHover(hooks.completion)] : [],
     keymap.of([
       { key: "Mod-s", preventDefault: true, run: () => (hooks.save(), true) },
       ...closeBracketsKeymap,
