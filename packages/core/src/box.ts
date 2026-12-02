@@ -269,7 +269,7 @@ export function isMediaBox(box: ContainerDirective): boolean {
  * Element properties of a box. `area` is the grid area of the frame (grid placement or
  * `frame=slot:<name>`); `index` numbers the placed boxes of a slide (fit / warnings).
  */
-export function boxProperties(spec: BoxSpec, o: { area?: GridArea; index?: number; media: boolean; imageUrl?: string; step?: number }): Properties {
+export function boxProperties(spec: BoxSpec, o: { area?: GridArea; index?: number; media: boolean; imageUrl?: string; step?: Properties }): Properties {
   const classes = ["box"];
   if (spec.placed) classes.push(spec.mode === "wrap" ? "box-wrap" : "box-placed");
   if (spec.style) classes.push(`bs-${spec.style}`);
@@ -318,7 +318,11 @@ export function boxProperties(spec: BoxSpec, o: { area?: GridArea; index?: numbe
   if (spec.shrink) props.dataFit = "shrink";
   if (spec.allowOverlap) props.dataOverlap = "allow";
   if (o.index !== undefined) props.dataBox = String(o.index);
-  if (o.step !== undefined) props.dataStep = String(o.step);
+  if (o.step) {
+    const { className, ...rest } = o.step;
+    Object.assign(props, rest);
+    if (Array.isArray(className)) classes.push(...(className as string[])); // step style classes
+  }
   for (const [k, v] of Object.entries(spec.extra)) props[`data-${k}`] = v;
   if (style.length) props.style = style.join(";");
   return props;

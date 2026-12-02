@@ -5,7 +5,7 @@
  * slide. Navigation is synced with the audience window over the BroadcastChannel in index.ts.
  */
 import type { ReadyResult, RendererConfig } from "./index.js";
-import { applyStep } from "./steps.js";
+import { applyNoteStep, applyStep } from "./steps.js";
 
 export interface PresenterHost {
   config: RendererConfig;
@@ -38,6 +38,12 @@ const CSS = `
   flex: 1; min-height: 0; overflow: auto; padding: 12px 16px; border-radius: 6px; background: #1b1b20;
   font-size: var(--sp-notes-size, 24px); line-height: 1.55; color: #ececf1;
 }
+/* step markers in notes ([step], design §2.6): the part for the current step stands out */
+.sp-notes .note-past { opacity: 0.4; }
+.sp-notes .note-future { opacity: 0.7; }
+.sp-notes .note-step { border-left: 4px solid transparent; padding-left: 10px; margin-left: -14px; }
+.sp-notes .note-step.note-current { border-left-color: #f5b942; }
+.sp-notes li.note-current::marker { color: #f5b942; }
 .sp-notes.empty { color: #6b6b73; font-style: italic; }
 .sp-notes p, .sp-notes ul, .sp-notes ol { margin: 0 0 0.6em; }
 .sp-bar { grid-column: 1 / -1; display: flex; gap: 28px; align-items: baseline; font-variant-numeric: tabular-nums; }
@@ -185,6 +191,8 @@ export function startPresenter(host: PresenterHost) {
     notes.classList.toggle("empty", !html);
     if (html) notes.innerHTML = html;
     else notes.textContent = "no notes";
+    applyNoteStep(notes, step);
+    notes.querySelector(".note-current")?.scrollIntoView({ block: "nearest" });
 
     // next position: the next step of this slide, or the next slide at step 0
     let target: { el: HTMLElement; step: number } | undefined;

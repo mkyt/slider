@@ -133,6 +133,9 @@ Appears together with the first
 ```
 
 - Step 0 = right after entering the slide. Elements not yet reached keep their space (the layout does not move)
+- `until=n` hides it again from step n on: `:::step{until=3}` (shown from the start until step 3), `:::step{at=1 until=3}`, `:::steps{until=5}` (all items go at 5). The space stays empty
+- Dim past steps / mark the current one with a theme step style: `:::steps{style=dim}`, or for a slide / the whole deck `::slide{step-style=focus}` / frontmatter `step-style: dim` (`step-style=none` turns it off). `minimal`: `dim`, `highlight`, `focus`. Not visible in the default export (one page per slide); check with `--steps=all`
+- Notes can follow the steps: in `:::notes`, start a paragraph or bullet with `[step]` (the next step) or `[step:3]`; the presenter view highlights the part for the current step
 - Diagrams too: `:::diagram{type=process steps}` (nodes appear in order)
 - Code lines too: ` ```ts {2-3|5|all} ` (see Math and code)
 - Export shows every step on one page by default; `--steps=all` gives one page per step

@@ -25,3 +25,38 @@ describe("state sequences", () => {
     expect(seqState([2], 0)).toBe(0);
   });
 });
+
+describe("applyStep", () => {
+  // a tiny stand-in for the DOM: elements with dataset and classList
+  const node = (step: number, until?: number) => {
+    const cls = new Set<string>();
+    return {
+      dataset: { step: String(step), stepUntil: until === undefined ? undefined : String(until) },
+      classList: { toggle: (c: string, on: boolean) => (on ? cls.add(c) : cls.delete(c)) },
+      closest: () => null,
+      cls,
+    };
+  };
+  const slide = (els: ReturnType<typeof node>[]) =>
+    ({ dataset: {}, querySelectorAll: (q: string) => (q === "[data-step]" ? els : []) }) as unknown as HTMLElement;
+
+  it("future, current, past and gone (until)", async () => {
+    const { applyStep } = await import("./steps.js");
+    const a = node(1), b = node(2), c = node(0, 2);
+    applyStep(slide([a, b, c]), 1);
+    expect([...a.cls]).toEqual(["step-current"]);
+    expect([...b.cls]).toEqual(["step-future"]);
+    expect([...c.cls]).toEqual(["step-past"]);
+    applyStep(slide([a, b, c]), 2);
+    expect([...a.cls]).toEqual(["step-past"]);
+    expect([...b.cls]).toEqual(["step-current"]);
+    expect([...c.cls]).toEqual(["step-gone"]);
+  });
+  it("summary: no past / current", async () => {
+    const { applyStep } = await import("./steps.js");
+    const a = node(1), b = node(2, 3);
+    applyStep(slide([a, b]), 2, { summary: true });
+    expect([...a.cls]).toEqual([]);
+    expect([...b.cls]).toEqual([]);
+  });
+});

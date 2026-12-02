@@ -151,11 +151,15 @@ export default definePlugin({
 
 # Steps
 
-:::steps
+:::steps{style=focus}
 - List items inside `:::steps` appear one at a time
 - → / Space for the next step, ← to go back
-- Steps not yet reached keep their space (fit does not change)
+- `style=focus` (a theme step style) dims past steps and marks the current one
 :::/steps
+
+:::step{until=3}
+Steps not yet reached keep their space (fit does not change). This line goes at step 3 (`until=3`) {.caption}
+:::/step
 
 :::step
 `:::step{at=n}` shows any block at step n. Press `p` for the presenter view. {.lead}
@@ -164,8 +168,10 @@ export default definePlugin({
 :::notes
 Speaker notes, shown in the presenter view (`p`).
 
-- The current step and the next position are previewed
-- Click the timer to pause it; `r` resets it
+[step] `[step]` starts the part for the next step: the presenter view highlights it
+
+- [step] The current step and the next position are previewed
+- [step] Click the timer to pause it; `r` resets it
 :::/notes
 
 ---

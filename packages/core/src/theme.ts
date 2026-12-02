@@ -90,6 +90,12 @@ export const ThemeSchema = z
     "char-styles": z.record(z.string(), CssDecls).default({}),
     /** `:::box{style=<name>}` → `.bs-<name>` (design §2.4) */
     "box-styles": z.record(z.string(), CssDecls).default({}),
+    /**
+     * Looks of the step states (design §2.6): `step-style: <name>` (deck / slide) or
+     * `:::steps{style=<name>}` → `.ss-<name>`. `past`: revealed at an earlier step; `current`:
+     * revealed at this step. Not-yet-revealed and `until`-hidden elements stay hidden.
+     */
+    "step-styles": z.record(z.string(), z.object({ past: CssDecls.optional(), current: CssDecls.optional() }).strict()).default({}),
     master: z
       .object({
         background: z.string().optional(),
@@ -394,6 +400,15 @@ export function themeToCss(
   }
   for (const [name, d] of Object.entries(theme["box-styles"])) {
     out += `  .bs-${cssIdent(name)} {\n${decls(d)}\n  }\n`;
+  }
+  for (const [name, d] of Object.entries(theme["step-styles"])) {
+    // the class sits on the stepped element itself (:::steps{style}) or on an ancestor (slide)
+    for (const state of ["past", "current"] as const) {
+      const decl = d[state];
+      if (!decl) continue;
+      const ss = `.ss-${cssIdent(name)}`;
+      out += `  ${ss}.step-${state}, ${ss} .step-${state} {\n${decls(decl)}\n  }\n`;
+    }
   }
   if (theme.master.background) {
     out += `  .slide {\n    background: ${theme.master.background};\n  }\n`;

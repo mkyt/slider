@@ -106,7 +106,8 @@ async function* shots(page: Page, steps: "final" | "all", size: { width: number;
     // final: the last step only; all: every step 0..n
     const list = steps === "all" && n > 0 ? [...Array(n + 1).keys()] : [n];
     for (const s of list) {
-      await page.evaluate(([k, st]) => window.slider!.goto(k!, st), [i, s]);
+      // one page per slide: the slide as a whole (a step style does not dim it)
+      await page.evaluate(([k, st, summary]) => window.slider!.goto(k as number, st as number, { summary: !!summary }), [i, s, steps === "final"] as const);
       const png = await page.screenshot({ clip: { x: 0, y: 0, ...size } });
       yield { slide: i, index: indices[i] ?? i, step: s, steps: n, multi: list.length > 1, png };
     }
@@ -253,7 +254,7 @@ declare global {
     slider?: {
       count(): number;
       steps(slide: number): number;
-      goto(slide: number, step?: number): void;
+      goto(slide: number, step?: number, opts?: { summary?: boolean }): void;
       setView(v: "single" | "all" | "handout", opts?: { steps?: "final" | "all"; slides?: number[]; outline?: { slide: number; level: number }[] }): void;
     };
   }

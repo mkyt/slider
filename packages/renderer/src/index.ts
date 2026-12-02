@@ -94,8 +94,11 @@ export interface SliderApi {
   /** Number of steps of a slide (default: the current one) */
   steps(slide?: number): number;
   count(): number;
-  /** Go to a slide (0-based) and step (default 0; clamped, `Infinity` = last step) */
-  goto(slide: number, step?: number): void;
+  /**
+   * Go to a slide (0-based) and step (default 0; clamped, `Infinity` = last step). `summary`:
+   * show the slide as a whole, without past / current step states (export of one page per slide)
+   */
+  goto(slide: number, step?: number, opts?: { summary?: boolean }): void;
   /** Next step, or the next slide */
   next(): void;
   /** Previous step, or the previous slide at its last step */
@@ -587,7 +590,7 @@ function start(): SliderApi {
 
   const stepsAt = (i: number) => (list[i] ? stepsOf(list[i]) : 0);
 
-  const goto = (i: number, s = 0, remote = false) => {
+  const goto = (i: number, s = 0, remote = false, summary = false) => {
     if (list.length === 0) return;
     const next = Math.max(0, Math.min(list.length - 1, Math.trunc(i) || 0));
     const max = stepsAt(next);
@@ -595,7 +598,7 @@ function start(): SliderApi {
     for (const el of slides) el.classList.remove("is-current");
     const slide = list[next]!;
     slide.classList.add("is-current");
-    applyStep(slide, st);
+    applyStep(slide, st, { summary });
     const changed = next !== index || st !== step;
     index = next;
     step = st;
@@ -657,7 +660,8 @@ function start(): SliderApi {
             clones.push(c);
           }
         }
-        applyStep(el, n);
+        // one page per slide: the slide as a whole; with steps=all the last page is the last step
+        applyStep(el, n, { summary: !(v === "all" && opts.steps === "all") });
       }
       if (v === "handout") {
         undoView.push(startHandout(stage, shown.map((el) => ({ el, number: list.indexOf(el) + 1 })), list.length, config.size));
@@ -682,7 +686,7 @@ function start(): SliderApi {
 
   const initial = parsePosition(location.hash);
   // every slide starts fully revealed (what you see when coming back to it)
-  for (const el of list) applyStep(el, stepsOf(el));
+  for (const el of list) applyStep(el, stepsOf(el), { summary: true });
   goto(initial?.index ?? 0, initial?.step ?? 0, true);
   setView((params.get("view") as View | null) ?? "single");
   window.addEventListener("resize", rescale);
@@ -761,7 +765,10 @@ function start(): SliderApi {
     // mount after fonts (clients may measure text, e.g. diagram layout); before fit
     // clients may add data-step elements (e.g. diagram connectors): re-apply the step state
     const reapplySteps = () => {
-      for (const el of list) applyStep(el, el === list[index] ? step : stepsOf(el));
+      for (const el of list) {
+        if (el === list[index] && view === "single") applyStep(el, step);
+        else applyStep(el, stepsOf(el), { summary: true });
+      }
     };
     await runClients("mount", await clients, stage, mode, warnings);
     reapplySteps();
@@ -815,7 +822,7 @@ function start(): SliderApi {
     step: () => step,
     steps: (i?: number) => stepsAt(i ?? index),
     count: () => list.length,
-    goto: (i, s) => goto(i, s),
+    goto: (i, s, o) => goto(i, s, false, !!o?.summary),
     next,
     prev,
     setView,

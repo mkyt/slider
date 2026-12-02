@@ -26,7 +26,7 @@ interface DirectiveInfo {
 /** Attributes written without a value (`::slide{hidden}`) */
 const FLAGS = new Set(["hidden"]);
 
-const SLIDE_ATTRS: Record<string, string[]> = { layout: [], class: [], bg: [], footer: ["false"], hidden: ["true"], toc: [], section: [], level: ["2", "3"] };
+const SLIDE_ATTRS: Record<string, string[]> = { layout: [], class: [], bg: [], footer: ["false"], hidden: ["true"], toc: [], section: [], level: ["2", "3"], "step-style": [] };
 
 function directives(data: CompletionData, layout: string): DirectiveInfo[] {
   const v = data.vocabulary;
@@ -39,8 +39,8 @@ function directives(data: CompletionData, layout: string): DirectiveInfo[] {
     { name: "slide", kinds: ["leaf"], detail: "slide settings", attributes: slideAttrs },
     { name: "notes", kinds: ["leaf", "container"], detail: "speaker notes", attributes: {} },
     { name: "include", kinds: ["leaf"], detail: "include a file", attributes: { src: data.markdownFiles ?? [] } },
-    { name: "steps", kinds: ["container"], detail: "reveal items one by one", attributes: {} },
-    { name: "step", kinds: ["container"], detail: "reveal at a step", attributes: { at: [] } },
+    { name: "steps", kinds: ["container"], detail: "reveal items one by one", attributes: { at: [], until: [], style: [] } },
+    { name: "step", kinds: ["container"], detail: "reveal at a step", attributes: { at: [], until: [], style: [] } },
   ];
   // slots of the current slide's layout
   for (const slot of layouts[layout]?.slots ?? []) out.push({ name: slot, kinds: ["container"], detail: `slot (${layout})`, attributes: {} });

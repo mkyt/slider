@@ -14,6 +14,9 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Added
 
+- **Step states and step styles**: stepped elements get `.step-past` and `.step-current` while presenting, and themes give them a look with `step-styles` (`.ss-<name>`). Pick one with `:::steps{style=dim}`, `::slide{step-style=focus}` or frontmatter `step-style: dim`; `minimal` ships `dim` (fade past steps), `highlight` (accent on the current one) and `focus` (both). One-page-per-slide views (overview, default export) are not dimmed. Unknown names give `unknown-step-style`
+- **`until=n`** on `:::steps` / `:::step` hides the content again from step n on (`:::step{until=3}` alone is shown from the start). Problems give `step-until`
+- **Step markers in notes**: in `:::notes`, a paragraph or bullet starting with `[step]` / `[step:n]` belongs to that step; the presenter view highlights the current part, dims the past and scrolls to it. Markers are removed from the exported notes
 - **More export outputs**: `--handout` writes an A4 PDF with each slide and its speaker notes below it (`<deck>-handout.pdf`), `--notes` writes the speaker notes as Markdown (`<deck>-notes.md`; needs no browser on its own), and `--range 1,6-8` limits any export to some slides (numbers as presented). PDFs get **bookmarks** that follow the sections and slide titles (`--no-outline` to leave them out). `slider init`'s Makefile gets `make handout` and `make notes`
 - PPTX notes: the text of a loose list item stays on its bullet's line
 - **Code line highlights**: ` ```ts {2,4-5} ` highlights lines and dims the rest; ` ```ts {2-3|5|all} ` moves the highlight one step per `|` on the slide's step timeline (`at=3` sets the step of the first change), as in Marp and Slidev. ` ```ts {lines=true} ` shows line numbers, `start=12` starts them at 12. Problems give `code-attr` warnings

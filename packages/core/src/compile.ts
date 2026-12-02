@@ -39,7 +39,7 @@ import { interpolate, type TemplateContext } from "./template.js";
 import { expandIncludes, type IncludeEnv } from "./include.js";
 import { ComponentRegistry, expandComponents } from "./components.js";
 import { fileOf, stampPosition } from "./source-map.js";
-import { assignSteps, countSteps, stepOf } from "./steps.js";
+import { assignSteps, countSteps, inheritStep, markNoteSteps, noteStepOf, stepOf, stepProps, stepStylesOf } from "./steps.js";
 import { boxProperties, boxSpecOf, imageBox, isBox, isMediaBox, parseAnchor, parseBox, placeCss, wrapSpacerHtml, type BoxSpec } from "./box.js";
 import { opaqueLines, pairDirectiveFences } from "./fences.js";
 import { resolvePlugins, RESERVED_DIRECTIVES, type ActivePlugin, type PluginRegistry, type SliderPlugin, type TransformContext, type TransformHandler } from "./plugin.js";
@@ -69,7 +69,7 @@ export interface CompileOptions {
   sourceLines?: boolean;
 }
 
-const SLIDE_ATTRS = new Set(["layout", "id", "class", "bg", "footer", "hidden", "toc", "section", "level"]);
+const SLIDE_ATTRS = new Set(["layout", "id", "class", "bg", "footer", "hidden", "toc", "section", "level", "step-style"]);
 
 export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   const file = path.resolve(opts.file);
@@ -347,6 +347,13 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     const classes = ["slide", `layout-${d.layout}`];
     if (d.attrs.class) classes.push(...d.attrs.class.split(/\s+/).filter(Boolean));
     if (isTrue(d.attrs.hidden)) classes.push("is-hidden");
+    // step style (design §2.6): the slide's, else the deck's
+    const stepStyle = d.attrs["step-style"] ?? (typeof meta["step-style"] === "string" ? meta["step-style"] : undefined);
+    for (const st of (stepStyle ?? "").split(/\s+/).filter(Boolean)) {
+      if (st === "none") continue;
+      if (!theme?.["step-styles"][st]) diagnostics.push({ severity: "warning", code: "unknown-step-style", message: `theme has no step style "${st}"`, slide: index, source: d.source });
+      classes.push(`ss-${st}`);
+    }
 
     // tokens & unknown attributes
     const slideTokens: Record<string, string> = {};
@@ -481,7 +488,14 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     let notesHtml: string | undefined;
     if (draftNotes.length) {
       const root: Root = { type: "root", children: structuredClone(draftNotes) as Root["children"] };
+      const marked = markNoteSteps(root);
       await prepareMdast(root, prep);
+      if (marked) {
+        visit(root, "listItem", (li) => {
+          const n = noteStepOf(li);
+          if (n !== undefined) li.data = { ...li.data, hProperties: { ...li.data?.hProperties, "data-note-step": String(n) } };
+        });
+      }
       const hast = toSlotHast(root);
       notesHtml = toHtml(hast, { allowDangerousHtml: true });
       slideEl.children.push(h("aside", { className: ["notes"] }, hast.children as ElementContent[]));
@@ -859,7 +873,16 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
   const charStyles = p.theme?.theme["char-styles"] ?? {};
   const paraStyles = p.theme?.theme["paragraph-styles"] ?? {};
   const boxStyles = p.theme?.theme["box-styles"] ?? {};
+  const stepStyles = p.theme?.theme["step-styles"] ?? {};
   const jobs: PluginJob[] = [];
+  const checked = new Set<string>();
+  const checkStepStyles = (node: MdastNodes) => {
+    for (const st of stepStylesOf(node)) {
+      if (stepStyles[st] || checked.has(st)) continue;
+      checked.add(st); // once per slide (a list's items share their container's styles)
+      p.diagnostics.push({ severity: "warning", code: "unknown-step-style", message: `theme has no step style "${st}"`, slide: p.slide, source: pos(p.file, node as RootContent) });
+    }
+  };
 
   visit(root, (node, index, parent) => {
     const declined = (node.data as Record<string, unknown> | undefined)?.[DECLINED] === true;
@@ -926,18 +949,21 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
         index: data.sliderBoxIndex,
         media,
         imageUrl: spec.shape === "alpha" ? firstImageUrl(node, p) : undefined,
-        step: stepOf(node),
+        step: stepProps(node) as Properties | undefined,
       });
       if (spec.shape === "alpha" && !media) {
         p.diagnostics.push({ severity: "warning", code: "box", message: "box: shape=alpha needs a box holding a single image", slide: p.slide, source: pos(p.file, node) });
       }
+      checkStepStyles(node);
       node.data = { ...node.data, hName: "div", hProperties: props };
       node.children = [{ type: BOX_INNER, data: { hProperties: { className: ["box-inner"] } }, children: node.children } as never];
       return;
     }
     if (node.type === "containerDirective" && node.name === "step" && stepOf(node) !== undefined) {
-      const { at: _at, ...attrs } = node.attributes ?? {};
-      node.data = { ...node.data, hName: "div", hProperties: { ...directiveProps(attrs, ["step"]), "data-step": String(stepOf(node)) } };
+      const { at: _at, until: _until, style: _style, ...attrs } = node.attributes ?? {};
+      const props = directiveProps(attrs, ["step"]);
+      checkStepStyles(node);
+      node.data = { ...node.data, hName: "div", hProperties: { ...props, ...stepProps(node, props.className as string[]) } };
       return;
     }
     if (node.type === "containerDirective" || node.type === "leafDirective") {
@@ -960,8 +986,12 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
         });
         node.data = { ...node.data, hProperties: { ...attrs.attrs, id: attrs.id, className: classes.length ? classes : undefined } };
       }
-      const step = stepOf(node);
-      if (step !== undefined) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, "data-step": String(step) } };
+      const own = node.data?.hProperties?.className as string[] | undefined;
+      const sp = stepProps(node, own ?? []);
+      if (sp) {
+        checkStepStyles(node);
+        node.data = { ...node.data, hProperties: { ...node.data?.hProperties, ...sp } };
+      }
       return;
     }
     if (node.type === "image") {
@@ -1138,7 +1168,7 @@ interface PlacedBox {
  */
 function extractBoxes(root: Root, grid: DeckGrid, warn: (m: string, n: RootContent) => void): PlacedBox[] {
   const out: PlacedBox[] = [];
-  const walk = (parent: { children: RootContent[] }, slot: string | undefined, step: number | undefined, top: boolean) => {
+  const walk = (parent: { children: RootContent[] }, slot: string | undefined, stepNode: RootContent | undefined, top: boolean) => {
     for (let i = 0; i < parent.children.length; i++) {
       const n = parent.children[i]!;
       if (n.type === "containerDirective" && n.name === "notes") continue;
@@ -1147,8 +1177,8 @@ function extractBoxes(root: Root, grid: DeckGrid, warn: (m: string, n: RootConte
       if (short || isBox(n)) {
         const box = short ?? (n as ContainerDirective & RootContent);
         const spec = parseBox(box.attributes, grid, (m) => warn(m, box));
-        const inherit = spec.placed && step !== undefined && stepOf(box) === undefined;
-        box.data = { ...box.data, sliderBox: spec, ...(inherit ? { sliderStep: step } : {}) } as never;
+        box.data = { ...box.data, sliderBox: spec } as never;
+        if (spec.placed && stepNode && stepOf(box) === undefined) inheritStep(box, stepNode);
         if (spec.placed) {
           out.push({ node: box, spec, slot });
           parent.children.splice(i--, 1);
@@ -1157,7 +1187,7 @@ function extractBoxes(root: Root, grid: DeckGrid, warn: (m: string, n: RootConte
       }
       if (!("children" in n) || !Array.isArray(n.children)) continue;
       const inSlot = top && n.type === "containerDirective" && ALL_SLOT_NAMES.has(n.name) ? n.name : slot;
-      walk(n as { children: RootContent[] }, inSlot, stepOf(n) ?? step, false);
+      walk(n as { children: RootContent[] }, inSlot, stepOf(n) !== undefined ? n : stepNode, false);
     }
   };
   walk(root, undefined, undefined, true);

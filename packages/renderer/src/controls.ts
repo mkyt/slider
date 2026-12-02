@@ -118,7 +118,7 @@ export function startControls(host: ControlsHost): Controls {
     cursor = host.position().index;
     for (const s of list) {
       s.classList.add("is-in-overview");
-      applyStep(s, stepsOf(s)); // every slide fully revealed
+      applyStep(s, stepsOf(s), { summary: true }); // every slide fully revealed
     }
     html.classList.add("view-overview");
     layoutOverview();

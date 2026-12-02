@@ -69,3 +69,57 @@ describe("code block highlight steps (design §2.9)", () => {
     expect(d.diagnostics.map((x) => x.code)).toEqual(["step-at"]);
   });
 });
+
+describe("until= and step styles (design §2.6)", () => {
+  it("until hides a step again; it counts as a step; :::step{until} alone starts at 0", async () => {
+    const d = await compile("# T\n\n:::step{until=3}\nfirst\n:::/step\n\n:::steps{until=4}\n- a\n- b\n:::/steps\n");
+    const html = body(d);
+    expect(html).toContain('<div class="step" data-step="0" data-step-until="3"><p>first</p></div>');
+    expect(html).toContain('<li data-step="1" data-step-until="4">a</li>');
+    expect(html).toContain('<li data-step="2" data-step-until="4">b</li>');
+    expect(d.slides[0]!.steps).toBe(4);
+    expect(d.diagnostics).toEqual([]);
+  });
+  it("until not after the step warns and is ignored", async () => {
+    const d = await compile("# T\n\n:::step{at=2 until=2}\nx\n:::/step\n\n:::steps{until=1}\n- a\n- b\n:::/steps\n");
+    expect(body(d)).not.toContain("data-step-until");
+    expect(d.diagnostics.map((x) => x.code)).toEqual(["step-until", "step-until"]);
+  });
+  it("style= puts ss-<name> on stepped elements; slide / deck step-style on the section", async () => {
+    const d = await compile("---\nstep-style: dim\n---\n\n# T\n\n:::steps{style=focus}\n- a {.lead}\n:::/steps\n\n:::step{style=highlight .x}\ny\n:::/step\n\n---\n\n::slide{step-style=none}\n\n# U\n");
+    const html = body(d);
+    expect(html).toContain('<li class="ps-lead ss-focus" data-step="1">a</li>');
+    expect(html).toContain('<div class="step x ss-highlight" data-step="2">');
+    expect(d.slides[0]!.classes).toContain("ss-dim");
+    expect(d.slides[1]!.classes).not.toContain("ss-dim");
+    expect(d.css).toContain(".ss-dim.step-past, .ss-dim .step-past");
+    expect(d.diagnostics).toEqual([]);
+  });
+  it("an unknown step style warns once", async () => {
+    const d = await compile("# T\n\n:::steps{style=nope}\n- a\n- b\n:::/steps\n");
+    expect(d.diagnostics.map((x) => x.code)).toEqual(["unknown-step-style"]);
+  });
+  it("a placed box inside a step container inherits until and style", async () => {
+    const d = await compile("# T\n\n:::step{at=1 until=2 style=dim}\n![](a.png){x=0 y=0 w=100}\n:::/step\n");
+    expect(d.html).toMatch(/class="box box-placed ss-dim"[^>]*data-step="1" data-step-until="2"/);
+  });
+});
+
+describe("step markers in notes (design §2.6)", () => {
+  it("[step] / [step:n] split the notes by step; markers are removed", async () => {
+    const d = await compile("# T\n\n:::notes\nintro\n\n[step] first\n\nmore of first\n\n[step:3]\n\n- c\n- [step] d\n:::/notes\n");
+    const notes = d.slides[0]!.notes!;
+    expect(notes).toContain('<div class="note-step" data-note-step="0"><p>intro</p></div>');
+    expect(notes).toContain('<div class="note-step" data-note-step="1"><p>first</p></div>');
+    expect(notes).toContain('<div class="note-step" data-note-step="1"><p>more of first</p></div>');
+    expect(notes).toContain('<li data-note-step="3">c</li>');
+    expect(notes).toContain('<li data-note-step="4">d</li>');
+    expect(notes).not.toContain("[step");
+    expect(d.slides[0]!.steps).toBe(0);
+  });
+  it("a marker on its own line before text; notes without markers are unchanged", async () => {
+    const d = await compile("# T\n\n:::notes\n[step]\nnext\n:::/notes\n\n---\n\n# U\n\n:::notes\nplain [step] text\n:::/notes\n");
+    expect(d.slides[0]!.notes).toContain('<div class="note-step" data-note-step="1"><p>next</p></div>');
+    expect(d.slides[1]!.notes).toBe("<p>plain [step] text</p>");
+  });
+});

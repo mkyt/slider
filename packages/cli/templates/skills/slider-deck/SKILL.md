@@ -59,7 +59,7 @@ Text that does not fit its slot is shrunk automatically (fit, down to `min-scale
 
 ### Available parts
 
-- Steps: `:::steps` (list items one at a time), `:::step` (any block). Up to about 5 steps per slide
+- Steps: `:::steps` (list items one at a time), `:::step` (any block), `until=n` to hide again, `style=dim` / `step-style: dim` to dim past steps, `[step]` markers in notes. Up to about 5 steps per slide
 - Diagrams: `:::diagram{type=process|cards|matrix|cycle|hierarchy}` + a bullet list (first line = label, following lines = description). Flowcharts and sequence diagrams: ` ```mermaid `
 - Math `$...$` / `$$...$$` (KaTeX), code ` ```ts ` (Shiki)
 - Shapes that repeat become components (`components/<name>.md`). Look for an existing component first

@@ -33,6 +33,11 @@ box-styles:
   card: { background: var(--color-bg), border: "2px solid color-mix(in srgb, var(--color-fg) 15%, transparent)", padding: 0.6em 0.9em, border-radius: 0.4em, box-shadow: "0 0.2em 0.8em rgb(0 0 0 / 0.08)" }
   stamp: { color: var(--color-accent), border: 0.08em solid currentColor, padding: 0.1em 0.5em, font-weight: 700, letter-spacing: 0.08em, border-radius: 0.15em }
   caption: { font-size: 0.6em, color: var(--color-muted) }
+# :::steps{style=dim} / ::slide{step-style=focus} / frontmatter step-style: dim
+step-styles:
+  dim: { past: { opacity: 0.35 } }
+  highlight: { current: { color: var(--color-accent) } }
+  focus: { past: { opacity: 0.35 }, current: { color: var(--color-accent) } }
 master:
   background: var(--color-bg)
   elements:

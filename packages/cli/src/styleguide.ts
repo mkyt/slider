@@ -117,6 +117,16 @@ ${chars.map((c) => `- \`:${c}[…]\` — a :${c}[${c} sample] inside body text`)
 
 ${boxes.map((b) => `:::box{style=${b}}\n\`:::box{style=${b}}\` — a ${b} box\n:::/box`).join("\n\n")}`);
   }
+  // step styles show only while presenting (or with export --steps=all): one slide each
+  for (const st of Object.keys(theme["step-styles"])) {
+    add(`# Step style \`${st}\`
+
+:::steps{style=${st}}
+- \`:::steps{style=${st}}\` or \`::slide{step-style=${st}}\`
+- Past steps and the current one look different while presenting
+- See it with \`slider export --steps=all\` or in the slideshow
+:::/steps`);
+  }
   const tokens = Object.entries(theme.tokens);
   if (tokens.length) {
     const rows = tokens.map(([k, v]) => {

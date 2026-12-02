@@ -124,7 +124,7 @@ make help                  # other targets
 | line break | a line break (kept as is; `breaks: false` in the frontmatter joins lines) |
 | paragraph / character style | `Paragraph {.lead}` / `:accent[emphasis]` |
 | speaker notes | `::notes[...]` / `:::notes` … `:::/notes` |
-| step-by-step reveal | `:::steps` + a list, `:::step{at=2}` |
+| step-by-step reveal | `:::steps` + a list, `:::step{at=2 until=4}`, `:::steps{style=dim}` (dim past steps; theme `step-styles`), `[step]` in notes |
 | code line highlight | ` ```ts {2-3\|5\|all} ` (one step per `\|`), ` ```ts {2,4 lines=true start=10} ` |
 | diagram | `:::diagram{type=process\|cards\|matrix\|cycle\|hierarchy}` + a list, ` ```mermaid ` |
 | math | `$...$` / `$$...$$` |

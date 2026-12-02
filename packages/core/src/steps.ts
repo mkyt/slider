@@ -20,7 +20,11 @@ import { codeMeta, isHighlight } from "./code-meta.js";
  *   segment after the first gets the next number (`at=n` sets the first). The highlight plugin
  *   reads them with `codeStepsOf(code)` and writes `data-step-seq`.
  *
- * The number lives in `data.sliderStep`; prepareMdast turns it into `data-step`.
+ * `:::steps` / `:::step` also take `until=n` (hidden again from step n on; `:::step{until=n}`
+ * without `at` is shown from the start) and `style=name` (a theme step style, design §2.6).
+ *
+ * The number lives in `data.sliderStep` (until / style in `sliderStepUntil` / `sliderStepStyle`);
+ * prepareMdast turns them into `data-step` / `data-step-until` / `ss-<name>` (see stepProps).
  * Inside `:::notes` the step containers are unwrapped and not numbered.
  */
 export function assignSteps(root: Root, env: { diagnostics: Diagnostic[]; slide: number; file: string }): void {
@@ -40,9 +44,29 @@ export function assignSteps(root: Root, env: { diagnostics: Diagnostic[]; slide:
     });
     return undefined;
   };
-  const mark = (n: { data?: object }, step: number) => {
-    n.data = { ...n.data, sliderStep: step } as never;
-    max = Math.max(max, step);
+  const mark = (n: { data?: object }, step: number, extra: StepExtra = {}) => {
+    n.data = { ...n.data, sliderStep: step, sliderStepUntil: extra.until, sliderStepStyle: extra.style } as never;
+    max = Math.max(max, step); // until does not move the next number (countSteps counts it)
+  };
+  /** `until` / `style` of a step container; `first` is its first step (to check until > at). */
+  const extraOf = (d: ContainerDirective, first: number | undefined): StepExtra => {
+    const out: StepExtra = {};
+    const u = d.attributes?.until;
+    if (u !== undefined && u !== null) {
+      const n = Number(u);
+      if (Number.isInteger(n) && n >= 1 && (first === undefined || n > first)) out.until = n;
+      else
+        env.diagnostics.push({
+          severity: "warning",
+          code: "step-until",
+          message: `:::${d.name}{until=${u}}: \`until\` must be an integer greater than the step it appears at; ignored`,
+          slide: env.slide,
+          source: { file: fileOf(d, env.file), line: d.position?.start.line, column: d.position?.start.column },
+        });
+    }
+    const st = d.attributes?.style;
+    if (st) out.style = st.split(/\s+/).filter(Boolean);
+    return out;
   };
 
   const codeSteps = (n: Code) => {
@@ -80,15 +104,18 @@ export function assignSteps(root: Root, env: { diagnostics: Diagnostic[]; slide:
       }
       if (n.type === "containerDirective" && n.name === "steps") {
         let next = atOf(n) ?? max + 1;
+        const blocks = (n.children as RootContent[]).filter((c) => !(c.data as { directiveLabel?: boolean } | undefined)?.directiveLabel);
+        const count = blocks.reduce((k, c) => k + (c.type === "list" ? c.children.length : 1), 0);
+        // until must come after the last item (every item is hidden again at once)
+        const extra = extraOf(n, next + count - 1);
         const out: RootContent[] = [];
-        for (const c of n.children as RootContent[]) {
-          if ((c.data as { directiveLabel?: boolean } | undefined)?.directiveLabel) continue;
+        for (const c of blocks) {
           if (c.type === "list") {
-            for (const li of c.children as ListItem[]) mark(li, next++);
+            for (const li of c.children as ListItem[]) mark(li, next++, extra);
             out.push(c);
           } else {
             const wrap: ContainerDirective = { type: "containerDirective", name: "step", attributes: {}, children: [c as never], position: c.position };
-            mark(wrap, next++);
+            mark(wrap, next++, extra);
             out.push(wrap as RootContent);
           }
         }
@@ -98,7 +125,10 @@ export function assignSteps(root: Root, env: { diagnostics: Diagnostic[]; slide:
         continue;
       }
       if (n.type === "containerDirective" && n.name === "step" && (n.data as { sliderStep?: number } | undefined)?.sliderStep === undefined) {
-        mark(n, atOf(n) ?? max + 1);
+        const hasUntil = n.attributes?.until !== undefined && n.attributes?.until !== null;
+        // `:::step{until=n}` alone: shown from the start (step 0) until n
+        const at = atOf(n) ?? (hasUntil && n.attributes?.at == null ? 0 : max + 1);
+        mark(n, at, extraOf(n, at));
       }
       if (n.type === "containerDirective" && n.name !== "step" && n.attributes && "steps" in n.attributes) {
         let next = atOf(n, "steps") ?? max + 1;
@@ -110,6 +140,38 @@ export function assignSteps(root: Root, env: { diagnostics: Diagnostic[]; slide:
     }
   };
   walk(root);
+}
+
+interface StepExtra {
+  until?: number;
+  style?: string[];
+}
+
+/**
+ * hast properties for a node numbered by assignSteps: `data-step`, `data-step-until` and the
+ * class names of its step styles (`ss-<name>`). `classes` are merged in (the node's own).
+ */
+export function stepProps(node: { data?: unknown }, classes: string[] = []): Record<string, string | string[] | undefined> | undefined {
+  const d = node.data as { sliderStep?: number; sliderStepUntil?: number; sliderStepStyle?: string[] } | undefined;
+  if (d?.sliderStep === undefined) return undefined;
+  const cls = [...classes, ...(d.sliderStepStyle ?? []).map((s) => `ss-${s}`)];
+  return {
+    "data-step": String(d.sliderStep),
+    "data-step-until": d.sliderStepUntil !== undefined ? String(d.sliderStepUntil) : undefined,
+    className: cls.length ? cls : undefined,
+  } as never;
+}
+
+/** Step styles named by a node (`:::steps{style=…}`), to check them against the theme. */
+export function stepStylesOf(node: { data?: unknown }): string[] {
+  return (node.data as { sliderStepStyle?: string[] } | undefined)?.sliderStepStyle ?? [];
+}
+
+/** Copy the step data of `from` (a step container) to `to` (a box taken out of it). */
+export function inheritStep(to: { data?: unknown }, from: { data?: unknown }): void {
+  const d = from.data as { sliderStep?: number; sliderStepUntil?: number; sliderStepStyle?: string[] } | undefined;
+  if (d?.sliderStep === undefined) return;
+  to.data = { ...(to.data as object), sliderStep: d.sliderStep, sliderStepUntil: d.sliderStepUntil, sliderStepStyle: d.sliderStepStyle };
 }
 
 /** Step number assigned by assignSteps (`data.sliderStep`), for plugins that own the node. */
@@ -149,9 +211,79 @@ export function countSteps(trees: HastRoot[]): number {
       const v = el.properties?.dataStep ?? el.properties?.["data-step"];
       const n = Number(v);
       if (v !== undefined && Number.isInteger(n) && n > max) max = n;
+      const until = Number(el.properties?.dataStepUntil ?? el.properties?.["data-step-until"]);
+      if (Number.isInteger(until) && until > max) max = until;
       const seq = el.properties?.dataStepSeq ?? el.properties?.["data-step-seq"];
       if (seq !== undefined) for (const x of String(seq).split(/\s+/).map(Number)) if (Number.isInteger(x) && x > max) max = x;
     });
   }
   return max;
+}
+
+const NOTE_MARK = /^\[step(?::(\d+))?\]/;
+
+/**
+ * Step markers in speaker notes (design §2.6): a paragraph (or list item) starting with `[step]`
+ * or `[step:n]` begins the part of the notes that belongs to the next step (or step n); what
+ * comes before the first marker belongs to step 0. The markers are removed. Top-level blocks
+ * are wrapped in `<div class="note-step" data-note-step=n>`; top-level list items get
+ * `data.sliderNoteStep` (see noteStepProps), since a list cannot be split. Returns whether
+ * the notes had any marker (otherwise nothing is changed).
+ */
+export function markNoteSteps(root: { children: RootContent[] }): boolean {
+  type Unit = { node: RootContent | ListItem; step: number };
+  const units: Unit[] = [];
+  let cur = 0;
+  let found = false;
+  const take = (node: RootContent | ListItem): number | undefined => {
+    const para = node.type === "paragraph" ? node : node.type === "listItem" && node.children[0]?.type === "paragraph" ? node.children[0] : undefined;
+    const t = para?.children[0];
+    if (!para || t?.type !== "text") return undefined;
+    // remark-directive reads the `:3` of `[step:3]` as a text directive: join it back
+    const [, d, rest] = para.children;
+    if (t.value === "[step" && d?.type === "textDirective" && /^\d+$/.test(d.name) && !d.children.length && rest?.type === "text" && rest.value.startsWith("]")) {
+      if (Object.keys(d.attributes ?? {}).length === 0) {
+        t.value += `:${d.name}${rest.value}`;
+        para.children.splice(1, 2);
+      }
+    }
+    const m = NOTE_MARK.exec(t.value);
+    if (!m) return undefined;
+    t.value = t.value.slice(m[0].length).replace(/^[ \t]+/, "");
+    if (!t.value) {
+      para.children.shift();
+      // `[step]` alone on its line, text on the next (a hard break between them)
+      if (para.children[0]?.type === "break") para.children.shift();
+      const next = para.children[0];
+      if (next?.type === "text") next.value = next.value.replace(/^\s+/, "");
+    }
+    found = true;
+    return m[1] !== undefined ? Number(m[1]) : cur + 1;
+  };
+  for (const n of root.children) {
+    if (n.type === "list") {
+      for (const li of n.children) {
+        cur = take(li) ?? cur;
+        units.push({ node: li, step: cur });
+      }
+    } else {
+      cur = take(n) ?? cur;
+      units.push({ node: n, step: cur });
+    }
+  }
+  if (!found) return false;
+  for (const u of units) if (u.node.type === "listItem") u.node.data = { ...u.node.data, sliderNoteStep: u.step } as never;
+  root.children = root.children.flatMap((n): RootContent[] => {
+    if (n.type === "list") return [n];
+    const step = units.find((u) => u.node === n)!.step;
+    // a paragraph that held only the marker
+    if (n.type === "paragraph" && n.children.length === 0) return [];
+    return [{ type: "sliderNoteStep", data: { hName: "div", hProperties: { className: ["note-step"], "data-note-step": String(step) } }, children: [n] } as never];
+  });
+  return true;
+}
+
+/** `data-note-step` of a list item marked by markNoteSteps (merged after prepareMdast). */
+export function noteStepOf(node: { data?: unknown }): number | undefined {
+  return (node.data as { sliderNoteStep?: number } | undefined)?.sliderNoteStep;
 }

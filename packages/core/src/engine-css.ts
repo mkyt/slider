@@ -178,9 +178,10 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
   .notes { display: none; }
 
   /* steps (design §2.6): not-yet-revealed elements keep their box, so fit does not change per step.
-     The renderer sets .step-future / .step-current; themes may restyle them (never set
-     visibility: visible here — it would show through non-current slides). */
-  .step-future { visibility: hidden; }
+     The renderer sets .step-future / .step-past / .step-current / .step-gone (until=); themes
+     style past / current through step-styles (never set visibility: visible — it would show
+     through non-current slides). */
+  .step-future, .step-gone { visibility: hidden; }
 
   :root:not(.mode-export) .box.is-overlapping,
   :root:not(.mode-export) .box.is-overflowing { outline: 6px dashed rgba(255, 0, 0, 0.6); outline-offset: -3px; }

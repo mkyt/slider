@@ -123,7 +123,7 @@ make help                  # ほかのターゲット
 | 改行 | そのまま改行(フロントマター `breaks: false` で行をつなげる) |
 | 段落スタイル / 文字スタイル | `段落 {.lead}` / `:accent[強調]` |
 | 発表者ノート | `::notes[...]` / `:::notes` … `:::/notes` |
-| 段階表示 | `:::steps` + 箇条書き、`:::step{at=2}` |
+| 段階表示 | `:::steps` + 箇条書き、`:::step{at=2 until=4}`、`:::steps{style=dim}`(過去の段階を薄く。テーマの `step-styles`)、ノートの `[step]` |
 | コードの行の強調 | ` ```ts {2-3\|5\|all} `(`\|` ごとに 1 step)、` ```ts {2,4 lines=true start=10} ` |
 | 図 | `:::diagram{type=process\|cards\|matrix\|cycle\|hierarchy}` + 箇条書き、` ```mermaid ` |
 | 数式 | `$...$` / `$$...$$` |

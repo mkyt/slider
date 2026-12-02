@@ -232,7 +232,15 @@ Elements get `data-step=n`. The renderer's state is (slide, step).
   - Any other container directive with a `steps` attribute (`:::diagram{type=process steps}`) stays as it is, and the **top-level items** of its direct child list get the next numbers (`steps=n` sets the first). The owning plugin reads the number with `stepOf(listItem)` (`@slider/core`) and puts `data-step` on its output
   - Paragraph attributes `{data-step=2}` and `data-step` in plugin output use the same mechanism (the step count is the largest value in the output hast)
   - `:::steps` / `:::step` inside `:::notes` keep their contents without numbering
-- The renderer adds `.step-future` to elements not yet reached and `.step-current` to those that just appeared. The engine CSS is `.step-future { visibility: hidden }` (**space is kept, so fit does not change with the step**). Themes may show them faded instead, but must not set `visibility: visible` (it would show through hidden slides)
+- **`until=n`** on `:::steps` / `:::step` hides the content again from step n on (Slidev's `v-click.hide`, reveal's fade-out). `:::step{until=3}` without `at` is shown from the start (step 0) until 3; on `:::steps` every item disappears at n, so n must be after the last item. A value not after the step gives `step-until` and is ignored. Output: `data-step-until=n`; `until` counts toward the slide's steps but does not move the next automatic number. Paragraph attributes can use `{data-step=1 data-step-until=3}` directly
+- **States**: the renderer gives every `data-step` element one state class: `.step-future` (not yet reached), `.step-current` (revealed at this step), `.step-past` (revealed earlier), `.step-gone` (after `until`). The engine CSS is `.step-future, .step-gone { visibility: hidden }` (**space is kept, so fit does not change with the step**; a gone element leaves a gap — swapping in place is for the `stack` flow container). Themes must not set `visibility: visible` (it would show through hidden slides)
+  - **Summary rendering**: where a slide is seen as a whole rather than at a moment of the talk — non-current slides, the overview, `--steps=final` export, the editor preview of other slides — it is shown at its last step **without** past / current (`applyStep(slide, step, { summary: true })`), so a step style does not dim the page. `--steps=all` and the presenter view's "next" show the real states
+- **Step styles** (the look of the states belongs to the theme): `step-styles: { dim: { past: { opacity: 0.35 } }, focus: { past: …, current: … } }` in theme.yaml → class `.ss-<name>`, generated as `.ss-dim.step-past, .ss-dim .step-past { … }`. Used as `:::steps{style=dim}` / `:::step{style=…}` (on each stepped element; space-separated for several), `::slide{step-style=dim}` or frontmatter `step-style: dim` (on the section; `step-style=none` turns the deck's off for one slide). An unknown name gives `unknown-step-style`. `minimal` ships `dim`, `highlight`, `focus`
+  - Why: Marp, Slidev and reveal.js all dim past items or emphasize the current one; reveal.js does it with 17 fragment classes written in the deck. Keeping the names in the theme follows "looks live in the theme" and works like box styles (`.bs-`), and `past` / `current` cover what the effects are used for
+  - Rejected: reveal's per-element effect classes in the syntax (looks in the deck); plain classes on `:::steps` (`:::steps{.dim}`: the container is unwrapped, and an unknown name would pass silently); a `data-step-state` attribute instead of classes (`.step-future` already existed and themes match classes like the paragraph styles); dimming in `--steps=final` export (every slide would end dimmed)
+- **Step markers in notes**: inside `:::notes`, a paragraph or list item starting with `[step]` (next step) or `[step:n]` begins the part for that step; what comes before the first marker is step 0. The markers are removed from the output; the parts become `<div class="note-step" data-note-step=n>` (top-level blocks) or `<li data-note-step=n>` (top-level list items). The presenter view dims the past parts and marks the current one (`.note-past` / `.note-current` / `.note-future`) and scrolls it into view. Notes without markers are unchanged
+  - Why: Slidev's `[click]`; long notes for a slide with steps are hard to follow in the talk. Rejected: `:::step` inside notes (notes already unwrap step containers, and a directive per paragraph is heavy for notes); markers anywhere inside a paragraph (a part must be a block to be styled)
+  - `data-note-step` is not `data-step`: notes are inside the slide's section and must not add steps
 - Keys: → / Space / PageDown / Enter go to the next step (after the last, step 0 of the next slide); ← / PageUp / Backspace go back (entering the previous slide at its last step). ↓ / ↑ move by slide (↓ to step 0 of the next, ↑ to the last step of the previous). Home / End. Presentation controls are in §6.5
 - The position in the URL is `#n` (step 0) / `#n.s`
 - Export: `--steps=final` (default; one page per slide with every step shown) / `all` (one page for each of step 0..N; PNG files are `NNN-S.png`)
@@ -377,6 +385,9 @@ char-styles:
   accent: { color: var(--color-accent), font-weight: 700 }
 box-styles:            # :::box{style=callout} → .bs-callout
   callout: { background: "color-mix(in srgb, var(--color-accent) 8%, transparent)", padding: 0.6em 0.9em }
+step-styles:           # :::steps{style=dim} / step-style: dim → .ss-dim (§2.6)
+  dim: { past: { opacity: 0.35 } }
+  focus: { past: { opacity: 0.35 }, current: { color: var(--color-accent) } }
 master:
   background: var(--color-bg)
   elements:
@@ -617,7 +628,7 @@ The preview runs the same function and shows the warnings in an overlay.
 
 ### 6.5 Position, API and window sync
 
-- `window.slider`: `goto(slide, step=0)` (clamped; `Infinity` for the last step), `next()` / `prev()`, `current()` / `step()` / `steps(slide?)` / `count()`, `setView("single" | "all", { steps: "final" | "all" })`, `openPresenter()`
+- `window.slider`: `goto(slide, step=0, { summary })` (clamped; `Infinity` for the last step; `summary` shows the slide without past / current states, §2.6), `next()` / `prev()`, `current()` / `step()` / `steps(slide?)` / `count()`, `setView("single" | "all", { steps: "final" | "all" })`, `openPresenter()`
 - Every position change (slide or step) fires `slider:slidechange` on `window` (detail: `index, step, steps, slide`)
 - `setView("all", { steps: "all" })` inserts **clones** (`.is-step-clone`) of step 0..N-1 before each slide. They copy the DOM after fit and plugin mount, so they render identically. Switching back to `single` removes them
 - **Presentation controls** (`controls.ts`; not in export or in the editor's preview). The keys are the ones Marp (bespoke), Slidev and reveal.js share, so muscle memory carries over:

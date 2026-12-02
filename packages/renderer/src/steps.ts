@@ -9,6 +9,8 @@ export function stepsOf(slide: HTMLElement): number {
   for (const el of slide.querySelectorAll<HTMLElement>("[data-step]")) {
     const n = Number(el.dataset.step);
     if (Number.isInteger(n) && n > max) max = n;
+    const u = Number(el.dataset.stepUntil);
+    if (el.dataset.stepUntil && Number.isInteger(u) && u > max) max = u;
   }
   for (const el of slide.querySelectorAll<HTMLElement>("[data-step-seq]")) {
     for (const n of seqOf(el)) if (n > max) max = n;
@@ -33,15 +35,27 @@ export function seqState(seq: number[], step: number): number {
 }
 
 /**
- * Show a slide at `step`: elements with data-step > step get .step-future (visibility:hidden in
- * the engine CSS, so the layout — and fit — does not change), the ones revealed at this very
- * step get .step-current.
+ * Show a slide at `step`. Each element with `data-step=n` (and optionally `data-step-until=u`)
+ * gets one state class: .step-future (n > step) or .step-gone (step >= u) — both
+ * visibility:hidden in the engine CSS, so the layout (and fit) does not change — else
+ * .step-current (n == step) or .step-past (n < step), which themes style (step-styles).
+ *
+ * `summary`: the slide as a whole rather than a moment of the talk (non-current slides, the
+ * overview, one page per slide in export): visibility as at `step`, but no past / current, so
+ * a step style does not dim the page.
  */
-export function applyStep(slide: HTMLElement, step: number): void {
+export function applyStep(slide: HTMLElement, step: number, opts: { summary?: boolean } = {}): void {
   for (const el of slide.querySelectorAll<HTMLElement>("[data-step]")) {
+    if (el.closest(".notes")) continue;
     const n = Number(el.dataset.step);
-    el.classList.toggle("step-future", n > step);
-    el.classList.toggle("step-current", n === step);
+    const u = el.dataset.stepUntil ? Number(el.dataset.stepUntil) : Infinity;
+    const future = n > step;
+    const gone = !future && step >= u;
+    const shown = !future && !gone && !opts.summary;
+    el.classList.toggle("step-future", future);
+    el.classList.toggle("step-gone", gone);
+    el.classList.toggle("step-current", shown && n === step);
+    el.classList.toggle("step-past", shown && n < step);
   }
   // state sequences (code line highlights): an element with data-step-seq="0 3 4" is in state
   // 0, 1 or 2; its descendants with data-seq-on="0 2" get .seq-on in the states they list
@@ -53,6 +67,19 @@ export function applyStep(slide: HTMLElement, step: number): void {
     }
   }
   slide.dataset.currentStep = String(step);
+}
+
+/**
+ * Notes with step markers (`[step]`, design §2.6): parts of `notes` with data-note-step < step get
+ * .note-past, == step .note-current, > step .note-future (styled by the presenter view).
+ */
+export function applyNoteStep(notes: HTMLElement, step: number): void {
+  for (const el of notes.querySelectorAll<HTMLElement>("[data-note-step]")) {
+    const n = Number(el.dataset.noteStep);
+    el.classList.toggle("note-past", n < step);
+    el.classList.toggle("note-current", n === step);
+    el.classList.toggle("note-future", n > step);
+  }
 }
 
 /** `#3` → slide 2 step 0, `#3.2` → slide 2 step 2 (slides are 1-based in the hash). */

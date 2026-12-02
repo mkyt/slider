@@ -206,7 +206,7 @@ A later layer wins regardless of specificity, so a theme can override plugin sty
     <div class="slot slot-left" data-slot="left">
       <div class="slot-inner ps-body">
         <p class="ps-lead">…</p> <span class="cs-accent">…</span>
-        <li data-step="1" class="step-future|step-current">…</li>
+        <li data-step="1" class="step-future|step-current|step-past|step-gone">…</li>
       </div>
     </div>
   </div>
@@ -216,7 +216,7 @@ A later layer wins regardless of specificity, so a theme can override plugin sty
 
 - Shrinking sets `--fit-scale` on `.slot` → `font-size: calc(var(--size-base) * var(--fit-scale))`. **Write sizes and spacing inside slots in em** (anything in px does not shrink; see [Sizes that shrink and sizes that stay](#sizes-that-shrink-and-sizes-that-stay))
 - Do not touch `.slot`'s `overflow: hidden`, the grid placement or the size of `.slide` (measurement would break)
-- Steps: the default is `.step-future { visibility: hidden }`. You may show future steps faded instead, but never set `visibility: visible` (it would show through hidden slides)
+- Steps: the default is `.step-future, .step-gone { visibility: hidden }`. Never set `visibility: visible` (it would show through hidden slides). Style past and current steps with `step-styles` in theme.yaml (`dim: { past: { opacity: 0.35 } }` → `.ss-dim`), which decks pick with `:::steps{style=dim}` or `step-style: dim`. They apply only while presenting (and in `--steps=all` export), not to the one-page-per-slide view
 - Table of contents: `::agenda` emits `<li data-state="done|current|ancestor|upcoming" data-level="1|2|…">` (`ancestor` = the chapter that encloses the current section; `data-level` from `::slide{level=2}`). Highlight the current section and indent the levels in the theme CSS; CSS counters can number the chapters:
 
 ```css
