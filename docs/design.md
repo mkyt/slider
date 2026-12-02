@@ -269,6 +269,10 @@ Elements get `data-step=n`. The renderer's state is (slide, step).
 - **Step markers in notes**: inside `:::notes`, a paragraph or list item starting with `[step]` (next step) or `[step:n]` begins the part for that step; what comes before the first marker is step 0. The markers are removed from the output; the parts become `<div class="note-step" data-note-step=n>` (top-level blocks) or `<li data-note-step=n>` (top-level list items). The presenter view dims the past parts and marks the current one (`.note-past` / `.note-current` / `.note-future`) and scrolls it into view. Notes without markers are unchanged
   - Why: Slidev's `[click]`; long notes for a slide with steps are hard to follow in the talk. Rejected: `:::step` inside notes (notes already unwrap step containers, and a directive per paragraph is heavy for notes); markers anywhere inside a paragraph (a part must be a block to be styled)
   - `data-note-step` is not `data-step`: notes are inside the slide's section and must not add steps
+- **Step map** (`SlideOutput.stepEvents`, `slider steps`, the editor's step gutter and step bar): core reads the slide's compiled output and lists what happens at each step — `show` (an element with `data-step`), `hide` (`data-step-until`), `swap` (a `:::swap` layer after the first), `code` (a step of a code highlight, with the lit lines), `note` (a notes part from `[step]`) — with a short name (`item "Add a cache"`, `image arch-2.svg`, `code lines 5-9`) and the source line (`data-src`, so only with `sourceLines`; dev and `slider steps` turn it on). Reading the output rather than the syntax covers every producer (`:::steps`, `:::step`, `steps` attributes, block attributes, plugins)
+  - Checks on the map (compile diagnostics): `step-empty` (a step where nothing on the slide changes, typically an `at=` that skips a number; only the notes changing still counts as empty), `note-step` (a `[step:n]` past the slide's last step), `swap-follow` (info: a swap whose layers change only after every other step of the slide — often a swap meant to follow a list without `at=`)
+  - Why: step numbers are implicit (source order, `at=`, `until`, swap layers, code segments), and the only way to see them was stepping through the slides or `--steps=all` images. A text map lets a person or an AI agent check them without a browser
+  - Rejected: computing the map in the browser (would need Chromium for the CLI; the output already has every number); a step-by-step PNG for checking (slow, and a picture does not say which source line acts)
 - Keys: → / Space / PageDown / Enter go to the next step (after the last, step 0 of the next slide); ← / PageUp / Backspace go back (entering the previous slide at its last step). ↓ / ↑ move by slide (↓ to step 0 of the next, ↑ to the last step of the previous). Home / End. Presentation controls are in §6.5
 - The position in the URL is `#n` (step 0) / `#n.s`
 - Export: `--steps=final` (default; one page per slide with every step shown) / `all` (one page for each of step 0..N; PNG files are `NNN-S.png`)
@@ -795,6 +799,7 @@ Built-in:
 | `slider export deck.md --handout` | needed | A4 PDF, each slide with its speaker notes below (`<deck>-handout.pdf`) |
 | `slider export deck.md --notes` | not needed (alone) | the speaker notes as Markdown (`<deck>-notes.md`) |
 | `slider doctor deck.md` | needed (not with `--no-render`) | checks (§8.3) |
+| `slider steps deck.md` | not needed | what happens at each step of each slide, with source lines (§2.6); `--range`, `--all` (slides without steps too), `--json` |
 | `slider styleguide [theme]` | not needed | writes a theme's style guide deck (§3.4) |
 | `slider init [dir]` | not needed | scaffold for a deck project (§8.4) |
 | `slider setup` | (installs it) | downloads Chromium for export (runs the bundled Playwright's installer; §8.5) |
@@ -879,7 +884,7 @@ Dev and export serve with the same `serveDeck` (`packages/cli/src/server.ts`); b
 | Output | Contents |
 |---|---|
 | `slides.md` (`--deck`) | frontmatter (title, author, date, theme, an insert rule for the table of contents) + samples of title / section / content / two-col / steps / diagram / statement |
-| `Makefile` | `dev` (GUI editor) `show` (slideshow) `pdf` `png` `pptx` `html` `html-baked` `all` `doctor` `styleguide` `clean` `help`. `SLIDER` is `node_modules/.bin/slider`, then PATH. `DECK` `OUT` `DIST` `PORT` `SCALE` `STEPS` `THEME` can be overridden |
+| `Makefile` | `dev` (GUI editor) `show` (slideshow) `pdf` `png` `pptx` `html` `html-baked` `all` `doctor` `steps` `styleguide` `clean` `help`. `SLIDER` is `node_modules/.bin/slider`, then PATH. `DECK` `OUT` `DIST` `PORT` `SCALE` `STEPS` `THEME` can be overridden |
 | `.gitignore` | `out/` `dist/` `styleguide.md` (named `gitignore` in the templates, because npm leaves `.gitignore` out of packages) |
 | `components/quote.md`, `images/` | an example component, a place for images |
 | `.agents/skills/slider-deck/`, `AGENTS.md`, `CLAUDE.md`, `.claude/skills/slider-deck` | for AI agents (left out with `--no-ai`). The skill itself lives in the agent-neutral `.agents/skills/`, and `AGENTS.md` tells agents to read it (an existing `AGENTS.md` gets a marked section appended once). For Claude Code there are only thin adapters: `CLAUDE.md` (`@AGENTS.md`; an existing one is left alone) and a symlink in `.claude/skills/` (a copy if symlinks cannot be made) |
@@ -933,6 +938,8 @@ Published to npm as **one package, `slider-cli`** (command `slider`, MIT). Every
   - `wrap` boxes: only `y` is free (8px steps); the side (`wrap=left|right`) follows the half of the slot the box's center is over. Width / height handles on the sides and bottom
   - Rejected: writing every value in px (a deck that chose `%` for aspect-ratio independence would lose it); editing the compiled HTML and mapping back (the attribute block is the single source)
   - Not yet: keyboard nudging, multiple selection, reordering inside flow containers (dragging = swapping source order, once flow containers exist)
+- **Steps** (from the step map, §2.6; refreshed on every build, so they follow typing): a **step gutter** left of the line numbers puts chips on the lines that act at a step (`+2` appears, `−3` hidden again, `→2` swap layer, `*1` code highlight, `✎1` notes part; the tooltip lists the events). A **step bar** under the preview has one tick per position of the current slide (current one filled, a step where nothing changes dashed, `✎` where a notes part starts) and the events of the current step. Hovering a chip or tick shows that step in the preview with its elements outlined (and goes back on leaving); clicking goes there (a tick also moves the cursor to the step's first source line)
+  - The gutter's markers are mapped through edits until the next build replaces them, so they stay on their lines while typing
 - Future: completion from the zod schemas (plugin options, themes), incremental rendering
 - If it ever becomes a desktop app: Electron (to stay on Chromium; Tauri renders with WebKit and differs)
 

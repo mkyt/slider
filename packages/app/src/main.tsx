@@ -30,14 +30,43 @@ function followCursor(state: EditorState) {
     const line = state.doc.lineAt(state.selection.main.head).number;
     const slide = slideAt(preview.anchors(), doc.rel, line);
     if (slide !== undefined) preview.goto(slide);
-    currentSlide.value = preview.position()?.slide;
+    syncPosition();
     store.emit();
   }, 80);
 }
 
-const store = new Store({ onCursor: followCursor });
+const store = new Store({ onCursor: followCursor, onStep: (slide, step, action) => stepAction(slide, step, action) });
 let preview: Preview | undefined;
 const currentSlide: { value: number | undefined } = { value: undefined };
+const currentStep: { value: number } = { value: 0 };
+
+// ---- steps (design §9): step bar and step gutter --------------------------------------
+
+/** Position to go back to when the pointer leaves a step (hover shows it without moving) */
+let scrubFrom: { slide: number; step: number } | undefined;
+
+function syncPosition() {
+  const pos = preview?.position();
+  currentSlide.value = pos?.slide;
+  currentStep.value = pos?.step ?? 0;
+}
+
+/** Hover (`enter` / `leave`) previews a step with its elements outlined; click goes there. */
+function stepAction(slide: number, step: number, action: "click" | "enter" | "leave") {
+  if (!preview) return;
+  if (action === "leave") {
+    preview.highlightStep(0, undefined);
+    if (scrubFrom) preview.show(scrubFrom.slide, scrubFrom.step);
+    scrubFrom = undefined;
+  } else {
+    if (action === "enter") scrubFrom ??= preview.position();
+    else scrubFrom = undefined; // click: stay
+    preview.show(slide, step);
+    preview.highlightStep(slide, step);
+  }
+  syncPosition();
+  store.emit();
+}
 
 /** Put the cursor on `line` of the active doc and scroll it into view. */
 function revealLine(line: number, focus: boolean) {
@@ -229,14 +258,16 @@ function PreviewPane() {
         const abs = store.files ? `${store.files.dir}/${src.rel}` : src.rel;
         void jumpTo(abs, src.line);
       },
-      onNavigate: (slide) => {
+      onNavigate: (slide, step) => {
         currentSlide.value = slide;
+        currentStep.value = step;
         const src = store.deck?.slides[slide]?.source;
         if (src && src.file === store.active && src.line) revealLine(src.line, false);
         store.emit();
       },
       onReady: (warnings, ok) => {
-        currentSlide.value = preview?.position()?.slide;
+        scrubFrom = undefined;
+        syncPosition();
         store.setRenderWarnings(ok ? warnings : []);
         // the cursor may point elsewhere after a rebuild (e.g. a new slide was typed)
         if (store.view) followCursor(store.view.state);
@@ -246,7 +277,62 @@ function PreviewPane() {
     });
     preview.reload();
   }, []);
-  return <div class="preview" ref={host} />;
+  return (
+    <div class="preview-pane">
+      <div class="preview" ref={host} />
+      <StepBar />
+    </div>
+  );
+}
+
+const KIND_MARK: Record<string, string> = { show: "+", hide: "−", swap: "→", code: "*", note: "✎" };
+
+/**
+ * The steps of the current slide (design §9): one tick per position. Hovering a tick shows
+ * that step with what changes outlined; clicking goes there. Rebuilt from every build.
+ */
+function StepBar() {
+  const s = useStore();
+  const slide = currentSlide.value;
+  const out = slide !== undefined ? s.deck?.slides[slide] : undefined;
+  const steps = out?.steps ?? 0;
+  if (!out || (!steps && !out.stepEvents?.length)) return <div class="stepbar empty">no steps</div>;
+  const events = out.stepEvents ?? [];
+  const ticks = Array.from({ length: steps + 1 }, (_, i) => i);
+  const rel = (src?: string) => (src ? ` (${src})` : "");
+  return (
+    <div class="stepbar" onMouseLeave={() => stepAction(slide!, 0, "leave")}>
+      <span class="label">step</span>
+      {ticks.map((n) => {
+        const evs = events.filter((e) => e.step === n);
+        const visual = evs.filter((e) => e.kind !== "note");
+        const title = evs.length ? evs.map((e) => `${KIND_MARK[e.kind]} ${e.label}${rel(e.src)}`).join("\n") : n === 0 ? "entering the slide" : "nothing changes";
+        return (
+          <button
+            key={n}
+            class={`tick${n === currentStep.value ? " current" : ""}${n > 0 && !visual.length ? " empty" : ""}`}
+            title={`step ${n}\n${title}`}
+            onMouseEnter={() => stepAction(slide!, n, "enter")}
+            onClick={() => {
+              stepAction(slide!, n, "click");
+              const first = evs.find((e) => e.src)?.src;
+              const m = first ? /^(.*):(\d+)$/.exec(first) : null;
+              if (m) void jumpTo(absPath(m[1]!), Number(m[2]), false);
+            }}
+          >
+            {n}
+            {evs.some((e) => e.kind === "note") && <span class="note">✎</span>}
+          </button>
+        );
+      })}
+      <span class="events">
+        {events
+          .filter((e) => e.step === currentStep.value && e.kind !== "note")
+          .map((e) => `${KIND_MARK[e.kind]} ${e.label}`)
+          .join("  ")}
+      </span>
+    </div>
+  );
 }
 
 function Problems() {

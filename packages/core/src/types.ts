@@ -54,7 +54,25 @@ export interface SlideOutput {
   steps: number;
   slots: SlotOutput[];
   notes?: string;
+  /** What happens at each step (design §2.6), sorted by step; empty without steps or note markers. */
+  stepEvents: StepEvent[];
   source: SourcePosition;
+}
+
+/**
+ * One change at a step (design §2.6, `slider steps`): `show` an element appears, `hide` it is
+ * hidden again (`until`), `swap` a `:::swap` layer replaces the previous one, `code` a code
+ * block's line highlight moves, `note` a part of the speaker notes (`[step]`) begins.
+ */
+export interface StepEvent {
+  step: number;
+  kind: "show" | "hide" | "swap" | "code" | "note";
+  /** Short name of the element: what it is and the start of its text (`item "Add a cache"`). */
+  label: string;
+  /** `"<path relative to the deck dir>:<line>"`; only when compiled with `sourceLines`. */
+  src?: string;
+  /** swap events of the same `:::swap` share it */
+  group?: number;
 }
 
 /** A section of the deck: starts at a (non-hidden) slide with `layout=section` or a `section` attribute (design §4.1). */

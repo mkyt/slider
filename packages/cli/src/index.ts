@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { exportDeck, ExportOptionError, type ReadyResult } from "./export.js";
 import { formatDiagnostic, formatRenderWarning } from "./format.js";
 import { serveDeck, type BuildEvent } from "./server.js";
+import { formatSteps, stepsReport } from "./steps.js";
 
 const program = new Command();
 program
@@ -146,6 +147,29 @@ program
       console.log(`fit: ${shrunk.length} slot(s) on ${slides} slide(s) shrunk to ${lo === hi ? pct(lo) : `${pct(lo)}–${pct(hi)}`} (--fit-below 1 lists them)`);
     }
     if (!res.ok) process.exitCode = 1;
+  });
+
+program
+  .command("steps")
+  .description("list what happens at each step of each slide (with source lines; no browser)")
+  .argument("<deck>", "deck markdown file")
+  .option("--range <slides>", "only these slides, e.g. 1,6-8 or 10- (numbers as presented)")
+  .option("--all", "also list the slides without steps")
+  .option("--json", "print JSON (slides, events, diagnostics)")
+  .action(async (deck: string, o: { range?: string; all?: boolean; json?: boolean }) => {
+    const cwd = process.cwd();
+    let report;
+    try {
+      report = await stepsReport({ file: path.resolve(deck), range: o.range, all: o.all });
+    } catch (e) {
+      if (!(e instanceof Error) || !e.message.startsWith("--range")) throw e;
+      console.error(e.message);
+      process.exitCode = 1;
+      return;
+    }
+    for (const d of report.errors) console.error(formatDiagnostic(d, cwd));
+    console.log(o.json ? JSON.stringify(report, null, 2) : formatSteps(report, cwd));
+    if (report.errors.length) process.exitCode = 1;
   });
 
 program

@@ -5,12 +5,14 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { lintGutter, setDiagnostics, type Diagnostic as CmDiagnostic } from "@codemirror/lint";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
-import { EditorState, type Extension, RangeSetBuilder } from "@codemirror/state";
+import { EditorState, type Extension, RangeSet, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
   drawSelection,
   EditorView,
+  gutter,
+  GutterMarker,
   highlightActiveLine,
   highlightActiveLineGutter,
   keymap,
@@ -119,7 +121,105 @@ const slideBreaks = ViewPlugin.fromClass(
   { decorations: (v) => v.decorations },
 );
 
+// ---- step gutter (design §9): what happens at which step, from the last build -----------
+
+/** The step events of one source line (one slide) */
+export interface StepMark {
+  line: number;
+  /** data-index of the slide */
+  slide: number;
+  events: { step: number; kind: string; label: string }[];
+}
+
+const KIND_MARK: Record<string, string> = { show: "+", hide: "−", swap: "→", code: "*", note: "✎" };
+
+class StepMarker extends GutterMarker {
+  constructor(readonly mark: StepMark) {
+    super();
+  }
+  eq(o: GutterMarker): boolean {
+    return o instanceof StepMarker && JSON.stringify(o.mark) === JSON.stringify(this.mark);
+  }
+  toDOM(): Node {
+    const el = document.createElement("span");
+    el.className = "cm-sl-steps";
+    // one chip per step; several events of a step share it (the title lists them)
+    const byStep = new Map<number, StepMark["events"]>();
+    for (const e of this.mark.events) byStep.set(e.step, [...(byStep.get(e.step) ?? []), e]);
+    for (const [step, evs] of byStep) {
+      const chip = document.createElement("span");
+      const kind = evs.every((e) => e.kind === evs[0]!.kind) ? evs[0]!.kind : "mixed";
+      chip.className = `cm-sl-step k-${kind}`;
+      chip.dataset.step = String(step);
+      chip.textContent = `${KIND_MARK[kind] ?? ""}${step}`;
+      chip.title = evs.map((e) => `step ${e.step}: ${KIND_MARK[e.kind]} ${e.label}`).join("\n") + "\nclick: show this step";
+      el.append(chip);
+    }
+    return el;
+  }
+}
+
+const setStepMarksEffect = StateEffect.define<StepMark[]>();
+
+/** Step markers by line; mapped through edits until the next build replaces them. */
+const stepMarksField = StateField.define<RangeSet<StepMarker>>({
+  create: () => RangeSet.empty,
+  update(set, tr) {
+    for (const e of tr.effects) {
+      if (!e.is(setStepMarksEffect)) continue;
+      const doc = tr.state.doc;
+      const b = new RangeSetBuilder<StepMarker>();
+      for (const m of [...e.value].sort((a, b) => a.line - b.line)) {
+        if (m.line < 1 || m.line > doc.lines) continue;
+        b.add(doc.line(m.line).from, doc.line(m.line).from, new StepMarker(m));
+      }
+      return b.finish();
+    }
+    return tr.docChanged ? set.map(tr.changes) : set;
+  },
+});
+
+export function withStepMarks(marks: StepMark[]) {
+  return { effects: setStepMarksEffect.of(marks) };
+}
+
+function stepGutter(hooks: EditorHooks): Extension {
+  const at = (view: EditorView, from: number, target: EventTarget | null) => {
+    const chip = (target as HTMLElement | null)?.closest?.(".cm-sl-step") as HTMLElement | null;
+    if (!chip) return undefined;
+    let mark: StepMark | undefined;
+    view.state.field(stepMarksField).between(from, from, (_f, _t, v) => void (mark = v.mark));
+    return mark && { slide: mark.slide, step: Number(chip.dataset.step) };
+  };
+  return [
+    stepMarksField,
+    gutter({
+      class: "cm-sl-step-gutter",
+      markers: (v) => v.state.field(stepMarksField),
+      domEventHandlers: {
+        mousedown(view, line, e) {
+          const hit = at(view, line.from, e.target);
+          if (!hit) return false;
+          hooks.onStep?.(hit.slide, hit.step, "click");
+          return true;
+        },
+        mouseover(view, line, e) {
+          const hit = at(view, line.from, e.target);
+          hooks.onStep?.(hit?.slide ?? -1, hit?.step ?? -1, hit ? "enter" : "leave");
+          return false;
+        },
+        mouseout(_view, _line, e) {
+          if (!(e as MouseEvent).relatedTarget || !((e as MouseEvent).relatedTarget as HTMLElement).closest?.(".cm-sl-step")) hooks.onStep?.(-1, -1, "leave");
+          return false;
+        },
+      },
+    }),
+  ];
+}
+
 export interface EditorHooks {
+  /** A step chip in the gutter: click shows that step; enter / leave preview it */
+  onStep?: (slide: number, step: number, action: "click" | "enter" | "leave") => void;
   completion: () => CompletionData;
   onChange: (state: EditorState) => void;
   /** Cursor moved (also after edits) */
@@ -130,6 +230,7 @@ export interface EditorHooks {
 /** Extensions of every document state (one state per open file; the view is shared). */
 export function editorExtensions(hooks: EditorHooks, lang: "markdown" | "plain"): Extension[] {
   return [
+    lang === "markdown" ? stepGutter(hooks) : [],
     lineNumbers(),
     highlightActiveLineGutter(),
     history(),

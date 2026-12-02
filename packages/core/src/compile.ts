@@ -39,6 +39,7 @@ import { interpolate, type TemplateContext } from "./template.js";
 import { expandIncludes, type IncludeEnv } from "./include.js";
 import { ComponentRegistry, expandComponents } from "./components.js";
 import { fileOf, stampPosition } from "./source-map.js";
+import { stepMap, checkStepMap } from "./step-map.js";
 import { assignSteps, countSteps, inheritStep, markNoteSteps, noteStepOf, stepOf, stepProps, stepStylesOf } from "./steps.js";
 import { boxProperties, boxSpecOf, imageBox, isBox, isMediaBox, parseAnchor, parseBox, placeCss, wrapSpacerHtml, type BoxSpec } from "./box.js";
 import { opaqueLines, pairDirectiveFences } from "./fences.js";
@@ -489,6 +490,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     if (slideBoxes.length) slideEl.children.push(h("div", { className: ["slide-boxes"] }, slideBoxes));
 
     let notesHtml: string | undefined;
+    let notesHast: HastRoot | undefined;
     if (draftNotes.length) {
       const root: Root = { type: "root", children: structuredClone(draftNotes) as Root["children"] };
       const marked = markNoteSteps(root);
@@ -500,9 +502,13 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
         });
       }
       const hast = toSlotHast(root);
+      notesHast = hast;
       notesHtml = toHtml(hast, { allowDangerousHtml: true });
       slideEl.children.push(h("aside", { className: ["notes"] }, hast.children as ElementContent[]));
     }
+
+    const stepEvents = stepMap(slotHasts, notesHast);
+    diagnostics.push(...checkStepMap(stepEvents, steps, { slide: index, deckDir, source: d.source }));
 
     stage.children.push(slideEl);
     slides.push({
@@ -516,6 +522,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
       steps,
       slots: slotOutputs,
       notes: notesHtml,
+      stepEvents,
       source: d.source,
     });
   }

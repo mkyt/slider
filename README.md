@@ -96,6 +96,7 @@ make help                  # other targets
 | `slider export deck.md --handout --notes [--range 1,6-8]` | handout PDF (each slide with its notes, A4) and the notes as Markdown; `--range` limits any export to some slides |
 | `slider build deck.md [-o dist] [--bake-fit]` | static HTML (`index.html` opens directly from disk) |
 | `slider doctor deck.md [--no-render] [--fit-below 0.9]` | check: compile and render warnings, missing glyphs, remote images, unused files; `--fit-below` lists slots that fit shrank |
+| `slider steps deck.md [--range 3-5] [--json]` | what happens at each step of each slide, with source lines (no browser) |
 | `slider styleguide [theme] [-o styleguide.md]` | write a deck showing every layout and style of a theme |
 
 ### Keys while presenting

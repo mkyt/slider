@@ -19,4 +19,5 @@ export { parseAttrTokens, remarkBlockAttrs, type BlockAttrs } from "./block-attr
 export { interpolate, renderTemplate } from "./template.js";
 export type * from "./types.js";
 export { stepOf, codeStepsOf } from "./steps.js";
+export { stepMap, checkStepMap } from "./step-map.js";
 export { codeMeta, codeLang, parseCodeMeta, isHighlight, highlightLines, type CodeMeta } from "./code-meta.js";

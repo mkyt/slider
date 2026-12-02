@@ -140,6 +140,7 @@ Appears together with the first
 - Cells of `:::cols{steps}` / `:::grid{steps}` one by one; replacing in place is `:::swap` (see Flow containers)
 - Code lines too: ` ```ts {2-3|5|all} ` (see Math and code)
 - Export shows every step on one page by default; `--steps=all` gives one page per step
+- `slider steps deck.md` lists each slide's steps as text (`+` appears, `-` hidden again, `→` swap layer, `*` code highlight, `✎` notes part, with source lines). Warnings: `step-empty` (nothing changes at a step), `note-step` (a notes marker past the last step); info `swap-follow` (a swap that changes only after the list: add `at=`)
 
 ## Diagrams (plugin-diagram)
 

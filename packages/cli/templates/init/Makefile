@@ -20,7 +20,7 @@ STEPS  ?= final
 
 EXPORT = $(SLIDER) export $(DECK) -o $(OUT) --scale $(SCALE) --steps $(STEPS)
 
-.PHONY: help dev show pdf png pptx handout notes html html-baked all doctor styleguide clean
+.PHONY: help dev show pdf png pptx handout notes html html-baked all doctor steps styleguide clean
 
 help: ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN { FS = ":.*## " } { printf "  %-12s %s\n", $$1, $$2 }'
@@ -58,6 +58,9 @@ all: ## PDF + PNG + PPTX + static HTML
 
 doctor: ## checks (compile and render warnings, missing glyphs, remote images, unused files)
 	$(SLIDER) doctor $(DECK)
+
+steps: ## what happens at each step of each slide, with source lines
+	$(SLIDER) steps $(DECK)
 
 styleguide: ## write a deck showing every layout and style of the theme to styleguide.md and preview it
 	$(SLIDER) styleguide $(THEME) -o styleguide.md

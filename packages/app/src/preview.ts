@@ -28,6 +28,7 @@ const READY_TIMEOUT = 8000;
 const PREVIEW_CSS = `
 html.is-embedded [data-src]:hover { outline: 2px solid rgba(110, 64, 201, 0.45); outline-offset: 2px; cursor: pointer; }
 html.is-embedded .slide[data-src]:hover { outline: none; }
+html.is-embedded .sl-step-hl, html.is-embedded .sl-step-hl:hover { outline: 3px solid rgba(250, 204, 21, 0.95); outline-offset: -3px; background-color: rgba(250, 204, 21, 0.12); }
 `;
 
 export class Preview {
@@ -127,6 +128,35 @@ export class Preview {
       }
     });
     return out;
+  }
+
+  /** Go to a position even on the current slide (step bar, step gutter); no onNavigate. */
+  show(slide: number, step: number) {
+    const api = this.api();
+    if (!api) return;
+    this.programmatic++;
+    try {
+      api.goto(slide, step);
+    } finally {
+      this.programmatic--;
+    }
+  }
+
+  /**
+   * Outline what changes at `step` of `slide` (design §9): elements revealed at it
+   * (`data-step`), hidden again (`data-step-until`) and code blocks whose highlight moves.
+   * `undefined` clears the outline.
+   */
+  highlightStep(slide: number, step: number | undefined) {
+    const doc = this.frame?.contentDocument;
+    if (!doc) return;
+    for (const el of doc.querySelectorAll(".sl-step-hl")) el.classList.remove("sl-step-hl");
+    if (step === undefined || step < 1) return;
+    const s = doc.querySelectorAll(".slider-stage > .slide")[slide];
+    if (!s) return;
+    // a swap layer's until is the next layer's step: that one is outlined instead
+    const sel = `[data-step="${step}"], :not(.swap-layer)[data-step-until="${step}"], [data-step-seq~="${step}"]`;
+    for (const el of s.querySelectorAll(sel)) if (!el.closest(".notes")) el.classList.add("sl-step-hl");
   }
 
   goto(slide: number, step = Infinity) {

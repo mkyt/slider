@@ -23,6 +23,7 @@ packages/
     src/template.ts    {{var}} / each / if / children
     src/include.ts     ::include expansion and source mapping
     src/steps.ts       step numbering
+    src/step-map.ts    step map (what happens at each step, from the output) and its checks
     src/block-attrs.ts block attributes {.lead #id k=v}
     src/fences.ts      pairing container fences before parsing (`:::/name`, innermost `:::`)
     src/page.ts        renderPage (assembles the HTML page; shared by dev / export / build)
@@ -41,6 +42,7 @@ packages/
     src/range.ts       --range parsing
     src/build.ts       static HTML (--bake-fit)
     src/doctor.ts      checks
+    src/steps.ts       slider steps (the step map as text / JSON)
     src/styleguide.ts  theme style guide deck
     src/init.ts        project scaffolding (copies templates/)
     src/paths.ts       where run-time assets are (renderer, editor, themes, templates, version). Look them up nowhere else

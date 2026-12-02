@@ -11,7 +11,7 @@
  */
 import type { EditorState, TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { createState, languageOf, withDiagnostics, type EditorHooks, type LineDiagnostic } from "./editor.js";
+import { createState, languageOf, withDiagnostics, withStepMarks, type EditorHooks, type LineDiagnostic, type StepMark } from "./editor.js";
 import type { BuildMessage, DeckJson, Diagnostic, FileJson, FilesJson, RenderWarning } from "./protocol.js";
 import { diffText } from "./source.js";
 
@@ -57,8 +57,9 @@ export class Store {
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private hooks: EditorHooks;
 
-  constructor(extra: { onCursor: (state: EditorState) => void }) {
+  constructor(extra: { onCursor: (state: EditorState) => void; onStep?: EditorHooks["onStep"] }) {
     this.hooks = {
+      onStep: (...a) => extra.onStep?.(...a),
       completion: () => ({
         vocabulary: this.deck?.vocabulary,
         markdownFiles: this.files?.files.filter((f) => /\.md$/i.test(f.rel) && f.path !== this.files?.deck).map((f) => f.rel),
@@ -90,6 +91,7 @@ export class Store {
     if (deck) this.deck = deck;
     this.files = files;
     this.applyDiagnostics();
+    this.applyStepMarks();
     this.emit();
   }
 
@@ -123,6 +125,7 @@ export class Store {
     this.docs.set(doc.path, doc);
     this.tabs.push(doc.path);
     this.applyDiagnostics(doc);
+    this.applyStepMarks(doc);
     this.activate(doc.path);
     return doc;
   }
@@ -338,6 +341,13 @@ export class Store {
     this.emit();
   }
 
+  /** Push the step events of each open file into its editor state (step gutter). */
+  applyStepMarks(only?: Doc) {
+    for (const doc of only ? [only] : this.docs.values()) {
+      this.update(doc, withStepMarks(stepMarksOf(this.deck, doc.rel)));
+    }
+  }
+
   /** Push problems of each open file into its editor state (lint markers). */
   applyDiagnostics(only?: Doc) {
     const problems = this.problems();
@@ -348,6 +358,22 @@ export class Store {
       this.update(doc, withDiagnostics(this.stateOf(doc), list));
     }
   }
+}
+
+/** The step events of each line of a file (`src` is `<path relative to the deck dir>:<line>`). */
+export function stepMarksOf(deck: Pick<DeckJson, "slides"> | undefined, rel: string): StepMark[] {
+  const out = new Map<string, StepMark>();
+  for (const s of deck?.slides ?? []) {
+    for (const e of s.stepEvents ?? []) {
+      const m = e.src ? /^(.*):(\d+)$/.exec(e.src) : null;
+      if (!m || m[1] !== rel) continue;
+      const line = Number(m[2]);
+      const key = `${line}/${s.index}`;
+      if (!out.has(key)) out.set(key, { line, slide: s.index, events: [] });
+      out.get(key)!.events.push({ step: e.step, kind: e.kind, label: e.label });
+    }
+  }
+  return [...out.values()];
 }
 
 function fromDiagnostic(d: Diagnostic): Problem {

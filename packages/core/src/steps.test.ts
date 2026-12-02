@@ -42,7 +42,8 @@ describe("steps (design §2.6)", () => {
     expect(d.slides[0]!.notes).toContain("<li>n</li>");
     expect(d.html).not.toContain('data-steps="0"');
     expect(d.slides[1]!.steps).toBe(1);
-    expect(d.diagnostics.map((x) => x.code)).toEqual(["step-at"]);
+    // (no highlight plugin here, so the code steps look empty to the step map)
+    expect(d.diagnostics.map((x) => x.code).filter((c) => c !== "step-empty")).toEqual(["step-at"]);
   });
   it("a `steps` attribute numbers the top-level items of a container's lists in place", async () => {
     const d = await compile("# T\n\n:::step\nfirst\n:::\n\n:::box-like{steps}\n- a\n  - nested\n- b\n:::\n\n:::other{steps=5}\n- c\n:::\n");
@@ -66,7 +67,8 @@ describe("code block highlight steps (design §2.9)", () => {
     // without the highlight plugin the steps are numbered but not rendered: look at what follows
     expect(body(d)).toContain('data-step="4"');
     expect(body(d, 1)).toContain('data-step="2"');
-    expect(d.diagnostics.map((x) => x.code)).toEqual(["step-at"]);
+    // (no highlight plugin here, so the code steps look empty to the step map)
+    expect(d.diagnostics.map((x) => x.code).filter((c) => c !== "step-empty")).toEqual(["step-at"]);
   });
 });
 
@@ -83,7 +85,7 @@ describe("until= and step styles (design §2.6)", () => {
   it("until not after the step warns and is ignored", async () => {
     const d = await compile("# T\n\n:::step{at=2 until=2}\nx\n:::/step\n\n:::steps{until=1}\n- a\n- b\n:::/steps\n");
     expect(body(d)).not.toContain("data-step-until");
-    expect(d.diagnostics.map((x) => x.code)).toEqual(["step-until", "step-until"]);
+    expect(d.diagnostics.map((x) => x.code)).toEqual(["step-until", "step-until", "step-empty"]);
   });
   it("style= puts ss-<name> on stepped elements; slide / deck step-style on the section", async () => {
     const d = await compile("---\nstep-style: dim\n---\n\n# T\n\n:::steps{style=focus}\n- a {.lead}\n:::/steps\n\n:::step{style=highlight .x}\ny\n:::/step\n\n---\n\n::slide{step-style=none}\n\n# U\n");
