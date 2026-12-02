@@ -48,6 +48,22 @@ describe("anchors", () => {
   });
 });
 
+describe("theme layouts", () => {
+  it("unknown layouts and slots in a theme warn at load (layout kinds are fixed by the engine)", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "slider-theme-"));
+    writeFileSync(
+      path.join(dir, "theme.yaml"),
+      "name: t\nlayouts:\n  content:\n    slots:\n      title: { row: 1 }\n      aside: { row: 2 }\n  quote:\n    slots:\n      body: { row: 2..6 }\n",
+    );
+    const diagnostics: Diagnostic[] = [];
+    loadTheme(dir, diagnostics);
+    expect(diagnostics.map((d) => [d.code, d.message.match(/layouts\.[\w.-]+/)?.[0]])).toEqual([
+      ["theme-layout", "layouts.content.slots.aside"],
+      ["theme-layout", "layouts.quote"],
+    ]);
+  });
+});
+
 describe("parseBox", () => {
   it("placement attributes make a placed overlay; none make a flow container", () => {
     expect(parseBox({ style: "callout" }, grid, () => {}).placed).toBe(false);

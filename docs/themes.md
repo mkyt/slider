@@ -115,7 +115,7 @@ mermaid: { theme: base, scale: 0.7, variables: { primaryColor: "#dbeafe" } }
 
 ### Layouts and slots (the engine contract)
 
-Layout kinds and slot names are fixed by the engine; a theme cannot add them (it only decides their look).
+Layout kinds and slot names are fixed by the engine; a theme cannot add them (it only decides their look). An unknown layout or slot under `layouts:` gives a `theme-layout` warning when the theme is loaded and is ignored.
 
 | layout | slots | params |
 |---|---|---|

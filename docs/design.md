@@ -325,7 +325,11 @@ Still in the step
 
 ### 3.1 Layouts (a contract fixed by the engine)
 
-The **layout kinds and slot names are fixed by the engine**; a theme implements the look of every kind (and may add more). There are few kinds; differences are expressed with parameters.
+The **layout kinds and slot names are fixed by the engine**; a theme implements the look of every kind. There are few kinds; differences are expressed with parameters.
+
+- **The set is closed**: a theme cannot add layouts or slots. A `layouts.<name>` entry or a slot the engine does not know gives `theme-layout` when the theme is loaded (and is never used)
+  - Why: a deck must read the same under any theme, and the tools (completion, style guide, doctor, the AI skill) need the vocabulary without reading the theme. The screen arrangements typical presentations need are well known from existing tools (PowerPoint's slide layouts: title, title and content, two content, comparison, picture with caption, …), so a small fixed set covers them when the differences are parameters (`ratio`, `side`, `align`). What remains is covered elsewhere: arrangements inside a slot by flow containers (§2.4), fixed shapes (a quote, a big number) by components (§4.2), free placement by boxes
+  - Rejected: theme-defined layouts (decks would depend on one theme, and the vocabulary would no longer be known in advance); theme layouts with a declared fallback to a built-in one (`fallback: statement`, slot mappings) — keeps decks readable under other themes, but adds a mapping concept with no use case that components and flow containers cannot cover. Reconsider only with one
 
 | layout | slots | params |
 |---|---|---|

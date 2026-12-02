@@ -42,6 +42,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 - A theme font given as a file (`fonts: - { family, src }`) was always declared `format("woff2")`; the hint now follows the extension (`.otf`, `.ttf`, `.woff`, `.woff2`)
 - An image path that differs in case from the file (`img/fig.png` for `img/Fig.png`) now gives an `image-missing` warning on case-insensitive file systems (macOS, Windows), where it used to render fine and then go missing on Linux; `doctor` no longer reports the real file as unused
 - **Anchors**: `bottom-center`, `top-center`, `center-left`, `center-right` (and either order, e.g. `left-top`) are accepted as aliases. Before, a theme master element with `anchor: bottom-center` was silently placed bottom-left. An unknown anchor in a theme's `master.elements` now gives a `theme-anchor` warning when the theme is loaded (boxes already warned)
+- A layout or slot under a theme's `layouts:` that the engine does not know (a misspelled `two-columns`, or an attempt at a new layout) was silently ignored; it now gives a `theme-layout` warning when the theme is loaded. Layout kinds and slot names stay fixed by the engine
 
 ## [0.1.1] - 2026-11-29
 

@@ -190,6 +190,25 @@ export function loadTheme(dir: string, diagnostics: Diagnostic[]): LoadedTheme {
     return { theme: ThemeSchema.parse({ name: path.basename(dir) }), dir, file };
   }
   for (const [name, layout] of Object.entries(parsed.data.layouts)) {
+    const contract = LAYOUTS[name];
+    if (!contract) {
+      diagnostics.push({
+        severity: "warning",
+        code: "theme-layout",
+        message: `${file}: layouts.${name}: unknown layout (${Object.keys(LAYOUTS).join(" / ")}); layout kinds are fixed by the engine, so this entry is never used`,
+        source: { file },
+      });
+      continue;
+    }
+    for (const slot of Object.keys(layout.slots)) {
+      if (contract.slots.includes(slot)) continue;
+      diagnostics.push({
+        severity: "warning",
+        code: "theme-layout",
+        message: `${file}: layouts.${name}.slots.${slot}: "${name}" has no slot "${slot}" (${contract.slots.join(" / ") || "no slots"}); this entry is never used`,
+        source: { file },
+      });
+    }
     for (const [slot, spec] of Object.entries(layout.slots)) {
       if (spec.anchor === undefined || readAnchor(spec.anchor)) continue;
       diagnostics.push({
