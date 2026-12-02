@@ -287,50 +287,105 @@ function PreviewPane() {
 
 const KIND_MARK: Record<string, string> = { show: "+", hide: "−", swap: "→", code: "*", note: "✎" };
 
+/** `"<rel path>:<line>"` → open it in the editor without moving the focus */
+function jumpToSrc(src: string | undefined) {
+  const m = src ? /^(.*):(\d+)$/.exec(src) : null;
+  if (m) void jumpTo(absPath(m[1]!), Number(m[2]), false);
+}
+
+let stepListOpen = loadPref("stepList", false);
+
 /**
- * The steps of the current slide (design §9): one tick per position. Hovering a tick shows
- * that step with what changes outlined; clicking goes there. Rebuilt from every build.
+ * The steps of the current slide (design §9): one tick per position, and (toggled) the event
+ * list — what happens at each step with its source line, as `slider steps` prints it. Hovering
+ * a tick or a step of the list shows that step with what changes outlined; clicking goes there
+ * (and to the source line). Rebuilt from every build.
  */
 function StepBar() {
   const s = useStore();
+  const list = useRef<HTMLDivElement>(null);
   const slide = currentSlide.value;
   const out = slide !== undefined ? s.deck?.slides[slide] : undefined;
   const steps = out?.steps ?? 0;
+  useEffect(() => {
+    list.current?.querySelector(".current")?.scrollIntoView({ block: "nearest" });
+  });
   if (!out || (!steps && !out.stepEvents?.length)) return <div class="stepbar empty">no steps</div>;
   const events = out.stepEvents ?? [];
-  const ticks = Array.from({ length: steps + 1 }, (_, i) => i);
+  const last = Math.max(steps, ...events.map((e) => e.step));
+  const positions = Array.from({ length: last + 1 }, (_, i) => i);
+  const ticks = positions.slice(0, steps + 1);
   const rel = (src?: string) => (src ? ` (${src})` : "");
+  const toggle = () => {
+    stepListOpen = !stepListOpen;
+    savePref("stepList", stepListOpen);
+    s.emit();
+  };
   return (
-    <div class="stepbar" onMouseLeave={() => stepAction(slide!, 0, "leave")}>
-      <span class="label">step</span>
-      {ticks.map((n) => {
-        const evs = events.filter((e) => e.step === n);
-        const visual = evs.filter((e) => e.kind !== "note");
-        const title = evs.length ? evs.map((e) => `${KIND_MARK[e.kind]} ${e.label}${rel(e.src)}`).join("\n") : n === 0 ? "entering the slide" : "nothing changes";
-        return (
-          <button
-            key={n}
-            class={`tick${n === currentStep.value ? " current" : ""}${n > 0 && !visual.length ? " empty" : ""}`}
-            title={`step ${n}\n${title}`}
-            onMouseEnter={() => stepAction(slide!, n, "enter")}
-            onClick={() => {
-              stepAction(slide!, n, "click");
-              const first = evs.find((e) => e.src)?.src;
-              const m = first ? /^(.*):(\d+)$/.exec(first) : null;
-              if (m) void jumpTo(absPath(m[1]!), Number(m[2]), false);
-            }}
-          >
-            {n}
-            {evs.some((e) => e.kind === "note") && <span class="note">✎</span>}
-          </button>
-        );
-      })}
-      <span class="events">
-        {events
-          .filter((e) => e.step === currentStep.value && e.kind !== "note")
-          .map((e) => `${KIND_MARK[e.kind]} ${e.label}`)
-          .join("  ")}
-      </span>
+    <div class="steps" onMouseLeave={() => stepAction(slide!, 0, "leave")}>
+      {stepListOpen && (
+        <div class="step-list" ref={list}>
+          {positions.map((n) => {
+            const evs = events.filter((e) => e.step === n);
+            const visual = evs.filter((e) => e.kind !== "note");
+            if (n === 0 && !evs.length) return null;
+            const go = (src?: string) => {
+              stepAction(slide!, Math.min(n, steps), "click");
+              jumpToSrc(src ?? evs.find((e) => e.src)?.src);
+            };
+            return (
+              <div key={n} class={`group${n === currentStep.value ? " current" : ""}`} onMouseEnter={() => stepAction(slide!, Math.min(n, steps), "enter")}>
+                <span class="num" onClick={() => go()}>
+                  {n}
+                </span>
+                <ul>
+                  {evs.map((e, i) => (
+                    <li key={i} class={`k-${e.kind}`} onClick={() => go(e.src)} title={e.src ? `go to ${e.src}` : undefined}>
+                      <span class="mark">{KIND_MARK[e.kind]}</span>
+                      <span class="lbl">{e.label}</span>
+                      {e.src && <span class="src">{e.src}</span>}
+                    </li>
+                  ))}
+                  {n > 0 && !visual.length && <li class="warn">{n > steps ? "past the last step" : "nothing changes on the slide"}</li>}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div class="stepbar">
+        <span class="label">step</span>
+        {ticks.map((n) => {
+          const evs = events.filter((e) => e.step === n);
+          const visual = evs.filter((e) => e.kind !== "note");
+          const title = evs.length ? evs.map((e) => `${KIND_MARK[e.kind]} ${e.label}${rel(e.src)}`).join("\n") : n === 0 ? "entering the slide" : "nothing changes";
+          return (
+            <button
+              key={n}
+              class={`tick${n === currentStep.value ? " current" : ""}${n > 0 && !visual.length ? " empty" : ""}`}
+              title={`step ${n}\n${title}`}
+              onMouseEnter={() => stepAction(slide!, n, "enter")}
+              onClick={() => {
+                stepAction(slide!, n, "click");
+                jumpToSrc(evs.find((e) => e.src)?.src);
+              }}
+            >
+              {n}
+              {evs.some((e) => e.kind === "note") && <span class="note">✎</span>}
+            </button>
+          );
+        })}
+        <span class="events">
+          {!stepListOpen &&
+            events
+              .filter((e) => e.step === currentStep.value && e.kind !== "note")
+              .map((e) => `${KIND_MARK[e.kind]} ${e.label}`)
+              .join("  ")}
+        </span>
+        <button class={`list-toggle${stepListOpen ? " on" : ""}`} title="what happens at each step (as slider steps prints it)" onClick={toggle}>
+          {stepListOpen ? "▾" : "▴"} events
+        </button>
+      </div>
     </div>
   );
 }

@@ -138,7 +138,27 @@ button:disabled { opacity: 0.4; cursor: default; }
 .stepbar .tick.current { background: var(--accent); border-color: var(--accent); color: #fff; }
 .stepbar .tick.empty { border-style: dashed; color: var(--warning); }
 .stepbar .tick .note { position: absolute; top: -5px; right: -3px; font-size: 9px; color: var(--hl-quote); }
-.stepbar .events { margin-left: 8px; color: var(--fg-dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.stepbar .events { flex: 1; margin-left: 8px; color: var(--fg-dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.stepbar .list-toggle { flex: none; padding: 1px 8px; font-size: 12px; color: var(--fg-dim); }
+.stepbar .list-toggle.on { color: var(--fg); }
+
+.step-list { max-height: 34vh; overflow: auto; background: var(--bg); border-top: 1px solid var(--line); padding: 4px 0; font-size: 12px; }
+.step-list .group { display: grid; grid-template-columns: 34px 1fr; padding: 2px 10px 2px 0; border-left: 3px solid transparent; }
+.step-list .group:hover { background: var(--bg-2); }
+.step-list .group.current { border-left-color: var(--accent); background: rgba(139, 92, 246, 0.12); }
+.step-list .num { text-align: right; padding-right: 10px; color: var(--fg-dim); font-variant-numeric: tabular-nums; cursor: pointer; line-height: 20px; }
+.step-list .group.current .num { color: var(--fg); font-weight: 700; }
+.step-list ul { margin: 0; padding: 0; list-style: none; min-width: 0; }
+.step-list li { display: flex; gap: 6px; align-items: baseline; line-height: 20px; cursor: pointer; border-radius: 3px; padding: 0 4px; }
+.step-list li:hover { background: var(--bg-3); }
+.step-list .mark { flex: none; width: 12px; text-align: center; font-weight: 700; color: #a78bfa; }
+.step-list .k-hide .mark { color: var(--error); }
+.step-list .k-swap .mark { color: var(--info); }
+.step-list .k-code .mark { color: var(--hl-code); }
+.step-list .k-note .mark, .step-list .k-note .lbl { color: var(--hl-quote); }
+.step-list .lbl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step-list .src { flex: none; color: var(--fg-dim); font-family: ui-monospace, monospace; font-size: 11px; }
+.step-list li.warn { color: var(--warning); font-style: italic; cursor: default; }
 
 .cm-sl-step-gutter .cm-gutterElement { display: flex; justify-content: flex-end; align-items: center; }
 .cm-sl-steps { display: inline-flex; gap: 2px; padding: 0 3px; }
