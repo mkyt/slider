@@ -171,11 +171,30 @@ The left and right columns of `two-col` / `compare` are always computed from `ra
 | `frame` | `slide` (relative to the whole slide) / `content` (relative to the area inside the margins) |
 | `anchor` | `top-left` / `top` / `top-right` / `left` / `center` / `right` / `bottom-left` / `bottom` / `bottom-right` (`bottom-center` etc. are aliases). An unknown value gives a `theme-anchor` warning when the theme is loaded and uses `top-left` |
 | `x` / `y` | offset from the anchor (logical px; negative values move inward from the right / bottom) |
+| `w` / `h` | fixed size (logical px). `h` also sets the line height, so the text is centered vertically and `text-align` works; overflowing text ends with an ellipsis. An element with a size is drawn **even when its text is empty** (a band: a footer segment that stays on slides without a section); without a size, an empty element is left out |
 | `style` | paragraph style |
 | `content` | a template: the contents of a `text` element (`{{section.title}}`, `{{title}}` etc.); for `page-number` the format (default `{{slide.number}}`, e.g. `"{{slide.number}} / {{slide.total}}"`) |
 | `class` | extra class names (space-separated) to style one element: `.master-el.foot-course { … }` |
 
 They are hidden on `title` / `section` layouts by default (a slide can set `footer=true|false`).
+
+A footer of colored segments (three bands with rounded right ends, as in Marp's neobeam) needs only colors in CSS:
+
+```yaml
+master:
+  elements:
+    - { type: text, anchor: bottom-left, x: 0, w: 655, h: 63, class: "foot foot-1", content: "{{title}}" }
+    - { type: text, anchor: bottom-left, x: 600, w: 695, h: 63, class: "foot foot-2", content: "{{course}}" }
+    - { type: text, anchor: bottom-left, x: 1240, w: 680, h: 63, class: "foot foot-3", content: "{{section.title}}" }
+    - { type: page-number, anchor: bottom-right, w: 150, h: 63, class: foot, content: "{{slide.number}} / {{slide.total}}" }
+```
+
+```css
+.master-el.foot { font-size: 27px; color: white; }
+.master-el.foot-1 { padding-left: 14px; background: var(--color-accent-darkest); border-radius: 0 32px 32px 0; z-index: 3; }
+.master-el.foot-2 { padding-left: 55px; text-align: center; background: var(--color-accent-dark); border-radius: 0 32px 32px 0; z-index: 2; }
+.master-el.foot-3 { padding: 0 180px 0 55px; text-align: right; background: var(--color-accent); }
+```
 
 ## Writing CSS
 

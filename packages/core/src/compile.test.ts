@@ -214,6 +214,24 @@ describe("unread attribute blocks", () => {
     const [m] = await codes("# T\n\n![](x.png){frame=slot:body w=100}\n");
     expect(m).toContain(":::box");
   });
+  it("warns about a second attribute block after an image", async () => {
+    const msgs = await codes("# T\n\n![](x.png){w=600} {.lead}\n");
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toContain('"{w=600}"');
+    expect(msgs[0]).toContain("one attribute block");
+  });
+  it("warns about image shorthands on consecutive lines", async () => {
+    const msgs = await codes("# T\n\n![](a.png){x=10 y=10 w=100}\n![](b.png){x=10 y=200 w=100}\n");
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toContain("blank line");
+  });
+  it("warns about box attributes on a paragraph that is not a single image", async () => {
+    const [m] = await codes("# T\n\nsee ![](a.png) {x=10 w=100}\n");
+    expect(m).toContain('"x w" ignored');
+  });
+  it("accepts shorthands separated by a blank line and images in flow cells", async () => {
+    expect(await codes("# T\n\n![](a.png){x=10 y=10 w=100}\n\n![](b.png){w=50%}\n\n:::grid\n- ![](a.png){w=240}\n- ![](b.png)\n:::/grid\n")).toEqual([]);
+  });
   it("leaves template variables and read attributes alone", async () => {
     expect(await codes("# T\n\n{{title}}\n\ntext {.lead}\n\n`{.x}`\n")).toEqual([]);
   });
@@ -274,6 +292,20 @@ describe("master elements", () => {
     const d = await compileDeck({ file: path.join(dir, "deck.md"), source: "---\ntheme: m\ntitle: Deck\n---\n\n# A\n\n---\n\n# B\n", builtinThemes });
     expect(d.html).toContain('class="master-el master-text foot foot-1"');
     expect(d.html).toContain(">2 / 2</div>");
+  });
+  it("take a size (w / h) and stay as a band when the text is empty", async () => {
+    const { mkdtempSync, writeFileSync, mkdirSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(path.join(tmpdir(), "slider-master-size-"));
+    mkdirSync(path.join(dir, "themes", "m"), { recursive: true });
+    writeFileSync(
+      path.join(dir, "themes", "m", "theme.yaml"),
+      'name: m\nmaster:\n  elements:\n    - { type: text, anchor: bottom-left, w: 640, h: 60, class: band, content: "{{section.title}}" }\n    - { type: text, content: "{{section.title}}", class: plain }\n',
+    );
+    const d = await compileDeck({ file: path.join(dir, "deck.md"), source: "---\ntheme: m\n---\n\n# A\n", builtinThemes });
+    expect(d.diagnostics.filter((x) => x.code === "theme-schema")).toEqual([]);
+    expect(d.html).toMatch(/class="master-el master-text master-sized band" style="[^"]*width:640px;height:60px;line-height:60px"><\/div>/);
+    expect(d.html).not.toContain("plain"); // no size, no text: left out as before
   });
 });
 

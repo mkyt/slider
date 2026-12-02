@@ -175,6 +175,7 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
   .flow-swap > .cell { grid-area: 1 / 1; }
   .master-content { position: absolute; top: var(--margin-top); right: var(--margin-right); bottom: var(--margin-bottom); left: var(--margin-left); }
   .master-el { position: absolute; white-space: nowrap; }
+  .master-sized { box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; }
 
   h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: 700; margin: 0 0 0.4em; line-height: 1.25; text-wrap: balance; }
   .slot-inner h2 { font-size: 1.2em; }

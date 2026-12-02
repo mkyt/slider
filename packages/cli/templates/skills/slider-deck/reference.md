@@ -192,7 +192,7 @@ Flowcharts, sequence diagrams, state diagrams and so on. Colors come from the th
 ![Pipeline](images/pipeline.svg){x=1120 y=360 w=640}
 ```
 
-This is shorthand for an image alone in a box; use the full form for anything else (text, several elements, a caption):
+This is shorthand for an image alone in a box: the image must be a paragraph of its own (a blank line between two shorthands) with all its attributes in one `{…}` (otherwise the `{…}` stays as text; doctor: `block-attrs`). Use the full form for anything else (text, several elements, a caption):
 
 ```markdown
 :::box{x=1120 y=360 w=640}

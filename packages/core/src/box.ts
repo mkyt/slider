@@ -65,6 +65,9 @@ export { parseAnchor } from "./anchor.js";
 
 const PLACEMENT = ["x", "y", "anchor", "frame", "col", "row", "reserve", "wrap"];
 const KNOWN = new Set([...PLACEMENT, "w", "h", "z", "fit", "gap", "shape", "target", "overlap", "style", "id", "class"]);
+
+/** Box attributes that mean nothing on a plain paragraph (`style` / `id` / `class` do). */
+export const BOX_ONLY_ATTRS = new Set([...KNOWN].filter((k) => k !== "style" && k !== "id" && k !== "class"));
 const SPACE_NAMES: Record<string, string> = { s: "var(--space-s)", m: "var(--space-m)", l: "var(--space-l)" };
 
 /**

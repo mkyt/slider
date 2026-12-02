@@ -73,14 +73,45 @@ function unreadAttrsReason(node: Paragraph | Heading, source: string): string | 
   return `"${block}" was not read as attributes: it contains Markdown syntax`;
 }
 
+const LEADING = new RegExp(String.raw`^\{\s*${TOKEN}(?:\s+${TOKEN})*\s*\}`);
+
+/**
+ * An attribute block right after an image (or link) that is not at the end of the paragraph
+ * stays as text: only the last `{...}` of a paragraph is read (design §2.5). Seen when porting:
+ * `![](a.png){w=600} {.center}` (two blocks) and two image shorthands on consecutive lines
+ * (one paragraph; the first image's attributes are printed and the second is not a box).
+ */
+function strayAttrsReason(node: Paragraph | Heading): string | undefined {
+  const kids = node.children;
+  for (let i = 0; i + 1 < kids.length; i++) {
+    const k = kids[i]!;
+    const next = kids[i + 1]!;
+    if (k.type !== "image" && k.type !== "imageReference" && k.type !== "link" && k.type !== "linkReference") continue;
+    if (next.type !== "text") continue;
+    const m = LEADING.exec(next.value);
+    if (!m) continue;
+    const images = kids.filter((c) => c.type === "image" || c.type === "imageReference").length;
+    if (images > 1) {
+      return `"${m[0]}" was not read as attributes: images on consecutive lines are one paragraph and only its last "{...}" is read; put a blank line between the images`;
+    }
+    return `"${m[0]}" was not read as attributes: a paragraph takes one attribute block, at its end; write all the attributes in that one block`;
+  }
+  return undefined;
+}
+
 export function remarkBlockAttrs() {
   return (tree: Root, file?: { value?: unknown }) => {
     const source = typeof file?.value === "string" ? file.value : "";
     visit(tree, (node) => {
       if (node.type !== "paragraph" && node.type !== "heading") return;
       const attrs = extractTrailingAttrs(node);
+      const stray = strayAttrsReason(node);
+      if (stray) {
+        node.data ??= {};
+        (node.data as { blockAttrsIssue?: string }).blockAttrsIssue = stray;
+      }
       if (!attrs) {
-        const reason = unreadAttrsReason(node, source);
+        const reason = stray ? undefined : unreadAttrsReason(node, source);
         if (reason) {
           node.data ??= {};
           (node.data as { blockAttrsIssue?: string }).blockAttrsIssue = reason;

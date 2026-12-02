@@ -79,6 +79,7 @@ Text that does not fit its slot is shrunk automatically (fit, down to `min-scale
 - `::slide{...}` goes at the **start** of the slide
 - Close containers **by name**: `:::right` … `:::/right`. A bare `:::` closes only the innermost open container, so nesting works either way, but `:::/name` shows what it closes and survives copying a block to another depth. Warnings `directive-close-mismatch` / `directive-unclosed` mean a close is missing or misnamed
 - The paragraph style `{.lead}` goes at the **end** of the paragraph after a space (at the end of its last line, or alone on the line right after it). With a blank line in between it becomes a separate paragraph and has no effect. Without the space (`（注）{.caption}`) the braces stay in the text and doctor reports `block-attrs`
+- An image shorthand (`![](fig.png){x=… w=…}`) must be **a paragraph of its own**: put a blank line between two of them (on consecutive lines they are one paragraph and the first one's `{…}` stays as text), and write all its attributes in **one** block (`![](x.png){w=600} {.lead}` leaves `{w=600}` as text). doctor reports both as `block-attrs`
 - `frame=slot:<name>` contains `:name`, which is read as a text directive: use it in the `:::box{frame=slot:body …}` form, not in the image shorthand
 - `{{name}}` is replaced by frontmatter values (`title`, `author`, …) or `slide.number`. Undefined names become empty with a warning. To write `{{` literally, use `` `{{` ``
 - A text directive has the form `:name[label]`. Text like `Note:this` with characters right after a colon is not a call

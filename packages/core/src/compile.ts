@@ -41,7 +41,7 @@ import { ComponentRegistry, expandComponents } from "./components.js";
 import { fileOf, stampPosition } from "./source-map.js";
 import { stepMap, checkStepMap } from "./step-map.js";
 import { assignSteps, countSteps, inheritStep, markNoteSteps, noteStepOf, stepOf, stepProps, stepStylesOf } from "./steps.js";
-import { boxProperties, boxSpecOf, imageBox, isBox, isMediaBox, parseAnchor, parseBox, placeCss, wrapSpacerHtml, type BoxSpec } from "./box.js";
+import { BOX_ONLY_ATTRS, boxProperties, boxSpecOf, imageBox, isBox, isMediaBox, parseAnchor, parseBox, placeCss, wrapSpacerHtml, type BoxSpec } from "./box.js";
 import { opaqueLines, pairDirectiveFences } from "./fences.js";
 import { CELL_NODE, cellClassesOf, flowOf, isBlockBox, prepareFlow } from "./flow.js";
 import { resolvePlugins, RESERVED_DIRECTIVES, type ActivePlugin, type PluginRegistry, type SliderPlugin, type TransformContext, type TransformHandler } from "./plugin.js";
@@ -1001,6 +1001,17 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
       const issue = (node.data as { blockAttrsIssue?: string } | undefined)?.blockAttrsIssue;
       if (issue) p.diagnostics.push({ severity: "warning", code: "block-attrs", message: issue, slide: p.slide, source: pos(p.file, node) });
       const attrs = (node.data as { blockAttrs?: BlockAttrs } | undefined)?.blockAttrs;
+      // box attributes on a paragraph that is not a lone image (the image shorthand did not apply)
+      const boxOnly = node.type === "paragraph" && !issue ? Object.keys(attrs?.attrs ?? {}).filter((k) => BOX_ONLY_ATTRS.has(k)) : [];
+      if (boxOnly.length) {
+        p.diagnostics.push({
+          severity: "warning",
+          code: "block-attrs",
+          message: `"${boxOnly.join(" ")}" ignored: box attributes at the end of a paragraph work only when the paragraph is a single image (the image shorthand); use ":::box{...}" for other content`,
+          slide: p.slide,
+          source: pos(p.file, node),
+        });
+      }
       if (attrs) {
         const classes = attrs.classes.map((c) => {
           if (paraStyles[c]) return `ps-${c}`;
@@ -1155,12 +1166,18 @@ function masterHast(elements: MasterElement[], ctx: TemplateContext, onMissing: 
   for (const el of elements) {
     const template = el.content ?? (el.type === "page-number" ? "{{slide.number}}" : "");
     const text = interpolate(template, ctx, onMissing);
-    if (!text.trim()) continue;
-    const classes = ["master-el", `master-${el.type}`, ...(el.style ? [`ps-${el.style}`] : []), ...(el.class?.split(/\s+/).filter(Boolean) ?? [])];
+    // an element with a size is a band: it stays even when its text is empty
+    const sized = el.w !== undefined || el.h !== undefined;
+    if (!text.trim() && !sized) continue;
+    const classes = ["master-el", `master-${el.type}`, ...(sized ? ["master-sized"] : []), ...(el.style ? [`ps-${el.style}`] : []), ...(el.class?.split(/\s+/).filter(Boolean) ?? [])];
+    const style = [anchorCss(el.anchor, el.x, el.y)];
+    if (el.w !== undefined) style.push(`width:${el.w}px`);
+    // one line (master elements do not wrap): the line box fills the height, so the text is centered
+    if (el.h !== undefined) style.push(`height:${el.h}px`, `line-height:${el.h}px`);
     const node = h(
       "div",
-      { className: classes, style: anchorCss(el.anchor, el.x, el.y) },
-      [{ type: "text", value: text }],
+      { className: classes, style: style.join(";") },
+      text.trim() ? [{ type: "text", value: text }] : [],
     );
     (el.frame === "content" ? contentFrame : slideFrame).push(node);
   }

@@ -72,6 +72,9 @@ export const MasterElementSchema = z
     anchor: z.string().default("top-left"),
     x: z.number().default(0),
     y: z.number().default(0),
+    /** Size in logical px (design §3.3): a band of fixed size, drawn even when its text is empty */
+    w: z.number().positive().optional(),
+    h: z.number().positive().optional(),
     style: z.string().optional(),
     /** Template. For `page-number` the default is "{{slide.number}}" */
     content: z.string().optional(),
