@@ -1,0 +1,104 @@
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { compileDeck } from "./compile.js";
+
+const root = path.resolve(import.meta.dirname, "../../..");
+const builtinThemes = { minimal: path.join(root, "themes/minimal") };
+const file = path.join(root, "examples/test.md");
+const compile = (source: string) => compileDeck({ file, source, builtinThemes });
+const body = (d: Awaited<ReturnType<typeof compile>>, i = 0) => d.slides[i]!.slots.find((s) => s.name === "body")!.html;
+const codes = (d: Awaited<ReturnType<typeof compile>>) => d.diagnostics.map((x) => x.code);
+
+describe("flow containers (design §2.4)", () => {
+  it("cols: blocks are cells, ratio becomes fr columns, a :::block is the cell itself", async () => {
+    const d = await compile("# T\n\n:::cols{ratio=2:1 gap=l}\n:::block{style=callout}\n### H\n\ntext\n:::/block\n![](a.png)\n:::/cols\n");
+    const html = body(d);
+    expect(html).toContain('<div class="flow flow-cols" style="grid-template-columns:minmax(0, 2fr) minmax(0, 1fr);--flow-gap:var(--space-l)">');
+    expect(html).toMatch(/<div class="box bs-callout block cell"[^>]*><div class="box-inner"><h3>H<\/h3>/);
+    expect(html).toContain('<div class="cell"><p><img src=');
+    expect(codes(d)).not.toContain("unknown-directive");
+    expect(codes(d)).not.toContain("cols-count");
+  });
+  it("cols: ratio and cell count differ → cols-count; no ratio → equal columns", async () => {
+    const d = await compile("# T\n\n:::cols{ratio=2:1}\none\n\ntwo\n\nthree\n:::/cols\n\n:::cols\na\n\nb\n\nc\n:::/cols\n");
+    expect(codes(d)).toContain("cols-count");
+    expect(body(d)).toContain("grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)");
+  });
+  it("grid: a single list gives one cell per item; default columns as diagram cards", async () => {
+    const d = await compile("# T\n\n:::grid{valign=center align=center}\n- a {.lead}\n- b\n- c\n- d\n- e\n:::/grid\n");
+    const html = body(d);
+    expect(html).toContain('data-valign="center" data-align="center"');
+    expect(html).toContain("grid-template-columns:repeat(3, minmax(0, 1fr))");
+    expect(html).toContain('<div class="cell"><p class="ps-lead">a</p></div>');
+    expect(html).not.toContain("<ul");
+  });
+  it("grid{steps} numbers the cells", async () => {
+    const d = await compile("# T\n\n:::grid{steps}\n- a\n- b\n:::/grid\n");
+    expect(body(d)).toContain('<div class="cell" data-step="1">');
+    expect(body(d)).toContain('<div class="cell" data-step="2">');
+    expect(d.slides[0]!.steps).toBe(2);
+  });
+  it("images on consecutive lines in a flow container warn (flow-images)", async () => {
+    const d = await compile("# T\n\n:::grid\n![](a.png)\n![](b.png)\n:::/grid\n");
+    expect(codes(d)).toContain("flow-images");
+  });
+  it("unknown and invalid attributes warn", async () => {
+    const d = await compile("# T\n\n:::grid{cols=x gap=huge foo=1}\n- a\n- b\n:::/grid\n");
+    expect(codes(d).filter((c) => c === "flow-attr")).toHaveLength(3);
+    expect(body(d)).toContain('data-foo="1"');
+  });
+  it("a placed box inside a flow container leaves it and is not a cell", async () => {
+    const d = await compile("# T\n\n:::cols\na\n\nb\n\n![](f.png){x=100 y=100 w=200}\n:::/cols\n");
+    expect(body(d)).toContain("grid-template-columns:minmax(0, 1fr) minmax(0, 1fr)");
+    expect(body(d)).not.toContain("box-placed");
+    expect(d.html).toContain("box-placed");
+  });
+});
+
+describe(":::block (design §2.4)", () => {
+  it("is an in-flow box; placement attributes warn and are ignored", async () => {
+    const d = await compile("# T\n\n:::block{x=10 style=callout}\ntext\n:::/block\n");
+    expect(body(d)).toMatch(/<div class="box bs-callout block"/);
+    expect(body(d)).not.toContain("box-placed");
+    expect(codes(d)).toContain("block");
+  });
+  it("a :::box without placement attributes gives the info box-in-flow", async () => {
+    const d = await compile("# T\n\n:::box{style=callout}\ntext\n:::/box\n");
+    expect(d.diagnostics.find((x) => x.code === "box-in-flow")?.severity).toBe("info");
+    const ok = await compile("# T\n\n:::box{x=10 y=10}\ntext\n:::/box\n\n![](a.png){w=50%}\n");
+    expect(codes(ok)).not.toContain("box-in-flow");
+  });
+});
+
+describe(":::swap (design §2.6)", () => {
+  it("the first layer shows from step 0, each further layer takes the next step and hides the previous one", async () => {
+    const d = await compile("# T\n\n:::swap\n- ![](a.png)\n- ![](b.png)\n- ![](c.png)\n:::/swap\n");
+    const html = body(d);
+    expect(html).toContain('<div class="flow flow-swap">');
+    expect(html).toContain('<div class="cell swap-layer" data-step="0" data-step-until="1">');
+    expect(html).toContain('<div class="cell swap-layer" data-step="1" data-step-until="2">');
+    expect(html).toContain('<div class="cell swap-layer" data-step="2">');
+    expect(d.slides[0]!.steps).toBe(2);
+  });
+  it("at= follows a :::steps list; content after the swap continues the numbering", async () => {
+    const d = await compile("# T\n\n:::steps\n- one\n- two\n- three\n:::/steps\n\n:::swap{at=2}\nA\n\nB\n\nC\n:::/swap\n\n:::step\nlast\n:::/step\n");
+    const html = body(d);
+    expect(html).toContain('data-step="0" data-step-until="2"');
+    expect(html).toContain('data-step="2" data-step-until="3"');
+    expect(html).toMatch(/<div class="cell swap-layer" data-step="3"><p>C/);
+    expect(html).toContain('<div class="step" data-step="4"><p>last</p></div>');
+  });
+  it("a :::step{at} layer keeps its number; decreasing steps warn", async () => {
+    const d = await compile("# T\n\n:::swap\nA\n\n:::step{at=3}\nB\n:::/step\n:::/swap\n");
+    expect(body(d)).toContain('data-step="0" data-step-until="3"');
+    expect(body(d)).toMatch(/<div class="step cell swap-layer" data-step="3">/);
+    const bad = await compile("# T\n\n:::step{at=5}\nx\n:::/step\n\n:::swap\nA\n\n:::step{at=2}\nB\n:::/step\n\nC\n:::/swap\n");
+    expect(codes(bad)).not.toContain("swap-order");
+    const worse = await compile("# T\n\n:::swap\nA\n\n:::step{at=4}\nB\n:::/step\n\n:::step{at=2}\nC\n:::/step\n:::/swap\n");
+    expect(codes(worse)).toContain("swap-order");
+  });
+  it("one layer warns (swap-layers)", async () => {
+    const d = await compile("# T\n\n:::swap\nonly\n:::/swap\n");
+    expect(codes(d)).toContain("swap-layers");
+  });
+});

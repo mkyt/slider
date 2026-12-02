@@ -158,6 +158,21 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
   .box[data-media][data-h]:not([data-w]) > .box-inner,
   .box[data-media][data-h]:not([data-w]) > .box-inner > p { width: max-content; }
   .box-wrap { position: relative; }
+
+  /* flow containers (design §2.4): CSS grids inside the flow. Cells stretch to the row height
+     (equal frames); valign aligns their content instead. A swap puts every layer in one cell, so it
+     is as large as its largest layer and fit does not change with the step (§2.6). */
+  .flow { display: grid; gap: var(--flow-gap, var(--space-m)); margin: 0 0 0.6em; min-width: 0; }
+  .flow > .cell { min-width: 0; margin: 0; }
+  .flow > .cell > :first-child { margin-top: 0; }
+  .flow > .cell > :last-child { margin-bottom: 0; }
+  .flow[data-valign="top"] { align-items: start; }
+  .flow[data-valign="center"] { align-items: center; }
+  .flow[data-valign="bottom"] { align-items: end; }
+  .flow[data-align="center"] { text-align: center; }
+  .flow[data-align="right"] { text-align: right; }
+  .flow-swap { grid-template-columns: minmax(0, 1fr); }
+  .flow-swap > .cell { grid-area: 1 / 1; }
   .master-content { position: absolute; top: var(--margin-top); right: var(--margin-right); bottom: var(--margin-bottom); left: var(--margin-left); }
   .master-el { position: absolute; white-space: nowrap; }
 

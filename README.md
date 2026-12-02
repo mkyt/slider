@@ -134,7 +134,9 @@ make help                  # other targets
 | split files | `::include{src=sections/02.md}` |
 | components | write `components/<name>.md`, call it with `:::name{...}` |
 | place a figure | `![](fig.png){x=1120 y=360 w=640}` (`anchor`, `col=8..12 row=2..5`, `reserve=right`, `wrap=right`); `:::box{x y w}` … `:::/box` for anything else |
-| framed block | `:::box{style=callout}` … `:::/box` |
+| framed block | `:::block{style=callout}` … `:::/block` |
+| columns / cards inside a slot | `:::cols{ratio=2:1}` … `:::/cols`, `:::grid{cols=3}` … `:::/grid` (cells: the items of a list, else each block; a cell of several blocks is a `:::block`) |
+| replace in place at each step | `:::swap` + a list of figures (one shows at a time) |
 | close a block | `:::/name` closes the innermost open `name` (recommended; a bare `:::` closes the innermost block), so blocks nest without counting colons |
 
 Layouts: `title` / `section` / `content` (default) / `two-col` / `compare` / `media` / `statement` / `agenda` / `blank`. Details in the [syntax reference](packages/cli/templates/skills/slider-deck/reference.md) and the [design document §2](docs/design.md#2-syntax). A full example: [examples/demo.md](examples/demo.md).
@@ -167,7 +169,6 @@ The agent reads the skill, writes the deck, and checks it with `slider doctor` a
 ## Limitations
 
 - Rendering assumes Chromium (other browsers get a warning in the preview)
-- Flow containers (`cols` / `stack` / `grid`) are not implemented yet
 - PPTX export pastes one image per slide (not editable)
 - The plugin API is provisional and may change
 

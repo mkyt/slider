@@ -28,11 +28,11 @@ describe("state sequences", () => {
 
 describe("applyStep", () => {
   // a tiny stand-in for the DOM: elements with dataset and classList
-  const node = (step: number, until?: number) => {
-    const cls = new Set<string>();
+  const node = (step: number, until?: number, own: string[] = []) => {
+    const cls = new Set<string>(own);
     return {
       dataset: { step: String(step), stepUntil: until === undefined ? undefined : String(until) },
-      classList: { toggle: (c: string, on: boolean) => (on ? cls.add(c) : cls.delete(c)) },
+      classList: { toggle: (c: string, on: boolean) => (on ? cls.add(c) : cls.delete(c)), contains: (c: string) => cls.has(c) },
       closest: () => null,
       cls,
     };
@@ -51,6 +51,13 @@ describe("applyStep", () => {
     expect([...a.cls]).toEqual(["step-past"]);
     expect([...b.cls]).toEqual(["step-current"]);
     expect([...c.cls]).toEqual(["step-gone"]);
+  });
+  it("swap layers: shown or hidden, never past / current", async () => {
+    const { applyStep } = await import("./steps.js");
+    const a = node(0, 1, ["swap-layer"]), b = node(1, undefined, ["swap-layer"]);
+    applyStep(slide([a, b]), 1);
+    expect([...a.cls]).toEqual(["swap-layer", "step-gone"]);
+    expect([...b.cls]).toEqual(["swap-layer"]);
   });
   it("summary: no past / current", async () => {
     const { applyStep } = await import("./steps.js");

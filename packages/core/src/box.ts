@@ -94,6 +94,14 @@ export function imageBox(n: RootContent): (ContainerDirective & RootContent) | u
   } as ContainerDirective & RootContent;
 }
 
+/** Whether box attributes place the box (take it out of the flow). */
+export function hasPlacement(attrs: Record<string, string | null | undefined> | null | undefined): boolean {
+  return PLACEMENT.some((k) => k in (attrs ?? {}));
+}
+
+/** Attributes a `:::block` (in-flow container) takes; the other box attributes only mean something for a placed box. */
+export const BLOCK_ATTRS = new Set(["w", "h", "fit", "style", "id", "class"]);
+
 export function isBox(n: RootContent): boolean {
   return n.type === "containerDirective" && n.name === "box";
 }

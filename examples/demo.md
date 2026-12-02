@@ -176,6 +176,55 @@ Speaker notes, shown in the presenter view (`p`).
 
 ---
 
+# Columns and cards inside a slot
+
+Flow containers divide the inside of a slot. They stay in the flow, so fit shrinks them with the text.
+
+:::cols{ratio=2:1 gap=l valign=center}
+:::block
+- `:::cols{ratio=2:1}`: columns
+- `:::grid{cols=3}`: cards
+- A cell of several blocks is a `:::block`
+:::/block
+![Pipeline](assets/pipeline.svg)
+:::/cols
+
+:::grid{cols=3 steps}
+:::block{style=card}
+**`steps`** reveals the cells one by one
+:::/block
+:::block{style=card}
+**Cards** are blocks with a box style
+:::/block
+:::block{style=card}
+**Rows** keep equal heights
+:::/block
+:::/grid
+
+---
+
+::slide{layout=two-col ratio=1:1 step-style=focus}
+
+# Swapping in place
+
+:::steps
+- A single server
+- Add a load balancer
+- Add a cache
+:::/steps
+
+`:::swap{at=2}` shows one layer at a time and changes the figure with the list. {.caption}
+
+:::right
+:::swap{at=2 align=center}
+- ![Single server](assets/arch-1.svg)
+- ![Load balancer](assets/arch-2.svg)
+- ![Cache](assets/arch-3.svg)
+:::/swap
+:::/right
+
+---
+
 # Diagrams
 
 :::diagram{type=process steps}

@@ -42,6 +42,7 @@ import { fileOf, stampPosition } from "./source-map.js";
 import { assignSteps, countSteps, inheritStep, markNoteSteps, noteStepOf, stepOf, stepProps, stepStylesOf } from "./steps.js";
 import { boxProperties, boxSpecOf, imageBox, isBox, isMediaBox, parseAnchor, parseBox, placeCss, wrapSpacerHtml, type BoxSpec } from "./box.js";
 import { opaqueLines, pairDirectiveFences } from "./fences.js";
+import { CELL_NODE, cellClassesOf, flowOf, isBlockBox, prepareFlow } from "./flow.js";
 import { resolvePlugins, RESERVED_DIRECTIVES, type ActivePlugin, type PluginRegistry, type SliderPlugin, type TransformContext, type TransformHandler } from "./plugin.js";
 import type { AssetMap, CompiledDeck, OutlineSection, SectionState, DeckGrid, DeckSize, Diagnostic, GridArea, SlideOutput, SlotOutput } from "./types.js";
 
@@ -339,6 +340,8 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
       file,
       warned,
     });
+    // flow containers and :::block (design §2.4): cells first, so steps can number them
+    prepareFlow(expanded, { diagnostics, slide: index, file, grid });
     assignSteps(expanded, { diagnostics, slide: index, file });
     // placed boxes leave the flow before slot assignment (design §2.4)
     const placed = extractBoxes(expanded, grid, (m, n) => diagnostics.push({ severity: "warning", code: "box", message: m, slide: index, source: pos(file, n) }));
@@ -955,15 +958,28 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
         p.diagnostics.push({ severity: "warning", code: "box", message: "box: shape=alpha needs a box holding a single image", slide: p.slide, source: pos(p.file, node) });
       }
       checkStepStyles(node);
+      const extra = [...(isBlockBox(node) ? ["block"] : []), ...(cellClassesOf(node) ?? [])];
+      if (extra.length) props.className = [...((props.className as string[] | undefined) ?? []), ...extra];
       node.data = { ...node.data, hName: "div", hProperties: props };
       node.children = [{ type: BOX_INNER, data: { hProperties: { className: ["box-inner"] } }, children: node.children } as never];
       return;
     }
     if (node.type === "containerDirective" && node.name === "step" && stepOf(node) !== undefined) {
       const { at: _at, until: _until, style: _style, ...attrs } = node.attributes ?? {};
-      const props = directiveProps(attrs, ["step"]);
+      const props = directiveProps(attrs, ["step", ...(cellClassesOf(node) ?? [])]);
       checkStepStyles(node);
       node.data = { ...node.data, hName: "div", hProperties: { ...props, ...stepProps(node, props.className as string[]) } };
+      return;
+    }
+    const flow = flowOf(node);
+    if (node.type === "containerDirective" && flow) {
+      node.data = { ...node.data, hName: "div", hProperties: flow.props };
+      return;
+    }
+    if ((node.type as string) === CELL_NODE) {
+      const cls = cellClassesOf(node) ?? ["cell"];
+      checkStepStyles(node);
+      node.data = { ...node.data, hName: "div", hProperties: { className: cls, ...stepProps(node, cls) } };
       return;
     }
     if (node.type === "containerDirective" || node.type === "leafDirective") {

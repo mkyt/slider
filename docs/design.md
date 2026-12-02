@@ -33,6 +33,8 @@ A text-based slide tool. Write in Markdown, render in the browser, export to HTM
 2. **A small core; features are plugins** (math, highlighting, diagrams and the table of contents are dogfooded)
 3. **One rendering path**: preview, presentation and export run the same renderer through the same serving code
 4. **General mechanisms over ad-hoc special cases**: deck context + logic-less templates + insert rules
+   - **When to add syntax**: if a combination of existing rules says it about as briefly, prefer consistency — document that form (and warn on the likely mistake) instead of adding a rule. Add a special rule only for a common case that every existing form makes verbose. Example of each: images side by side in a flow container are written as a list (`- ![](a.svg)`), not by splitting a paragraph of images (§2.4); the image shorthand `![](fig.png){x=… y=…}` exists because wrapping each figure in `:::box` is much longer
+   - A rule can be added later (only something that warned changes), but removing one breaks decks: when unsure, leave it out
 
 ---
 
@@ -97,7 +99,7 @@ Principle: **text flows, figures are placed**.
 
 | Kind | Means | Main use |
 |---|---|---|
-| Flow | slots, flow containers (`cols` / `stack` / `grid`) | body text, bullets |
+| Flow | slots, flow containers (`cols` / `grid` / `swap`), `:::block` | body text, bullets |
 | Place | `:::box{x y w h}` (logical px / %) + optional `anchor` / `frame` | figures, annotations, stamps |
 | (helper) | `:::box{col=1..7 row=2..5}` | when it should line up with the grid |
 
@@ -111,28 +113,47 @@ Principle: **text flows, figures are placed**.
 
 #### Flow containers
 
+Flow containers divide **the inside of one slot** (or of a block, or of another flow container) without coordinates. Their content stays in the slot's flow, so fit shrinks it with the rest of the slot. They are CSS grids; `gap` and the alignments are the only looks they decide.
+
 ```markdown
 :::cols{ratio=2:1 gap=l}
-:::col
-Body text
-:::/col
-:::col
+:::block
+### Body
+Text that needs two blocks
+:::/block
 ![](fig.svg)
-:::/col
 :::/cols
-
-:::stack{dir=row align=center gap=m}
-...
-:::/stack
 
 :::grid{cols=3 gap=m}
 - Card 1
 - Card 2
 - Card 3
 :::/grid
+
+:::swap
+- ![](arch-1.svg)
+- ![](arch-2.svg)
+- ![](arch-3.svg)
+:::/swap
 ```
 
-`gap` and similar take the names `s / m / l`; the values come from theme tokens.
+| Container | Arrangement | Attributes |
+|---|---|---|
+| `cols` | one row of columns | `ratio=2:1` (any number of parts, `1:2:1`; default: equal), `gap`, `valign`, `align`, `steps` |
+| `grid` | equal cells, wrapping into rows | `cols=n` (default: as `:::diagram{type=cards}`, one row up to 4, otherwise ⌈n / ⌈n/4⌉⌉), `gap`, `valign`, `align`, `steps` |
+| `swap` | layers in one place, one shown at a time (§2.6) | `at`, `valign`, `align` |
+
+- **Cells**: if the content is a single list, each top-level item is a cell; otherwise each block is a cell. A cell of several blocks is written as a `:::block` (below), which is then the cell itself (so `style=` frames the whole cell and grid rows give equal heights). The same rule for all three containers
+  - Images side by side are written as a list (`- ![](a.svg)`). Images on consecutive lines are one paragraph (one cell; with `breaks: true` they even stack vertically), so a paragraph holding several images and nothing but line breaks gives `flow-images`
+  - Rejected: splitting such a paragraph into cells automatically (a special rule where the list form is about as short, design principle 4); a dedicated cell name (`:::col`, `:::cell`) — `:::block` already is the in-flow container, and one wrapper for every container is easier than `col` for `cols` and something else for the rest
+- **Widths**: a container takes the full width of where it is (the slot's content box — after `reserve` — a column, a block); `ratio` divides what is left after the gaps as fractions (`minmax(0, 2fr) minmax(0, 1fr)`, so an image cannot widen its column). Not aligned to the standard grid: that is only possible when the container spans the slot, and a slide that should line up with the grid uses `two-col` / `compare`
+- **Heights**: a row is as tall as its tallest cell; cells stretch to it (equal-height frames). `valign=top|center|bottom` aligns the cells' content instead; `align=left|center|right` aligns text and inline images (the names of the slot `valign` and `statement`'s `align`). Defaults: top, left
+- `gap`: `s / m / l` (theme tokens `--space-s/m/l`) or logical px, as for boxes. Default `m`; it is also the row gap of `grid`
+- **Counts**: `ratio` with a different number of parts than cells gives `cols-count` (the usual cause is a column of several blocks without `:::block`). The grid then does what CSS grids do (extra cells go to a new row, missing ones leave an empty column). A warning, not an error: errors are for input that cannot be interpreted (design principle 1), and a slightly broken slide is more useful than no export
+- **Steps**: `:::cols{steps}` / `:::grid{steps}` reveal the cells one by one (`steps=n` starts at n), as for any container with `steps` (§2.6), with cells as the unit
+- Placed boxes inside a flow container leave it as anywhere else; a flow container is not a `frame`
+- Layouts vs flow containers: a layout is the arrangement of the whole slide, repeated across the deck — `two-col` / `compare` keep fit per column, `fit-group` across slides, aligned head slots and columns on the standard grid. Flow containers arrange part of a slot (an introduction, then two columns, then a conclusion), or what no layout has (three columns, cards, logos)
+- Rejected: a flex `stack{dir=row|column}` (`cols` and `grid` cover the arrangements; the name went to overlapping, then to `swap`)
 
 #### Placing (box)
 
@@ -163,7 +184,9 @@ An annotation (no row end → the height follows the content)
 | `overlap=allow` | no overlap warning (stamps, labels meant to sit on text) |
 
 - A `box` with placement attributes (`x y anchor frame col row reserve wrap`) is not subject to slot assignment. It is taken out at any depth (also from a slot container or a `:::step`, whose step it inherits), except inside another box: a placed box inside a box is positioned relative to that box
-- **A `box` without placement attributes is a block container in the flow** (`div.box`, `style=` for the look; `w` / `h` set its size). This is the general block container components use for framed output (`callout`). Rejected: a separate name (`:::frame`) for the in-flow container — one name with "placement attributes decide" is easier to learn, and a component can switch between the two by passing `x` / `y` through
+- **`:::block` is the container in the flow; `:::box` leaves it** — the CSS distinction between in-flow and out-of-flow (`position: absolute`, or a float for `wrap`). A block takes `w` / `h`, `style`, `fit=contain|cover|fill`, `id` / `class`; placement attributes (and `z`, `overlap`, `gap`, `shape`, `target`, `fit=shrink`, which only mean something for a placed box) warn (`block`) and are ignored. Output: `div.box.block`, so box styles (`box-styles`, `.bs-<name>`) apply to both. A block holding one image is a media block, as for boxes
+  - A `box` without placement attributes still works as a block (decks and components written before `block` keep working) and gives the info `box-in-flow`
+  - Why: with flow containers the in-flow container is written in decks every day (a column, a card), and a `box` there reads as a framed rectangle. Rejected: `div` (an HTML word; every container is a div); renaming `box` to `block` for both roles (placed figures would read `:::block{x=…}`, and the rename would reach theme keys, warning codes and published decks). This reverses an earlier choice of one name for both (a component could switch by passing `x` / `y` through): no component does, and a placed and an in-flow callout are different components anyway
 - **Image shorthand**: a paragraph holding only an image, whose trailing attributes (§2.5) include a box attribute (anything in the table above except `id` / `class`), becomes a box around that image: `![](fig3.png){x=1120 y=360 w=640 reserve=right}` = `:::box{x=1120 y=360 w=640 reserve=right}` + the image + `:::`. Classes and the id go to the box. Only `{.class}` / `{#id}` keep the old meaning (paragraph style). Most placed boxes hold one image, so this is the common form. Rejected: a dedicated directive (`::figure{src=…}`) — the image syntax is already what people write, and the trailing-attribute syntax already exists (and is what a future `pdf-figure` uses: `{page=4 clip=…}`)
 - A box holding exactly one image (and nothing else) is a **media box**: the image fills the box width (`w` only → height follows the aspect ratio; `h` only → width follows; both → `object-fit`)
 - Grid placement uses the content grid itself: the box is an absolutely positioned grid item, so its containing block is the grid area (`x y w h anchor` then work inside those cells; default width 100%, and full height when `row` has an end). `frame=slot:<name>` uses the slot's grid area the same way (a slot the layout lacks warns and falls back to `content`)
@@ -233,11 +256,16 @@ Elements get `data-step=n`. The renderer's state is (slide, step).
   - Paragraph attributes `{data-step=2}` and `data-step` in plugin output use the same mechanism (the step count is the largest value in the output hast)
   - `:::steps` / `:::step` inside `:::notes` keep their contents without numbering
 - **`until=n`** on `:::steps` / `:::step` hides the content again from step n on (Slidev's `v-click.hide`, reveal's fade-out). `:::step{until=3}` without `at` is shown from the start (step 0) until 3; on `:::steps` every item disappears at n, so n must be after the last item. A value not after the step gives `step-until` and is ignored. Output: `data-step-until=n`; `until` counts toward the slide's steps but does not move the next automatic number. Paragraph attributes can use `{data-step=1 data-step-until=3}` directly
-- **States**: the renderer gives every `data-step` element one state class: `.step-future` (not yet reached), `.step-current` (revealed at this step), `.step-past` (revealed earlier), `.step-gone` (after `until`). The engine CSS is `.step-future, .step-gone { visibility: hidden }` (**space is kept, so fit does not change with the step**; a gone element leaves a gap — swapping in place is for the `stack` flow container). Themes must not set `visibility: visible` (it would show through hidden slides)
+- **States**: the renderer gives every `data-step` element one state class: `.step-future` (not yet reached), `.step-current` (revealed at this step), `.step-past` (revealed earlier), `.step-gone` (after `until`). The engine CSS is `.step-future, .step-gone { visibility: hidden }` (**space is kept, so fit does not change with the step**; a gone element leaves a gap — swapping in place is for `:::swap`, below). Themes must not set `visibility: visible` (it would show through hidden slides)
   - **Summary rendering**: where a slide is seen as a whole rather than at a moment of the talk — non-current slides, the overview, `--steps=final` export, the editor preview of other slides — it is shown at its last step **without** past / current (`applyStep(slide, step, { summary: true })`), so a step style does not dim the page. `--steps=all` and the presenter view's "next" show the real states
 - **Step styles** (the look of the states belongs to the theme): `step-styles: { dim: { past: { opacity: 0.35 } }, focus: { past: …, current: … } }` in theme.yaml → class `.ss-<name>`, generated as `.ss-dim.step-past, .ss-dim .step-past { … }`. Used as `:::steps{style=dim}` / `:::step{style=…}` (on each stepped element; space-separated for several), `::slide{step-style=dim}` or frontmatter `step-style: dim` (on the section; `step-style=none` turns the deck's off for one slide). An unknown name gives `unknown-step-style`. `minimal` ships `dim`, `highlight`, `focus`
   - Why: Marp, Slidev and reveal.js all dim past items or emphasize the current one; reveal.js does it with 17 fragment classes written in the deck. Keeping the names in the theme follows "looks live in the theme" and works like box styles (`.bs-`), and `past` / `current` cover what the effects are used for
   - Rejected: reveal's per-element effect classes in the syntax (looks in the deck); plain classes on `:::steps` (`:::steps{.dim}`: the container is unwrapped, and an unknown name would pass silently); a `data-step-state` attribute instead of classes (`.step-future` already existed and themes match classes like the paragraph styles); dimming in `--steps=final` export (every slide would end dimmed)
+- **`:::swap`** (a flow container, §2.4): its layers (cells) sit in one grid cell, so the container is as large as its largest layer and fit does not change with the step. **Only the last revealed layer is visible.** The first layer has no step of its own (it shows whenever the swap does); every further layer takes the next number, like a `:::step` without `at`, and core gives each layer `until` = the next layer's step. A layer written as `:::step{at=n}` takes n. `:::swap{at=n}` numbers the second layer n and the rest after it, to follow a `:::steps` list (`at=2` changes the figure with the second item)
+  - Layers get the class `swap-layer` and no past / current state (a visible layer is the swap's content, not a revealed step; a step style on the slide would otherwise dim it). Summary rendering and `--steps=final` show the last layer — **intermediate layers are not in the default export** (`--steps=all` has them)
+  - A swap with one layer gives `swap-layers`; layers whose steps do not increase give `swap-order`
+  - Why: swapping figures, formulas or code in place while the text around stays is common (reveal.js / Quarto `r-stack`, Slidev `v-switch`, Beamer `overprint`, Typst `alternatives`). With `:::step{at until}` every layer needs two hand-kept numbers. Typst's form — layers in order, no numbers — is the shortest; the rule lives in the container ("one visible layer"), so step numbering is unchanged
+  - Rejected: a `steps` attribute required on the container (a swap has no meaningful state without steps, so it would be boilerplate); the name `stack` (reads as accumulating — reveal's `r-stack` does accumulate); `alternatives` (long); keeping earlier layers visible underneath (reveal's default: they show through unless each one is faded out)
 - **Step markers in notes**: inside `:::notes`, a paragraph or list item starting with `[step]` (next step) or `[step:n]` begins the part for that step; what comes before the first marker is step 0. The markers are removed from the output; the parts become `<div class="note-step" data-note-step=n>` (top-level blocks) or `<li data-note-step=n>` (top-level list items). The presenter view dims the past parts and marks the current one (`.note-past` / `.note-current` / `.note-future`) and scrolls it into view. Notes without markers are unchanged
   - Why: Slidev's `[click]`; long notes for a slide with steps are hard to follow in the talk. Rejected: `:::step` inside notes (notes already unwrap step containers, and a directive per paragraph is heavy for notes); markers anywhere inside a paragraph (a part must be a block to be styled)
   - `data-note-step` is not `data-step`: notes are inside the slide's section and must not add steps

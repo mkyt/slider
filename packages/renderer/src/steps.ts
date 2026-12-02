@@ -51,7 +51,8 @@ export function applyStep(slide: HTMLElement, step: number, opts: { summary?: bo
     const u = el.dataset.stepUntil ? Number(el.dataset.stepUntil) : Infinity;
     const future = n > step;
     const gone = !future && step >= u;
-    const shown = !future && !gone && !opts.summary;
+    // a swap layer is the swap's content, not a revealed step: no past / current (design §2.6)
+    const shown = !future && !gone && !opts.summary && !el.classList.contains("swap-layer");
     el.classList.toggle("step-future", future);
     el.classList.toggle("step-gone", gone);
     el.classList.toggle("step-current", shown && n === step);

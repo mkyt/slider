@@ -5,6 +5,7 @@ import { visit } from "unist-util-visit";
 import { fileOf } from "./source-map.js";
 import type { Diagnostic } from "./types.js";
 import { codeMeta, isHighlight } from "./code-meta.js";
+import { cellClassesOf, flowOf } from "./flow.js";
 
 /**
  * Step numbers (design §2.6). A slide starts at step 0; an element with `data-step=n` is
@@ -91,6 +92,37 @@ export function assignSteps(root: Root, env: { diagnostics: Diagnostic[]; slide:
     max = Math.max(max, nums.at(-1)!);
   };
 
+  /**
+   * `:::swap` (design §2.6): the first layer has no step of its own (0), every further one the
+   * next number (`at=n` numbers the second layer), a `:::step{at}` layer its own; each layer is
+   * hidden again (`until`) when the next one appears, so only the last revealed layer shows.
+   */
+  const swapSteps = (n: ContainerDirective) => {
+    const layers = (n.children as RootContent[]).filter((c) => cellClassesOf(c));
+    let next = atOf(n) ?? max + 1;
+    const nums = layers.map((l, i) => {
+      const own = l.type === "containerDirective" && l.name === "step" && l.attributes?.at != null ? atOf(l) : undefined;
+      const num = own ?? (i === 0 ? 0 : next);
+      if (i > 0 || own !== undefined) next = num + 1;
+      return num;
+    });
+    if (nums.some((x, i) => i > 0 && x <= nums[i - 1]!)) {
+      env.diagnostics.push({
+        severity: "warning",
+        code: "swap-order",
+        message: `swap: the layers' steps (${nums.join(", ")}) do not increase; a layer is shown only until the next one appears`,
+        slide: env.slide,
+        source: { file: fileOf(n, env.file), line: n.position?.start.line, column: n.position?.start.column },
+      });
+    }
+    layers.forEach((l, i) => {
+      const own = l.type === "containerDirective" && l.name === "step" ? extraOf(l, nums[i]) : {};
+      const following = nums[i + 1];
+      const until = own.until ?? (following !== undefined && following > nums[i]! ? following : undefined);
+      mark(l, nums[i]!, { ...own, until });
+    });
+  };
+
   const walk = (parent: { children: RootContent[] }) => {
     for (let i = 0; i < parent.children.length; i++) {
       const n = parent.children[i]!;
@@ -130,10 +162,14 @@ export function assignSteps(root: Root, env: { diagnostics: Diagnostic[]; slide:
         const at = atOf(n) ?? (hasUntil && n.attributes?.at == null ? 0 : max + 1);
         mark(n, at, extraOf(n, at));
       }
-      if (n.type === "containerDirective" && n.name !== "step" && n.attributes && "steps" in n.attributes) {
+      if (n.type === "containerDirective" && flowOf(n)?.kind === "swap") {
+        swapSteps(n);
+      } else if (n.type === "containerDirective" && n.name !== "step" && n.attributes && "steps" in n.attributes) {
         let next = atOf(n, "steps") ?? max + 1;
         for (const c of n.children as RootContent[]) {
           if (c.type === "list") for (const li of c.children as ListItem[]) mark(li, next++);
+          // cells of a flow container (design §2.4); a `:::step` cell keeps its own number
+          else if (cellClassesOf(c) && !(c.type === "containerDirective" && c.name === "step")) mark(c, next++);
         }
       }
       if ("children" in n && Array.isArray(n.children)) walk(n as { children: RootContent[] });

@@ -115,7 +115,7 @@ ${chars.map((c) => `- \`:${c}[…]\` — a :${c}[${c} sample] inside body text`)
   if (boxes.length) {
     add(`# Box styles
 
-${boxes.map((b) => `:::box{style=${b}}\n\`:::box{style=${b}}\` — a ${b} box\n:::/box`).join("\n\n")}`);
+${boxes.map((b) => `:::block{style=${b}}\n\`:::block{style=${b}}\` — a ${b} block\n:::/block`).join("\n\n")}`);
   }
   // step styles show only while presenting (or with export --steps=all): one slide each
   for (const st of Object.keys(theme["step-styles"])) {
@@ -194,6 +194,21 @@ Inline math $E = mc^2$`);
 :::
 
 ::notes[How elements not yet reached look (.step-future) can be changed by the theme]`);
+
+  // flow containers: the gaps come from the theme's space tokens, cards from a box style
+  const card = boxes.includes("card") ? "card" : boxes[0];
+  add(`# Flow containers
+
+:::cols{ratio=2:1 gap=l}
+:::block
+\`:::cols{ratio=2:1 gap=l}\`: columns divided by a ratio. ${SAMPLE}
+:::/block
+\`gap=s|m|l\` → \`--space-s/m/l\`
+:::/cols
+
+:::grid{cols=3 gap=m}
+${["One", "Two", "Three"].map((t) => `:::block${card ? `{style=${card}}` : ""}\n\`:::grid\` cell ${t}\n:::/block`).join("\n")}
+:::/grid`);
 
   // ---- plugins: diagram types, mermaid -------------------------------------------
   const types = plugins.diagram?.directives?.diagram?.attributes?.type ?? [];

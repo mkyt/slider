@@ -24,7 +24,7 @@ This file holds the instructions for all coding agents (AGENTS.md). `CLAUDE.md` 
 1. Structure lives in the deck, looks live in the theme, and missing pieces never break rendering (warn + fall back)
 2. A small core; features are plugins (the built-in features dogfood the plugin API)
 3. One rendering path (preview, presentation and export use the same renderer and the same serving code)
-4. General mechanisms over ad-hoc special cases (deck context + logic-less templates + insert rules)
+4. General mechanisms over ad-hoc special cases (deck context + logic-less templates + insert rules). New syntax only when every combination of existing rules is clearly more verbose for a common case; otherwise document the existing form and warn on the likely mistake
 
 ## Tech stack
 

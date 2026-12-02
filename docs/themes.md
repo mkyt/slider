@@ -75,7 +75,7 @@ paragraph-styles:       # .ps-<name>; used by {.lead} and a slot's style:
 char-styles:            # .cs-<name>; used by :accent[...]
   accent: { color: var(--color-accent), font-weight: 700 }
 
-box-styles:             # .bs-<name>; used by :::box{style=callout}
+box-styles:             # .bs-<name>; used by :::block{style=callout} and :::box{style=…}
   callout: { background: "color-mix(in srgb, var(--color-accent) 8%, transparent)", padding: 0.6em 0.9em }
 
 master:                 # on every slide

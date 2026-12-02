@@ -131,10 +131,10 @@ export const RESERVED_DIRECTIVES = new Set([
   "notes",
   "include",
   "box",
+  "block",
   "cols",
-  "col",
-  "stack",
   "grid",
+  "swap",
   "steps",
   "step",
 ]);

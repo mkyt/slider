@@ -133,7 +133,9 @@ make help                  # ほかのターゲット
 | ファイル分割 | `::include{src=sections/02.md}` |
 | コンポーネント | `components/<name>.md` に書いて `:::name{...}` で呼ぶ |
 | 図の配置 | `![](fig.png){x=1120 y=360 w=640}`(`anchor`、`col=8..12 row=2..5`、`reserve=right`、`wrap=right`)。画像以外は `:::box{x y w}` … `:::/box` |
-| 枠付きのブロック | `:::box{style=callout}` … `:::/box` |
+| 枠付きのブロック | `:::block{style=callout}` … `:::/block` |
+| スロットの中の段組み・カード | `:::cols{ratio=2:1}` … `:::/cols`、`:::grid{cols=3}` … `:::/grid`(セルは箇条書きの項目、なければブロック 1 つずつ。複数のブロックのセルは `:::block` で包む) |
+| 段階ごとにその場で差し替え | `:::swap` + 図の箇条書き(1 つずつ表示) |
 | ブロックを閉じる | `:::/name` で、開いている一番内側の `name` を閉じる(推奨。`:::` だけなら一番内側のブロックを閉じる)。コロンの数を数えずに入れ子にできる |
 
 レイアウトは `title` / `section` / `content`(既定)/ `two-col` / `compare` / `media` / `statement` / `agenda` / `blank`。詳しくは [デッキの書き方(AI 向けスキル)](packages/cli/templates/skills/slider-deck/reference.md) と [設計書 §2](docs/design.md#2-syntax)。完全な例は [examples/demo.md](examples/demo.md)。
@@ -166,7 +168,6 @@ make help                  # ほかのターゲット
 ## 制限
 
 - 描画は Chromium 系前提(他のブラウザではプレビューに警告)
-- フローコンテナ(`cols` / `stack` / `grid`)は未実装
 - PPTX はスライドの画像を貼ったもの(編集はできない)
 - プラグイン API は暫定(変わりうる)
 

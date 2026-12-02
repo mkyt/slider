@@ -137,6 +137,7 @@ Appears together with the first
 - Dim past steps / mark the current one with a theme step style: `:::steps{style=dim}`, or for a slide / the whole deck `::slide{step-style=focus}` / frontmatter `step-style: dim` (`step-style=none` turns it off). `minimal`: `dim`, `highlight`, `focus`. Not visible in the default export (one page per slide); check with `--steps=all`
 - Notes can follow the steps: in `:::notes`, start a paragraph or bullet with `[step]` (the next step) or `[step:3]`; the presenter view highlights the part for the current step
 - Diagrams too: `:::diagram{type=process steps}` (nodes appear in order)
+- Cells of `:::cols{steps}` / `:::grid{steps}` one by one; replacing in place is `:::swap` (see Flow containers)
 - Code lines too: ` ```ts {2-3|5|all} ` (see Math and code)
 - Export shows every step on one page by default; `--steps=all` gives one page per step
 
@@ -210,7 +211,40 @@ Source: … {.caption}
 - Text in a fixed-size box: `h=300 fit=shrink`
 - `![](fig.png){w=50%}` (no placement attribute) only sizes the image in the flow
 - Inside `:::step` (`:::step` … `:::box{…}` … `:::/box` … `:::/step`) the box appears at that step
-- Without placement attributes, `:::box{style=callout}` is a framed block in the flow. `minimal` has `callout`, `card`, `stamp`, `caption`
+- A framed block in the flow is `:::block{style=callout}` (`w` / `h` / `style` / `fit` only; placement attributes warn). `minimal` has `callout`, `card`, `stamp`, `caption`. A `:::box` without placement attributes still works but gives the info `box-in-flow`
+
+## Flow containers (inside a slot)
+
+```markdown
+:::cols{ratio=2:1 gap=l}
+:::block
+### Left column
+Two blocks, so wrapped in :::block
+:::/block
+![](fig.svg)
+:::/cols
+
+:::grid{cols=3 steps}
+- Card 1
+- Card 2
+- Card 3
+:::/grid
+
+:::swap
+- ![](arch-1.svg)
+- ![](arch-2.svg)
+- ![](arch-3.svg)
+:::/swap
+```
+
+- **Cells**: the items of a single list, otherwise each block. A cell of several blocks (heading + text, two paragraphs) must be a `:::block` (`style=` frames it; cells in a row get equal heights)
+- **Images side by side: as a list** (`- ![](a.svg)`, `- ![](a.svg){w=240}`). Images on consecutive lines are one paragraph = one cell (`flow-images` warning)
+- `cols`: `ratio=2:1` / `1:2:1` (fractions of the width; default equal). A different number of cells than parts gives `cols-count` — usually a column missing its `:::block`
+- `grid`: `cols=n` (default: one row up to 4 cells, then even rows); wraps into rows
+- `swap`: the layers sit in one place and **one shows at a time**: the first from the start, each next one at the next step (it replaces the previous one). `:::swap{at=2}` = the second layer at step 2, to follow a `:::steps` list (`at=2`: the figure changes with the second item). A layer written as `:::step{at=n}` comes at n. The default export shows only the last layer; check with `--steps=all`
+- Common: `gap=s|m|l` or px (default `m`), `valign=top|center|bottom`, `align=left|center|right` (text and inline images), `steps` (cols / grid: cells one by one)
+- Layout or flow container: the whole slide in two columns → `two-col` / `compare` (per-column fit, aligned heads). Part of a slot, three columns, cards, logos → flow containers. Cards with a designed look (label + text, palette) → `:::diagram{type=cards}`
+- Placed boxes inside a flow container are still placed on the slide (not in the cell)
 
 ## Variables
 
@@ -266,4 +300,4 @@ Built-in component: `::agenda` (table of contents; `title` param, default "Conte
 
 ## Reserved names (not usable for components or plugins)
 
-`slide`, `notes`, `include`, `box`, `cols`, `col`, `stack`, `grid`, `steps`, `step`, and the slot names. `cols` / `stack` / `grid` are **not implemented**.
+`slide`, `notes`, `include`, `box`, `block`, `cols`, `grid`, `swap`, `steps`, `step`, and the slot names.

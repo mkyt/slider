@@ -13,6 +13,6 @@ Key points:
 - One message per slide. The title states the message as a sentence. 3–5 bullets
 - No colors, sizes, coordinates or raw HTML. Refer to layout, slot and style names (the names in the theme's `theme.yaml`)
 - When text overflows, cut or split it instead of relying on shrinking
-- `:::box` / `:::cols` / `:::stack` / `:::grid` are not implemented; do not use them
+- Columns or cards inside a slot: `:::cols` / `:::grid`; a cell of several blocks is wrapped in `:::block`; figures replaced step by step: `:::swap`
 - Check after writing: `make doctor` (aim for zero warnings) and `make png`, then look at the images in `out/`. Without `make`: `slider doctor %%DECK%%` / `slider export %%DECK%% --png -o out`
 <!-- /slider-deck -->

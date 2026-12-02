@@ -28,6 +28,10 @@ const FLAGS = new Set(["hidden"]);
 
 const SLIDE_ATTRS: Record<string, string[]> = { layout: [], class: [], bg: [], footer: ["false"], hidden: ["true"], toc: [], section: [], level: ["2", "3"], "step-style": [] };
 
+const GAPS = ["s", "m", "l"];
+const VALIGNS = ["top", "center", "bottom"];
+const ALIGNS = ["left", "center", "right"];
+
 function directives(data: CompletionData, layout: string): DirectiveInfo[] {
   const v = data.vocabulary;
   const layouts = v?.layouts ?? {};
@@ -41,6 +45,10 @@ function directives(data: CompletionData, layout: string): DirectiveInfo[] {
     { name: "include", kinds: ["leaf"], detail: "include a file", attributes: { src: data.markdownFiles ?? [] } },
     { name: "steps", kinds: ["container"], detail: "reveal items one by one", attributes: { at: [], until: [], style: [] } },
     { name: "step", kinds: ["container"], detail: "reveal at a step", attributes: { at: [], until: [], style: [] } },
+    { name: "block", kinds: ["container"], detail: "container in the flow", attributes: { w: [], h: [], style: [], fit: ["contain", "cover", "fill"] } },
+    { name: "cols", kinds: ["container"], detail: "columns", attributes: { ratio: ["1:1", "2:1", "1:2"], gap: GAPS, valign: VALIGNS, align: ALIGNS, steps: [] } },
+    { name: "grid", kinds: ["container"], detail: "grid of cells", attributes: { cols: [], gap: GAPS, valign: VALIGNS, align: ALIGNS, steps: [] } },
+    { name: "swap", kinds: ["container"], detail: "layers shown one at a time", attributes: { at: [], valign: VALIGNS, align: ALIGNS } },
   ];
   // slots of the current slide's layout
   for (const slot of layouts[layout]?.slots ?? []) out.push({ name: slot, kinds: ["container"], detail: `slot (${layout})`, attributes: {} });
