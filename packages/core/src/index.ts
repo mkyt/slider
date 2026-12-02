@@ -18,4 +18,5 @@ export { ThemeSchema, LAYOUTS, loadTheme, resolveThemeDir, splitColumns, parseRa
 export { parseAttrTokens, remarkBlockAttrs, type BlockAttrs } from "./block-attrs.js";
 export { interpolate, renderTemplate } from "./template.js";
 export type * from "./types.js";
-export { stepOf } from "./steps.js";
+export { stepOf, codeStepsOf } from "./steps.js";
+export { codeMeta, codeLang, parseCodeMeta, isHighlight, highlightLines, type CodeMeta } from "./code-meta.js";

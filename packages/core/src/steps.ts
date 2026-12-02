@@ -1,9 +1,10 @@
-import type { Root, RootContent, ListItem } from "mdast";
+import type { Code, Root, RootContent, ListItem } from "mdast";
 import type { ContainerDirective } from "mdast-util-directive";
 import type { Root as HastRoot, Element } from "hast";
 import { visit } from "unist-util-visit";
 import { fileOf } from "./source-map.js";
 import type { Diagnostic } from "./types.js";
+import { codeMeta, isHighlight } from "./code-meta.js";
 
 /**
  * Step numbers (design §2.6). A slide starts at step 0; an element with `data-step=n` is
@@ -15,6 +16,9 @@ import type { Diagnostic } from "./types.js";
  * - Any other container directive with a `steps` attribute (`:::diagram{type=process steps}`)
  *   keeps its shape; the top-level items of its direct lists get the next numbers (`steps=n`
  *   starts at n). Plugins read them with `stepOf(listItem)` and put `data-step` on their output.
+ * - A code block with a stepped line highlight (```` ```ts {2-3|5|all} ````, design §2.9): every
+ *   segment after the first gets the next number (`at=n` sets the first). The highlight plugin
+ *   reads them with `codeStepsOf(code)` and writes `data-step-seq`.
  *
  * The number lives in `data.sliderStep`; prepareMdast turns it into `data-step`.
  * Inside `:::notes` the step containers are unwrapped and not numbered.
@@ -41,9 +45,35 @@ export function assignSteps(root: Root, env: { diagnostics: Diagnostic[]; slide:
     max = Math.max(max, step);
   };
 
+  const codeSteps = (n: Code) => {
+    const meta = codeMeta(n);
+    if (!meta?.highlight || meta.highlight.length < 2 || !isHighlight(meta.highlight)) return;
+    let next = max + 1;
+    const at = meta.attrs.at;
+    if (at !== undefined) {
+      const v = Number(at);
+      if (Number.isInteger(v) && v >= 1) next = v;
+      else
+        env.diagnostics.push({
+          severity: "warning",
+          code: "step-at",
+          message: `code block {at=${at}}: \`at\` must be an integer >= 1; using the next step`,
+          slide: env.slide,
+          source: { file: fileOf(n, env.file), line: n.position?.start.line, column: n.position?.start.column },
+        });
+    }
+    const nums = meta.highlight.slice(1).map(() => next++);
+    n.data = { ...n.data, sliderCodeSteps: nums } as never;
+    max = Math.max(max, nums.at(-1)!);
+  };
+
   const walk = (parent: { children: RootContent[] }) => {
     for (let i = 0; i < parent.children.length; i++) {
       const n = parent.children[i]!;
+      if (n.type === "code") {
+        codeSteps(n);
+        continue;
+      }
       if (n.type === "containerDirective" && n.name === "notes") {
         unwrapSteps(n as { children: RootContent[] });
         continue;
@@ -87,6 +117,14 @@ export function stepOf(node: { data?: unknown }): number | undefined {
   return (node.data as { sliderStep?: number } | undefined)?.sliderStep;
 }
 
+/**
+ * Step numbers of a code block's highlight segments after the first (assigned by assignSteps),
+ * or undefined when the block has no stepped highlight (or sits in notes).
+ */
+export function codeStepsOf(node: { data?: unknown }): number[] | undefined {
+  return (node.data as { sliderCodeSteps?: number[] } | undefined)?.sliderCodeSteps;
+}
+
 /** Notes have no steps: `:::steps` / `:::step` inside them just render their content. */
 function unwrapSteps(parent: { children: RootContent[] }): void {
   parent.children = parent.children.flatMap((n) => {
@@ -100,7 +138,10 @@ function unwrapSteps(parent: { children: RootContent[] }): void {
   });
 }
 
-/** Number of steps of a slide: the largest `data-step` in its output (also from block attrs / plugins). */
+/**
+ * Number of steps of a slide: the largest `data-step` in its output (also from block attrs /
+ * plugins), or the largest value of a `data-step-seq` (state sequences such as code highlights).
+ */
 export function countSteps(trees: HastRoot[]): number {
   let max = 0;
   for (const t of trees) {
@@ -108,6 +149,8 @@ export function countSteps(trees: HastRoot[]): number {
       const v = el.properties?.dataStep ?? el.properties?.["data-step"];
       const n = Number(v);
       if (v !== undefined && Number.isInteger(n) && n > max) max = n;
+      const seq = el.properties?.dataStepSeq ?? el.properties?.["data-step-seq"];
+      if (seq !== undefined) for (const x of String(seq).split(/\s+/).map(Number)) if (Number.isInteger(x) && x > max) max = x;
     });
   }
   return max;

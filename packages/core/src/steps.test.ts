@@ -54,3 +54,18 @@ describe("steps (design §2.6)", () => {
     expect(d.slides[0]!.steps).toBe(5);
   });
 });
+
+describe("code block highlight steps (design §2.9)", () => {
+  it("numbers every highlight segment after the first, continuing the slide's steps", async () => {
+    const d = await compile("# T\n\n:::step\nfirst\n:::/step\n\n```ts {2-3|5|all}\na\n```\n\n:::step\nlast\n:::/step\n");
+    expect(d.slides[0]!.steps).toBe(4);
+    expect(body(d)).toContain('<div class="step" data-step="4"><p>last</p></div>');
+  });
+  it("at= sets the first change; static highlights and notes take no steps", async () => {
+    const d = await compile("# T\n\n```ts {1,3}\na\n```\n\n```ts {1|2 at=3}\na\n```\n\n:::notes\n```ts {1|2}\nx\n```\n:::/notes\n\n:::step\nnext\n:::/step\n\n---\n\n# U\n\n```{1|2 at=0}\nx\n```\n\n:::step\nnext\n:::/step\n");
+    // without the highlight plugin the steps are numbered but not rendered: look at what follows
+    expect(body(d)).toContain('data-step="4"');
+    expect(body(d, 1)).toContain('data-step="2"');
+    expect(d.diagnostics.map((x) => x.code)).toEqual(["step-at"]);
+  });
+});

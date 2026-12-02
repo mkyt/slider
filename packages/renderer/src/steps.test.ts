@@ -14,3 +14,14 @@ describe("position hash", () => {
     expect(formatPosition(2, 1)).toBe("#3.1");
   });
 });
+
+describe("state sequences", () => {
+  it("is the last state whose step has been reached", async () => {
+    const { seqState } = await import("./steps.js");
+    expect(seqState([0, 3, 4], 0)).toBe(0);
+    expect(seqState([0, 3, 4], 2)).toBe(0);
+    expect(seqState([0, 3, 4], 3)).toBe(1);
+    expect(seqState([0, 3, 4], 9)).toBe(2);
+    expect(seqState([2], 0)).toBe(0);
+  });
+});

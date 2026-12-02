@@ -285,7 +285,7 @@ Still in the step
   - Mistakes surface as warnings (a mismatched or missing name) instead of content silently moving out of a block
 - Rejected: forking remark-directive to close the innermost container (keeping up with upstream); keeping length-based nesting with a warning only (the burden stays on the writer and on paste); making `:::/name` mandatory (breaks existing decks, verbose for short blocks such as a few lines of `:::notes`); a warning for bare `:::` in `doctor` (noise for existing decks)
 
-### 2.9 Code block attributes (planned)
+### 2.9 Code block attributes
 
 ````markdown
 ```ts {2-3|5|all}
@@ -295,9 +295,19 @@ Still in the step
 ```
 ````
 
-- **Not implemented yet** (the syntax is fixed now so that the highlight plugin and the step system can grow into it)
 - The info string after the language takes one attribute block. A **leading positional value** is the line highlight, written as in Marp and Slidev: line numbers and ranges separated by `,`, steps separated by `|`, plus `all` / `none`. Each `|` is a step on the step timeline of §2.6 (`at=n` sets the number of the first change; otherwise the next number)
 - The other attributes use slider's own `key=value` form (`lines=true`, `start=12`), as in every other attribute block
+  - `at=n`: the step of the first highlight change (an integer ≥ 1; otherwise a `step-at` warning and the next number)
+  - `lines=true`: line numbers. `start=n` (an integer ≥ 0) numbers from n and turns line numbers on unless `lines=false`
+  - `.class` / `#id` go on the `<pre>`. Unknown keys, a malformed highlight and lines past the end give `code-attr` warnings
+- Highlight line numbers are positions in the block (1 = its first line), not the displayed numbers of `start=`, as in Slidev. `all` lights every line, `none` no line (every line dimmed)
+- A block without a language takes the attributes in place of the language (```` ```{2,3} ````)
+- Implementation:
+  - Core (`code-meta.ts`) reads the block; `assignSteps` gives the segments after the first the next step numbers (`codeStepsOf(code)`, like `stepOf` for diagram items). Inside `:::notes` nothing is numbered and only the first segment is shown
+  - plugin-highlight writes a **state sequence**: `data-step-seq="0 3 4"` on the `<pre>` (the step where each segment begins) and `data-seq-on="0 2"` on each `.line` (the segments that light it). The renderer's `applyStep` puts `.seq-on` on the lines of the current segment (`data-seq-state` on the `<pre>`); the plugin CSS dims the others (`--code-dim-opacity`, default 0.35). Both core (`countSteps`) and the renderer (`stepsOf`) count the largest step of a sequence, so a slide whose only steps are highlights still has them
+  - The state sequence is generic (any element and its `data-seq-on` descendants), so later per-state features can reuse it instead of adding their own step logic
+  - Without the plugin (`highlight: false`) the steps are still numbered but nothing is drawn: the following steps keep their numbers whether the plugin is on or not
+- Rejected: one `data-step` element per segment toggled with `.step-future` (that class hides, and the engine CSS must keep it hiding); a client script listening to `slider:slidechange` (clones for the presenter view and `--steps=all` are stepped with `applyStep` and fire no event); an opacity transition (non-goal: animations)
 - Why: decks ported from Marp and Slidev keep their highlights unchanged (`{2,4-5}` / `{2-3|5}`), and slider's attributes stay one form (`=`, not Slidev's `{lines:true}` object). reveal.js's `[1-2|3]` is not accepted (a second syntax for the same thing)
 - Rejected: `{lines="2-3|5"}` only (every ported highlight would need rewriting); Slidev's second brace group `{2,3}{lines:true}` (two attribute forms in one deck)
 

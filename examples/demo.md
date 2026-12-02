@@ -132,9 +132,9 @@ $$
 
 # Code highlighting (Shiki)
 
-Shiki's css-variables theme takes its colors from the theme's tokens.
+Shiki's css-variables theme takes its colors from the theme's tokens. `{3|5-9|all lines=true}` highlights lines step by step, with line numbers.
 
-```ts
+```ts {3|5-9|all lines=true}
 import { definePlugin } from "@slider/core";
 
 export default definePlugin({

@@ -20,3 +20,19 @@
   line-height: 1.45;
 }
 .shiki code { font-size: 1em; padding: 0; background: none; }
+
+/* line highlight (design §2.9): lines outside the current state are dimmed */
+.shiki.has-highlight .line:not(.seq-on) { opacity: var(--code-dim-opacity, 0.35); }
+
+/* line numbers: {lines=true}, {start=12} */
+.shiki.has-line-numbers .line::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: calc(var(--line-number-digits, 2) * 1ch);
+  margin-right: 1.5ch;
+  text-align: right;
+  color: var(--shiki-token-comment);
+  opacity: 0.7;
+  user-select: none;
+}

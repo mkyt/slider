@@ -14,6 +14,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Added
 
+- **Code line highlights**: ` ```ts {2,4-5} ` highlights lines and dims the rest; ` ```ts {2-3|5|all} ` moves the highlight one step per `|` on the slide's step timeline (`at=3` sets the step of the first change), as in Marp and Slidev. ` ```ts {lines=true} ` shows line numbers, `start=12` starts them at 12. Problems give `code-attr` warnings
 - **Presentation controls**: `o` / Esc opens an overview of all slides (arrows and Enter or a click to jump, Esc to go back), `g` goes to a slide number, `slide.step` or slide id, `f` toggles fullscreen, `b` / `.` blacks out the screen (also from the presenter view, which then shows a badge), and a swipe moves to the next / previous step on touch screens. The keys match Marp, Slidev and reveal.js
 - **Placing figures with `:::box`**: `:::box{x=1120 y=360 w=640}` places its content (typically one image, which then fills the box) anywhere on the slide in logical px or `%`, outside slot assignment. `anchor` (`top-left` … `bottom-right`, `center`), `frame` (`content` / `slide` / `slot:<name>`), grid cells (`col=8..12 row=2..5`), `z` (negative = behind the text), `h` with `fit=shrink` (text) or `fit=contain|cover|fill` (an image)
 - **Text and figures**: `reserve=left|right|top|bottom` pads the overlapped slot so text clears the box; `wrap=left|right` floats the box into the slot's text (`y`, `gap`, `shape=alpha|circle|ellipse|polygon(…)`, `target`)

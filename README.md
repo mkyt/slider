@@ -124,6 +124,7 @@ make help                  # other targets
 | paragraph / character style | `Paragraph {.lead}` / `:accent[emphasis]` |
 | speaker notes | `::notes[...]` / `:::notes` … `:::/notes` |
 | step-by-step reveal | `:::steps` + a list, `:::step{at=2}` |
+| code line highlight | ` ```ts {2-3\|5\|all} ` (one step per `\|`), ` ```ts {2,4 lines=true start=10} ` |
 | diagram | `:::diagram{type=process\|cards\|matrix\|cycle\|hierarchy}` + a list, ` ```mermaid ` |
 | math | `$...$` / `$$...$$` |
 | variables | `{{title}}`, `{{slide.number}}`, `{{section.title}}` |

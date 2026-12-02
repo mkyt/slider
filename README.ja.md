@@ -123,6 +123,7 @@ make help                  # ほかのターゲット
 | 段落スタイル / 文字スタイル | `段落 {.lead}` / `:accent[強調]` |
 | 発表者ノート | `::notes[...]` / `:::notes` … `:::/notes` |
 | 段階表示 | `:::steps` + 箇条書き、`:::step{at=2}` |
+| コードの行の強調 | ` ```ts {2-3\|5\|all} `(`\|` ごとに 1 step)、` ```ts {2,4 lines=true start=10} ` |
 | 図 | `:::diagram{type=process\|cards\|matrix\|cycle\|hierarchy}` + 箇条書き、` ```mermaid ` |
 | 数式 | `$...$` / `$$...$$` |
 | 変数 | `{{title}}`、`{{slide.number}}`、`{{section.title}}` |

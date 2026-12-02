@@ -29,3 +29,28 @@ describe("plugin-highlight", () => {
     expect(d.css).toMatch(/@layer plugin \{[\s\S]*--shiki-token-keyword: var\(--color-accent\)/);
   });
 });
+
+describe("code block attributes (design §2.9)", () => {
+  it("stepped highlights become data-step-seq / data-seq-on", async () => {
+    const d = await compile("# T\n\n```ts {1|2-3|all}\nconst a = 1\nconst b = 2\nconst c = 3\n```\n");
+    const body = d.slides[0]!.slots[1]!.html;
+    expect(body).toMatch(/<pre class="shiki css-variables has-highlight"[^>]*data-step-seq="0 1 2"/);
+    expect(body.match(/data-seq-on="[^"]*"/g)).toEqual(['data-seq-on="0 2"', 'data-seq-on="1 2"', 'data-seq-on="1 2"']);
+    expect(d.slides[0]!.steps).toBe(2);
+  });
+  it("line numbers start at start=", async () => {
+    const d = await compile("# T\n\n```py {start=98}\na\nb\nc\n```\n");
+    const body = d.slides[0]!.slots[1]!.html;
+    expect(body).toContain("has-line-numbers");
+    expect(body).toContain('style="counter-reset: line 97; --line-number-digits: 3"');
+    expect(d.diagnostics).toEqual([]);
+  });
+  it("warns about bad highlights, lines past the end and unknown attributes", async () => {
+    const d = await compile("# T\n\n```ts {2-x}\na\n```\n\n```ts {5 foo=1}\na\n```\n");
+    expect(d.diagnostics.filter((x) => x.code === "code-attr").map((x) => x.message)).toEqual([
+      expect.stringContaining("line highlight is"),
+      expect.stringContaining('unknown code block attribute "foo"'),
+      expect.stringContaining("line 5 is past the last line (1)"),
+    ]);
+  });
+});

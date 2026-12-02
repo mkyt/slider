@@ -181,6 +181,8 @@ const step = item.data?.sliderStep;
 properties: { className: ["node"], ...(step ? { "data-step": String(step) } : {}) }
 ```
 
+Besides hiding and showing, an element can **change state** with the steps (as code line highlights do, design §2.9): give it `data-step-seq="0 3 4"` (the step where each state begins) and give its descendants `data-seq-on="0 2"` (the states they are "on" in). At every step the renderer puts `.seq-on` on the descendants that are on in the current state (and `data-seq-state` on the element); style the rest in the plugin CSS. The largest number in `data-step-seq` counts towards the slide's steps. Take the numbers from core so that they line up with the other steps (code blocks: `codeStepsOf(code)`).
+
 ## Checking
 
 - Write while watching `slider dev deck.md --open` (plugin, CSS and client changes re-render)

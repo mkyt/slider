@@ -134,6 +134,7 @@ Appears together with the first
 
 - Step 0 = right after entering the slide. Elements not yet reached keep their space (the layout does not move)
 - Diagrams too: `:::diagram{type=process steps}` (nodes appear in order)
+- Code lines too: ` ```ts {2-3|5|all} ` (see Math and code)
 - Export shows every step on one page by default; `--steps=all` gives one page per step
 
 ## Diagrams (plugin-diagram)
@@ -172,6 +173,8 @@ Flowcharts, sequence diagrams, state diagrams and so on. Colors come from the th
 
 - `$x^2$`, `$$ ... $$` (KaTeX). Macros go in the frontmatter's `math.macros`
 - ` ```ts ` etc. are highlighted with Shiki. Unknown languages are uncolored. Long lines wrap (`code-wrap` warning), so keep them to about 60 characters
+- One attribute block after the language: ` ```ts {2,4-5} ` highlights lines (the others are dimmed); ` ```ts {2-3|5|all} ` moves the highlight one step per `|` on the slide's step timeline (`at=3` sets the step of the first change). `all` / `none` light every / no line. Line numbers count from 1 within the block
+- ` ```ts {lines=true} ` shows line numbers; `start=12` starts them at 12 (and turns them on). Combine: ` ```ts {2|4 at=2 lines=true} `
 
 ## Images and links
 
@@ -253,6 +256,7 @@ Built-in component: `::agenda` (table of contents; `title` param, default "Conte
 | `{.class}` (markdown-it-attrs) | ` {.class}` with a space before `{`; the class must be a paragraph style of the theme |
 | `<table>` with inline styles | a GFM table; size it with a box style (`:::box{style=compact}`) |
 | fragmented lists (`*` bullets, `1)`) | `:::steps` + the list + `:::/steps` |
+| code highlight ` ```ts {2,4-5} ` / Slidev ` ```ts {2-3\|5\|all} ` | the same (`at=` for Slidev's `{at:3}`, `lines=true start=5` for `{lines:true,startLine:5}`) |
 | `<br>` for spacing | a blank line (a new paragraph) |
 | a theme naming an OS font | `fonts: - { system: "Family" }` in theme.yaml |
 | images in `../img/` | images must be inside the deck directory (a symlink to the folder works) |
