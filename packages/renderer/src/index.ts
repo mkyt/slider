@@ -14,6 +14,7 @@
 
 import { startDev, type DevConfig } from "./dev.js";
 import { startPresenter } from "./presenter.js";
+import { startControls, type Controls } from "./controls.js";
 import { applyStep, stepsOf, parsePosition, formatPosition } from "./steps.js";
 
 export interface RendererConfig {
@@ -522,10 +523,11 @@ async function runClients(
 // ---------------------------------------------------------------------------
 
 interface SyncMessage {
-  type: "hello" | "goto";
+  type: "hello" | "goto" | "blank";
   from: string;
   index?: number;
   step?: number;
+  on?: boolean;
 }
 
 function start(): SliderApi {
@@ -605,8 +607,11 @@ function start(): SliderApi {
   channel?.addEventListener("message", (e: MessageEvent<SyncMessage>) => {
     const m = e.data;
     if (!m || m.from === self) return;
-    if (m.type === "hello") post({ type: "goto", index, step });
-    else if (m.type === "goto" && typeof m.index === "number") goto(m.index, m.step ?? 0, true);
+    if (m.type === "hello") {
+      post({ type: "goto", index, step });
+      if (controls?.blank()) post({ type: "blank", on: true });
+    } else if (m.type === "goto" && typeof m.index === "number") goto(m.index, m.step ?? 0, true);
+    else if (m.type === "blank") controls?.setBlank(!!m.on, true);
   });
 
   // "all" view: one page per slide (PDF). With steps=all, step clones are inserted before each slide.
@@ -652,11 +657,33 @@ function start(): SliderApi {
   setView((params.get("view") as View | null) ?? "single");
   window.addEventListener("resize", rescale);
 
+  // overview, go to, fullscreen, blackout, swipe (not in the editor's preview: the editor drives it)
+  let controls: Controls | undefined;
+  if (mode !== "export" && !embedded) {
+    controls = startControls({
+      html,
+      stage,
+      list,
+      size: config.size,
+      position: () => ({ index, step }),
+      goto: (i, s) => goto(i, s),
+      next,
+      prev,
+      rescale,
+      postBlank: (on) => post({ type: "blank", on }),
+      presenter: mode === "presenter",
+    });
+  }
+
   if (mode !== "export") {
     window.addEventListener("keydown", (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (controls?.key(e)) {
+        e.preventDefault();
+        return;
+      }
       switch (e.key) {
         case "ArrowRight":
         case "PageDown":

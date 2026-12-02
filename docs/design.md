@@ -233,7 +233,7 @@ Elements get `data-step=n`. The renderer's state is (slide, step).
   - Paragraph attributes `{data-step=2}` and `data-step` in plugin output use the same mechanism (the step count is the largest value in the output hast)
   - `:::steps` / `:::step` inside `:::notes` keep their contents without numbering
 - The renderer adds `.step-future` to elements not yet reached and `.step-current` to those that just appeared. The engine CSS is `.step-future { visibility: hidden }` (**space is kept, so fit does not change with the step**). Themes may show them faded instead, but must not set `visibility: visible` (it would show through hidden slides)
-- Keys: → / Space / PageDown / Enter go to the next step (after the last, step 0 of the next slide); ← / PageUp / Backspace go back (entering the previous slide at its last step). ↓ / ↑ move by slide (↓ to step 0 of the next, ↑ to the last step of the previous). Home / End
+- Keys: → / Space / PageDown / Enter go to the next step (after the last, step 0 of the next slide); ← / PageUp / Backspace go back (entering the previous slide at its last step). ↓ / ↑ move by slide (↓ to step 0 of the next, ↑ to the last step of the previous). Home / End. Presentation controls are in §6.5
 - The position in the URL is `#n` (step 0) / `#n.s`
 - Export: `--steps=final` (default; one page per slide with every step shown) / `all` (one page for each of step 0..N; PNG files are `NNN-S.png`)
 
@@ -610,6 +610,13 @@ The preview runs the same function and shows the warnings in an overlay.
 - `window.slider`: `goto(slide, step=0)` (clamped; `Infinity` for the last step), `next()` / `prev()`, `current()` / `step()` / `steps(slide?)` / `count()`, `setView("single" | "all", { steps: "final" | "all" })`, `openPresenter()`
 - Every position change (slide or step) fires `slider:slidechange` on `window` (detail: `index, step, steps, slide`)
 - `setView("all", { steps: "all" })` inserts **clones** (`.is-step-clone`) of step 0..N-1 before each slide. They copy the DOM after fit and plugin mount, so they render identically. Switching back to `single` removes them
+- **Presentation controls** (`controls.ts`; not in export or in the editor's preview). The keys are the ones Marp (bespoke), Slidev and reveal.js share, so muscle memory carries over:
+  - `o` / Esc: **overview**. The same stage with the navigable slides in a grid (about 320px wide thumbnails), each scaled with a transform so their layout and fit do not change; all steps are shown. Arrows move a cursor, Enter / Space / `o` / a click go to the slide (step 0), Esc returns to where you were. Not in the presenter view (its stage lives in a box)
+  - `g`: **go to** box: a slide number, `slide.step` (`5.2`) or a slide id (`::slide{id=…}`, with or without `#`). Unknown input marks the box red and keeps it open
+  - `f`: fullscreen (`requestFullscreen` on the document)
+  - `b` / `.`: **blackout**, a black layer over the page (a click or the key again removes it). It is synced: pressed in the presenter view, the audience window goes black and the presenter view only shows a "blacked out" badge. A window that opens later asks with `hello` and gets the state
+  - Swipe left / right (a quick horizontal touch move of at least 40px): next / previous
+  - Rejected: navigating the real position while moving in the overview (reveal.js does; it would move the audience window while the presenter browses); `window.prompt` for go-to (it leaves fullscreen and blocks the page)
 - Several windows of the same deck (presentation, presenter view) sync through `BroadcastChannel("slider:<pathname>")`. A window sends `hello` on start; receivers reply with their position. A window that applied a received `goto` does not resend it. Not used in export. Confirmed to work on `file://` (`slider build`) in Chromium
 
 ---

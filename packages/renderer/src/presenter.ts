@@ -46,6 +46,8 @@ const CSS = `
 .sp-timer { font-size: 28px; font-weight: 600; color: #fff; cursor: pointer; user-select: none; }
 .sp-timer.paused { color: #e3b341; }
 .sp-clock { color: #a8a8b3; font-size: 20px; }
+.sp-blank { display: none; padding: 1px 8px; border-radius: 4px; background: #e5484d; color: #fff; font-size: 13px; font-weight: 600; }
+.is-blank .sp-blank { display: inline; }
 .sp-help { margin-left: auto; color: #6b6b73; font-size: 12px; }
 `;
 
@@ -114,8 +116,9 @@ export function startPresenter(host: PresenterHost) {
   const timerEl = el("span", "sp-timer");
   timerEl.title = "click: pause / resume, r: reset";
   const clock = el("span", "sp-clock");
-  const help = el("span", "sp-help", "→ / ← step · ↓ / ↑ slide · r reset timer");
-  bar.append(pos, stepEl, timerEl, clock, help);
+  const blank = el("span", "sp-blank", "screen blacked out (b)");
+  const help = el("span", "sp-help", "→ / ← step · ↓ / ↑ slide · g go to · b blackout · f fullscreen · r reset timer");
+  bar.append(pos, stepEl, timerEl, clock, blank, help);
   root.append(current, side, bar);
   document.body.append(root);
   current.append(stage);

@@ -31,6 +31,7 @@ packages/
   renderer/          browser side (bundled by vite → dist/renderer.js)
     src/index.ts       DOM, scale, fit, steps, ready, window.slider API, window sync
     src/presenter.ts   presenter view (?mode=presenter)
+    src/controls.ts    overview (o), go to (g), fullscreen (f), blackout (b), swipe
     src/dev.ts         warning overlay, live reload (dev only)
   cli/               the slider command
     src/index.ts       commander definitions
@@ -111,7 +112,7 @@ pnpm slider <cmd>   # run the built CLI (e.g. pnpm slider doctor examples/demo.m
 | Where | What |
 |---|---|
 | `core/src/*.test.ts` | compilation (slots, templates, include, components, steps, reference definitions) |
-| `renderer/src/steps.test.ts` | pure functions of the step state |
+| `renderer/src/*.test.ts` | pure functions of the step state and the controls (go to, overview grid) |
 | `plugin-*/src/index.test.ts` | transform output |
 | `cli/src/*.test.ts` | serving, notes to text, styleguide, doctor, init, release readiness |
 | `app/src/app.test.ts` | source mapping, completion, box editing (attribute blocks, coordinates, snapping) |

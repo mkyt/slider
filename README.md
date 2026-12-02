@@ -105,6 +105,11 @@ make help                  # other targets
 | ← / PageUp / Backspace | previous step |
 | ↓ / ↑ | next / previous slide |
 | Home / End | first / last |
+| `o` / Esc | overview of all slides (arrows + Enter or a click to jump, Esc to go back) |
+| `g` | go to a slide: number, `slide.step` (`5.2`) or a slide id |
+| `f` | fullscreen |
+| `b` / `.` | black out the screen (from the presenter view too) |
+| swipe left / right | next / previous step (touch screens) |
 | `p` | presenter view (next slide, notes, timer) in a new window |
 | `w` | warning panel (dev only) |
 

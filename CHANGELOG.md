@@ -14,6 +14,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Added
 
+- **Presentation controls**: `o` / Esc opens an overview of all slides (arrows and Enter or a click to jump, Esc to go back), `g` goes to a slide number, `slide.step` or slide id, `f` toggles fullscreen, `b` / `.` blacks out the screen (also from the presenter view, which then shows a badge), and a swipe moves to the next / previous step on touch screens. The keys match Marp, Slidev and reveal.js
 - **Placing figures with `:::box`**: `:::box{x=1120 y=360 w=640}` places its content (typically one image, which then fills the box) anywhere on the slide in logical px or `%`, outside slot assignment. `anchor` (`top-left` … `bottom-right`, `center`), `frame` (`content` / `slide` / `slot:<name>`), grid cells (`col=8..12 row=2..5`), `z` (negative = behind the text), `h` with `fit=shrink` (text) or `fit=contain|cover|fill` (an image)
 - **Text and figures**: `reserve=left|right|top|bottom` pads the overlapped slot so text clears the box; `wrap=left|right` floats the box into the slot's text (`y`, `gap`, `shape=alpha|circle|ellipse|polygon(…)`, `target`)
 - **Overlap detection**: a placed box over slot text gives a `box-overlap` render warning (red outline in the preview); `overlap=allow` for intentional stamps. Also `box-outside` and `box-overflow`
