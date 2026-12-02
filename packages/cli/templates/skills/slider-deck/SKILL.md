@@ -17,7 +17,7 @@ The syntax is in [reference.md](reference.md). This file covers the workflow and
 4. **Check** (always, after writing):
    - `slider doctor <deck>`: compile and render warnings (overflow, unknown directives, undefined variables and references, missing glyphs, images). Get the warnings to zero
    - `slider doctor <deck> --fit-below 0.9`: lists slots that fit shrank below 90% (slide, title, scale). Shrinking is not a warning; use this to keep text sizes even across a deck (trim or split those slides)
-   - `slider export <deck> --png -o out` (add `--steps=all` to check steps), then **look at the images**. In `out/fit-report.json`, `scale < 1` marks shrunk slots
+   - `slider export <deck> --png -o out` (add `--steps=all` to check steps; `--range 3-5` for only the slides you changed), then **look at the images**. In `out/fit-report.json`, `scale < 1` marks shrunk slots
    - If the project has a Makefile, `make doctor` / `make png` do the same
 5. If a person is previewing, `slider dev <deck> --open` re-renders on every save (no need to restart it)
 

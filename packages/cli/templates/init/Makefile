@@ -2,7 +2,7 @@
 #
 #   make dev     GUI editor (editor + live preview)  make pdf    PDF into out/
 #   make show    slideshow (live reload)             make all    PDF + PNG + PPTX + HTML
-#   make doctor  checks (glyphs, images, unused files)
+#   make doctor  checks (glyphs, images, unused files)  make handout  slides + notes (A4 PDF)
 #
 # Variables can be overridden: make pdf DECK=talk.md OUT=build
 
@@ -20,7 +20,7 @@ STEPS  ?= final
 
 EXPORT = $(SLIDER) export $(DECK) -o $(OUT) --scale $(SCALE) --steps $(STEPS)
 
-.PHONY: help dev show pdf png pptx html html-baked all doctor styleguide clean
+.PHONY: help dev show pdf png pptx handout notes html html-baked all doctor styleguide clean
 
 help: ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN { FS = ":.*## " } { printf "  %-12s %s\n", $$1, $$2 }'
@@ -39,6 +39,12 @@ png: ## export one PNG per slide into $(OUT)/<deck>-png/
 
 pptx: ## export a PPTX (images + speaker notes) into $(OUT)/
 	$(EXPORT) --pptx
+
+handout: ## export an A4 PDF with each slide and its speaker notes into $(OUT)/
+	$(EXPORT) --handout
+
+notes: ## export the speaker notes as Markdown into $(OUT)/
+	$(EXPORT) --notes
 
 html: ## static HTML into $(DIST)/ (index.html can be opened directly)
 	$(SLIDER) build $(DECK) -o $(DIST)

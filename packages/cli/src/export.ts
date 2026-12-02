@@ -5,7 +5,8 @@ import { launchBrowser } from "./browser.js";
 import pptxgenjs from "pptxgenjs";
 import type { CompiledDeck, Diagnostic } from "@slider/core";
 import { serveDeck } from "./server.js";
-import { notesToText } from "./notes-text.js";
+import { notesMarkdown, notesToText } from "./notes-text.js";
+import { parseRange } from "./range.js";
 
 export interface ExportOptions {
   file: string;
@@ -20,6 +21,14 @@ export interface ExportOptions {
   browser?: string;
   /** `final` (default): one page / PNG per slide with every step shown; `all`: one per step */
   steps?: "final" | "all";
+  /** Speaker notes as Markdown (`<deck>-notes.md`) */
+  notes?: boolean;
+  /** A4 PDF with each slide and its notes (`<deck>-handout.pdf`) */
+  handout?: boolean;
+  /** Only these slides: `1,6-8` (numbers as presented; hidden slides are not counted) */
+  range?: string;
+  /** PDF bookmarks from the sections and slide titles (default true) */
+  outline?: boolean;
   log?: (msg: string) => void;
 }
 
@@ -84,14 +93,15 @@ export async function openDeckPage(opts: { file: string; browser?: string; scale
   }
 }
 
-/** Each page of the deck as shown (slide × step), in order. */
-async function* shots(page: Page, steps: "final" | "all", size: { width: number; height: number }) {
+/** Each page of the deck as shown (slide × step), in order. `pick`: navigable slides to include. */
+async function* shots(page: Page, steps: "final" | "all", size: { width: number; height: number }, pick?: number[]) {
   const count = await page.evaluate(() => window.slider!.count());
   // data-index of the navigable slides (= SlideOutput.index)
   const indices = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>(".slider-stage > .slide:not(.is-hidden)")].map((s) => Number(s.dataset.index)),
   );
   for (let i = 0; i < count; i++) {
+    if (pick && !pick.includes(i)) continue;
     const n = await page.evaluate((k) => window.slider!.steps(k), i);
     // final: the last step only; all: every step 0..n
     const list = steps === "all" && n > 0 ? [...Array(n + 1).keys()] : [n];
@@ -103,14 +113,60 @@ async function* shots(page: Page, steps: "final" | "all", size: { width: number;
   }
 }
 
+/** Navigable slide count and `--range` → indices (undefined = every slide). Throws on a bad range. */
+function rangeOf(deck: CompiledDeck, range: string | undefined): number[] | undefined {
+  if (range === undefined) return undefined;
+  return parseRange(range, deck.slides.filter((s) => !s.hidden).length);
+}
+
+/** Sections of the deck → PDF outline entries for the renderer (`setView(…, { outline })`). */
+function outlineOf(deck: CompiledDeck) {
+  return deck.outline.sections.map((s) => ({ slide: s.slideIndex, level: s.level }));
+}
+
+export class ExportOptionError extends Error {}
+
 export async function exportDeck(opts: ExportOptions): Promise<ExportResult> {
   const log = opts.log ?? (() => {});
   const files: string[] = [];
+  const base = path.basename(opts.file, path.extname(opts.file));
+  const writeNotes = async (deck: CompiledDeck, pick: number[] | undefined) => {
+    const out = path.join(opts.outDir, `${base}-notes.md`);
+    await writeFile(out, notesMarkdown(deck, pick));
+    files.push(out);
+  };
+
+  // notes only: no browser needed
+  if (!opts.pdf && !opts.png && !opts.pptx && !opts.handout) {
+    const server = await serveDeck({ file: opts.file });
+    try {
+      const deck = await server.deck();
+      let pick: number[] | undefined;
+      try {
+        pick = rangeOf(deck, opts.range);
+      } catch (e) {
+        throw new ExportOptionError((e as Error).message);
+      }
+      const ok = !deck.diagnostics.some((d) => d.severity === "error");
+      await mkdir(opts.outDir, { recursive: true });
+      if (ok && opts.notes) await writeNotes(deck, pick);
+      return { files, diagnostics: deck.diagnostics, ready: { fitScales: [], warnings: [] }, ok };
+    } finally {
+      await server.close();
+    }
+  }
+
   const dp = await openDeckPage({ file: opts.file, browser: opts.browser, scale: opts.scale, log });
   try {
     const { page, deck, ready } = dp;
     const size = deck.size;
-    const base = path.basename(opts.file, path.extname(opts.file));
+    let pick: number[] | undefined;
+    try {
+      pick = rangeOf(deck, opts.range);
+    } catch (e) {
+      throw new ExportOptionError((e as Error).message);
+    }
+    const outline = opts.outline === false ? undefined : outlineOf(deck);
     await mkdir(opts.outDir, { recursive: true });
 
     const fatal = ready.warnings.filter((w) => FATAL_RENDER.has(w.code));
@@ -120,13 +176,27 @@ export async function exportDeck(opts: ExportOptions): Promise<ExportResult> {
     await writeFile(path.join(opts.outDir, "fit-report.json"), JSON.stringify(ready, null, 2) + "\n");
 
     const steps = opts.steps ?? "final";
+    const pdfOptions = { preferCSSPageSize: true, printBackground: true, outline: !!outline, tagged: !!outline };
     if (ok && opts.pdf) {
-      await page.evaluate((s) => window.slider!.setView("all", { steps: s }), steps);
+      await page.evaluate((o) => window.slider!.setView("all", o), { steps, slides: pick, outline });
       const out = path.join(opts.outDir, `${base}.pdf`);
-      await page.pdf({ path: out, preferCSSPageSize: true, printBackground: true });
+      await page.pdf({ path: out, ...pdfOptions });
       files.push(out);
       await page.evaluate(() => window.slider!.setView("single"));
     }
+    if (ok && opts.handout) {
+      await page.evaluate((o) => window.slider!.setView("handout", o), { slides: pick, outline });
+      // the notes were not shown before: let their fonts (unicode-range subsets) load
+      await page.evaluate(async () => {
+        void document.body.offsetHeight;
+        await document.fonts.ready;
+      });
+      const out = path.join(opts.outDir, `${base}-handout.pdf`);
+      await page.pdf({ path: out, ...pdfOptions });
+      files.push(out);
+      await page.evaluate(() => window.slider!.setView("single"));
+    }
+    if (ok && opts.notes) await writeNotes(deck, pick);
     if (ok && (opts.png || opts.pptx)) {
       const dir = path.join(opts.outDir, `${base}-png`);
       if (opts.png) {
@@ -135,7 +205,7 @@ export async function exportDeck(opts: ExportOptions): Promise<ExportResult> {
       }
       const pptx = opts.pptx ? newPresentation(deck) : undefined;
       const notesOf = new Map(deck.slides.map((s) => [s.index, s.notes ? notesToText(s.notes) : ""]));
-      for await (const shot of shots(page, steps, size)) {
+      for await (const shot of shots(page, steps, size, pick)) {
         if (opts.png) {
           // NNN.png, or NNN-S.png per step (sorts before the next slide)
           const suffix = shot.multi ? `-${String(shot.step).padStart(String(shot.steps).length, "0")}` : "";
@@ -184,7 +254,7 @@ declare global {
       count(): number;
       steps(slide: number): number;
       goto(slide: number, step?: number): void;
-      setView(v: "single" | "all", opts?: { steps?: "final" | "all" }): void;
+      setView(v: "single" | "all" | "handout", opts?: { steps?: "final" | "all"; slides?: number[]; outline?: { slide: number; level: number }[] }): void;
     };
   }
 }

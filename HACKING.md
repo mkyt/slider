@@ -32,11 +32,13 @@ packages/
     src/index.ts       DOM, scale, fit, steps, ready, window.slider API, window sync
     src/presenter.ts   presenter view (?mode=presenter)
     src/controls.ts    overview (o), go to (g), fullscreen (f), blackout (b), swipe
+    src/print.ts       print-only structure: handout view, PDF outline marks
     src/dev.ts         warning overlay, live reload (dev only)
   cli/               the slider command
     src/index.ts       commander definitions
     src/server.ts      serveDeck (serving shared by dev and export), built-in plugins
-    src/export.ts      PDF / PNG / PPTX with headless Chromium
+    src/export.ts      PDF / PNG / PPTX / handout / notes with headless Chromium
+    src/range.ts       --range parsing
     src/build.ts       static HTML (--bake-fit)
     src/doctor.ts      checks
     src/styleguide.ts  theme style guide deck

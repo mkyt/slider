@@ -15,6 +15,7 @@
 import { startDev, type DevConfig } from "./dev.js";
 import { startPresenter } from "./presenter.js";
 import { startControls, type Controls } from "./controls.js";
+import { markOutline, startHandout, type OutlineEntry } from "./print.js";
 import { applyStep, stepsOf, parsePosition, formatPosition } from "./steps.js";
 
 export interface RendererConfig {
@@ -51,11 +52,19 @@ export interface ReadyResult {
   warnings: RenderWarning[];
 }
 
-export type View = "single" | "all";
+/**
+ * `single`: one slide at a time (presentation). `all`: every slide in the flow, one per page
+ * (PDF). `handout`: every slide at its last step with its speaker notes below, on A4 pages.
+ */
+export type View = "single" | "all" | "handout";
 
 export interface ViewOptions {
   /** "all" view only: `final` = one page per slide (all steps shown); `all` = one page per step */
   steps?: "final" | "all";
+  /** "all" / "handout": only these slides (indices into the navigable slides); default every one */
+  slides?: number[];
+  /** "all" / "handout": mark the headings for a PDF outline built from these sections */
+  outline?: OutlineEntry[];
 }
 
 /** Detail of the `slider:slidechange` event (fired on any slide or step change). */
@@ -615,16 +624,29 @@ function start(): SliderApi {
   });
 
   // "all" view: one page per slide (PDF). With steps=all, step clones are inserted before each slide.
+  // "handout": every slide at its last step, followed by its notes (print.ts).
   let clones: HTMLElement[] = [];
+  let undoView: (() => void)[] = [];
   const setView = (v: View, opts: ViewOptions = {}) => {
     for (const c of clones) c.remove();
     clones = [];
+    for (const f of undoView.reverse()) f();
+    undoView = [];
     view = v;
-    html.classList.toggle("view-all", v === "all");
-    if (v === "all") {
+    const paged = v === "all" || v === "handout";
+    html.classList.toggle("view-all", paged);
+    html.classList.toggle("view-handout", v === "handout");
+    if (paged) {
+      const keep = opts.slides ? new Set(opts.slides) : undefined;
+      const shown = list.filter((_, i) => !keep || keep.has(i));
       for (const el of list) {
+        if (shown.includes(el)) continue;
+        el.classList.add("is-excluded");
+        undoView.push(() => el.classList.remove("is-excluded"));
+      }
+      for (const el of shown) {
         const n = stepsOf(el);
-        if (opts.steps === "all") {
+        if (v === "all" && opts.steps === "all") {
           for (let k = 0; k < n; k++) {
             const c = el.cloneNode(true) as HTMLElement;
             c.removeAttribute("id");
@@ -636,6 +658,14 @@ function start(): SliderApi {
           }
         }
         applyStep(el, n);
+      }
+      if (v === "handout") {
+        undoView.push(startHandout(stage, shown.map((el) => ({ el, number: list.indexOf(el) + 1 })), list.length, config.size));
+      }
+      if (opts.outline) {
+        // pages in order: the step clones come first, so a slide's bookmark points at its step 0
+        const pages = [...stage.querySelectorAll<HTMLElement>(":scope > .slide")].filter((s) => clones.includes(s) || shown.includes(s));
+        undoView.push(markOutline(pages, opts.outline));
       }
     } else if (index >= 0) {
       applyStep(list[index]!, step);

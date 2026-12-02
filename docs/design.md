@@ -749,17 +749,26 @@ Built-in:
 | `slider export deck.md --pdf` | needed | `page.pdf()` (vector text, links kept) |
 | `slider export deck.md --png` | needed | `page.screenshot()`, `--scale` sets `deviceScaleFactor` |
 | `slider export deck.md --pptx` | needed | PNGs placed full-page with pptxgenjs + speaker notes |
+| `slider export deck.md --handout` | needed | A4 PDF, each slide with its speaker notes below (`<deck>-handout.pdf`) |
+| `slider export deck.md --notes` | not needed (alone) | the speaker notes as Markdown (`<deck>-notes.md`) |
 | `slider doctor deck.md` | needed (not with `--no-render`) | checks (§8.3) |
 | `slider styleguide [theme]` | not needed | writes a theme's style guide deck (§3.4) |
 | `slider init [dir]` | not needed | scaffold for a deck project (§8.4) |
 | `slider setup` | (installs it) | downloads Chromium for export (runs the bundled Playwright's installer; §8.5) |
 
-- Common options: `--steps=final|all` (§2.6), `--browser=chrome` (use an installed Chrome)
+- Common options: `--steps=final|all` (§2.6), `--browser=chrome` (use an installed Chrome), `--range 1,6-8` (below), `--no-outline`
+- With none of `--pdf --png --pptx --handout --notes`, `--pdf` is implied
 - Export opens `?mode=export` through **the same serving code as dev** and waits for `window.__sliderReady`
 - One browser and page are reused, switching with the renderer API (`goto(slide, step)`)
 - PDF: `printBackground: true`, `preferCSSPageSize: true`, `@page { size: 1920px 1080px; margin: 0 }`, `emulateMedia({ media: 'screen' })`
 - Writes `fit-report.json` for comparing with the preview
 - **PPTX**: the same images as PNG (`--scale`; one per step with `--steps=all`), one per slide, full-page. Pages are 7.5in high with the deck's aspect ratio (16:9 → 13.333in wide). Notes: `SlideOutput.notes` (HTML) turned into text (paragraph = line, lists as `•` + indent, math as `$TeX$` from KaTeX's annotation) in each slide's speaker notes (per-step slides share the same notes). With `--pptx` alone no PNG files are written
+- **`--range`**: slide numbers as presented (1-based, hidden slides not counted, the numbers of the `#n` URL and the go-to box); `,` separates, `a-b` / `a-` / `-b` are ranges, the end is clamped. It applies to every output (PDF, PNG file names keep their slide numbers, PPTX, handout, notes). A number past the last slide or an unreadable range is an error. In the page, `setView("all" | "handout", { slides })` hides the others with `.is-excluded`
+- **PDF outline (bookmarks)** (default; `--no-outline` turns it off): Chromium builds it from the headings of a tagged PDF (`page.pdf({ outline: true, tagged: true })`), so `setView(…, { outline })` marks the headings before printing: the title of each slide's first page gets `aria-level` (a section slide: its section's level; other slides: the level of their section + 1), every other heading `role=none`. The result follows the sections: chapters at the top, their slides (and level-2 sections) inside. The bookmark text is the slide title as drawn (Chromium ignores `aria-label`); a slide without a heading has none. The page looks the same
+  - Rejected: writing the outline into the PDF afterwards (a PDF library as a dependency, or editing Chromium's xref by hand); hidden extra headings (not painted, so not tagged)
+- **Handout** (`--handout`): `setView("handout")` shows every (selected) slide at its last step and inserts its notes after it (`.handout-notes`, a copy of the slide's `<aside class="notes">`, with "n / total"), with an unlayered `@page { size: 210mm 297mm; margin: 14mm 16mm }` that wins over the theme's page size. Each slide starts a page and is scaled to the content width with CSS `zoom` (a `transform` keeps the full-size layout box, and Chromium then shrinks the whole printed page to fit it). Long notes continue on the next page. Export waits for `document.fonts.ready` after switching, since the notes' glyphs were never shown before (unicode-range subsets). Same outline as the PDF
+  - Rejected: building a separate HTML page from PNG screenshots (raster slides, and the notes would need the deck's CSS for math anyway)
+- **Notes** (`--notes`): one Markdown file, `# <title>: speaker notes`, then `## <n>. <slide title>` and the notes for every (selected) slide, `_(no notes)_` when empty. The notes HTML is turned into Markdown text by the same converter as the PPTX notes (`notesToText(html, { markdown: true })`: blank lines between blocks, `- ` bullets, fenced code, math as `$TeX$`). Without other outputs no browser is started
 - **`--bake-fit`** (build): opens the same page as export in headless Chromium and embeds the fit results of `ready()` in the page config as `RendererConfig.fit` (`"<data-index>/<slot>"` → scale, after fit-group). The renderer applies those values and **does not search** (it still checks for overflow and warns). Scales then do not change with the font or engine differences of whatever opens the file
 
 ### 8.1 Avoiding drift

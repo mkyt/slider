@@ -74,6 +74,34 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
   .view-all .slider-stage { position: static; transform: none !important; height: auto; }
   .view-all .slide { position: relative; visibility: visible; break-after: page; break-inside: avoid; }
   .view-all .slide.is-hidden { display: none; }
+  .view-all .slide.is-excluded { display: none; }
+
+  /* handout (export --handout): A4 pages, each slide scaled to the page width with its notes below */
+  .view-handout, .view-handout body { background: #fff; }
+  .view-handout .slider-stage { width: auto; }
+  /* zoom, not transform: a transformed slide keeps its full-size layout box, and Chromium then
+     shrinks the whole printed page to fit it */
+  .view-handout .slide {
+    zoom: var(--handout-k, 0.35);
+    outline: calc(1px / var(--handout-k, 0.35)) solid #c8c8c8;
+    outline-offset: calc(-1px / var(--handout-k, 0.35));
+    break-before: page;
+    break-after: auto;
+  }
+  .view-handout .slider-stage > .slide:first-child { break-before: auto; }
+  .handout-notes {
+    margin-top: 6mm;
+    font-family: var(--font-sans);
+    font-size: 11pt;
+    line-height: 1.6;
+    color: #222;
+    word-break: auto-phrase;
+    line-break: strict;
+    overflow-wrap: anywhere;
+  }
+  .handout-label { color: #888; font-size: 9pt; margin-bottom: 2mm; }
+  .handout-body > :first-child { margin-top: 0; }
+  .handout-body p, .handout-body ul, .handout-body ol { margin: 0 0 0.6em; }
 
   .slide-content {
     position: absolute;

@@ -8,7 +8,7 @@ import { BrowserMissingError, installChromium, playwrightVersion } from "./brows
 import { packageInfo } from "./paths.js";
 import { styleguideMarkdown, STYLEGUIDE_MARK, STYLEGUIDE_MARK_LEGACY } from "./styleguide.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { exportDeck, type ReadyResult } from "./export.js";
+import { exportDeck, ExportOptionError, type ReadyResult } from "./export.js";
 import { formatDiagnostic, formatRenderWarning } from "./format.js";
 import { serveDeck, type BuildEvent } from "./server.js";
 
@@ -33,30 +33,46 @@ program
   .option("--pdf", "export PDF")
   .option("--png", "export PNG (one file per slide)")
   .option("--pptx", "export PPTX (one full-slide image per page, with speaker notes)")
+  .option("--handout", "export an A4 PDF with each slide and its speaker notes (<deck>-handout.pdf)")
+  .option("--notes", "export the speaker notes as Markdown (<deck>-notes.md)")
+  .option("--range <slides>", "only these slides, e.g. 1,6-8 or 10- (numbers as presented)")
+  .option("--no-outline", "PDF without bookmarks (by default they follow the sections and slide titles)")
   .option("-o, --out <dir>", "output directory", "out")
   .option("--scale <n>", "device scale factor for PNG / PPTX images", "1")
   .option("--browser <channel>", 'use an installed browser channel, e.g. "chrome"')
   .option("--steps <mode>", "final: one page per slide (all steps shown); all: one page per step", "final")
   .option("-v, --verbose", "show info diagnostics")
-  .action(async (deck: string, o: { pdf?: boolean; png?: boolean; pptx?: boolean; out: string; scale: string; browser?: string; steps: string; verbose?: boolean }) => {
+  .action(async (deck: string, o: { pdf?: boolean; png?: boolean; pptx?: boolean; handout?: boolean; notes?: boolean; range?: string; outline: boolean; out: string; scale: string; browser?: string; steps: string; verbose?: boolean }) => {
     const cwd = process.cwd();
-    const pdf = o.pdf ?? !(o.png || o.pptx);
+    const pdf = o.pdf ?? !(o.png || o.pptx || o.handout || o.notes);
     if (o.steps !== "final" && o.steps !== "all") {
       console.error(`--steps must be "final" or "all" (got "${o.steps}")`);
       process.exitCode = 1;
       return;
     }
-    const res = await exportDeck({
-      file: path.resolve(deck),
-      outDir: path.resolve(o.out),
-      pdf,
-      png: !!o.png,
-      pptx: !!o.pptx,
-      scale: Number(o.scale) || 1,
-      browser: o.browser,
-      steps: o.steps,
-      log: (m) => console.error(m),
-    });
+    let res;
+    try {
+      res = await exportDeck({
+        file: path.resolve(deck),
+        outDir: path.resolve(o.out),
+        pdf,
+        png: !!o.png,
+        pptx: !!o.pptx,
+        handout: !!o.handout,
+        notes: !!o.notes,
+        range: o.range,
+        outline: o.outline,
+        scale: Number(o.scale) || 1,
+        browser: o.browser,
+        steps: o.steps,
+        log: (m) => console.error(m),
+      });
+    } catch (e) {
+      if (!(e instanceof ExportOptionError)) throw e;
+      console.error(e.message);
+      process.exitCode = 1;
+      return;
+    }
     for (const d of res.diagnostics) {
       if (d.severity === "info" && !o.verbose) continue;
       console.error(formatDiagnostic(d, cwd));
