@@ -79,7 +79,7 @@ make help                  # other targets
 |---|---|
 | `-t, --title` / `-a, --author` | frontmatter values (default: directory name / `git config user.name`) |
 | `--deck <file>` | deck file name (default `slides.md`) |
-| `--theme <name>` | a built-in theme, or a new local theme (a copy of minimal in `themes/<name>/`) |
+| `--theme <name>` | a built-in theme, or a new local theme (`themes/<name>/`, built on minimal with `extends: minimal`) |
 | `--plugin` | add an example deck-local plugin (`plugins/badge.mjs`) |
 | `--no-ai` | skip the files for AI agents (`AGENTS.md`, `.agents/skills/slider-deck/`, `CLAUDE.md`) |
 | `-f, --force` | overwrite existing files (by default they are kept) |

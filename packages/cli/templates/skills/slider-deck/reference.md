@@ -266,7 +266,7 @@ Option B
 | step styles | `:::steps{style=dim}`, `step-style: dim` | `dim`, `highlight`, `focus` |
 | tokens | `tokens:` / `::slide{color-accent=…}` | `color-fg`, `color-bg`, `color-accent`, `color-muted`, `font-sans`, `font-mono`, `size-base`, `space-s/m/l` |
 
-For other themes, read `theme.yaml` (`paragraph-styles`, `char-styles`, `box-styles`, `step-styles`, `tokens`), or generate `slider styleguide <theme> -o styleguide.md`. Theme components live in the theme's `components/`.
+A theme with `extends: <base>` has every name of the base plus its own. For other themes, read `theme.yaml` (`paragraph-styles`, `char-styles`, `box-styles`, `step-styles`, `tokens`), or generate `slider styleguide <theme> -o styleguide.md`. Theme components live in the theme's `components/`.
 
 ## 6. Names from plugins (built-in, on by default)
 

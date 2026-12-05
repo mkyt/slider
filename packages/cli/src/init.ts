@@ -16,7 +16,7 @@ import { builtinThemes, templatesDir } from "./paths.js";
  *     AGENTS.md                     points every agent at the skill (appended to an existing one)
  *     CLAUDE.md                     `@AGENTS.md` (Claude Code reads CLAUDE.md, not AGENTS.md)
  *     .claude/skills/slider-deck    symlink to .agents/skills/slider-deck (Claude Code skill discovery)
- *   themes/<name>/       copy of the built-in theme (when `theme` is not a built-in name)
+ *   themes/<name>/       a theme that extends minimal (when `theme` is not a built-in name)
  *   plugins/badge.mjs     example deck-local plugin (when `plugin`)
  *
  * Existing files are never overwritten unless `force`.
@@ -27,7 +27,7 @@ export interface InitOptions {
   deck?: string;
   title?: string;
   author?: string;
-  /** Built-in theme name, or a new local theme (copied from minimal into `themes/<name>/`) */
+  /** Built-in theme name, or a new local theme (`themes/<name>/`, extending minimal) */
   theme?: string;
   /** Add the example plugin */
   plugin?: boolean;
@@ -115,14 +115,38 @@ export function initProject(opts: InitOptions): InitResult {
   if (opts.plugin) copyTree(path.join(tpl, "plugin"), "plugins");
 
   if (!builtin[theme]) {
-    // a new local theme, starting as a copy of minimal (font packages still resolve from slider)
-    copyTree(builtin.minimal!, path.join("themes", theme), (rel, text) =>
-      rel === "theme.yaml"
-        ? text.replace(/^# .*\n(# .*\n)*/, `# ${theme} — a theme made from minimal. See slider's docs/themes.md\n`).replace(/^name: .*$/m, `name: ${theme}`)
-        : text,
-    );
+    // a new local theme built on minimal (design §3.3): only what differs is written here
+    write(path.join("themes", theme, "theme.yaml"), localThemeYaml(theme));
+    write(path.join("themes", theme, "extra.css"), `/* ${theme}: CSS that does not fit theme.yaml. minimal's extra.css is loaded before this file */\n`);
   }
   return res;
+}
+
+/** theme.yaml of a new local theme: extends minimal, with the usual places to change commented */
+function localThemeYaml(name: string): string {
+  return `# ${name} — built on minimal: anything not written here comes from minimal.
+# A token or style of the same name replaces minimal's; layouts merge slot by slot.
+# See slider's docs/themes.md; \`slider styleguide ${name} -o styleguide.md\` shows every name.
+name: ${name}
+extends: minimal
+tokens:
+  color-accent: "#2563eb"
+  # font-sans: "'Noto Sans JP Variable', sans-serif"
+  # size-base: 40px
+  # figure-align: center
+# paragraph-styles:
+#   lead: { font-size: 1.2em, color: var(--color-accent), font-weight: 700 }
+# box-styles:
+#   note: { background: "#f1f5f9", padding: 0.5em 0.8em }
+# master:
+#   elements:
+#     - { type: page-number, frame: slide, anchor: bottom-right, x: -48, y: -28, style: caption }
+# layouts:
+#   content:
+#     slots:
+#       title: { col: 1..12, row: 1, style: title, valign: bottom, fit: shrink, min-scale: 0.6, fit-group: true }
+css: ./extra.css
+`;
 }
 
 /** Agent-neutral skill location (the Agent Skills layout, read by several agents) */

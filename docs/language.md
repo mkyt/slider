@@ -744,6 +744,7 @@ Severity: **E** error, **W** warning, **I** info. Origin: **C** compile (`slider
 |---|---|---|---|---|
 | `theme-not-found` | E | C | the theme does not exist | 5.1 |
 | `theme-schema` | E | C | `theme.yaml` does not match the schema | themes.md |
+| `theme-extends` | E | C | a theme's `extends` names no theme, or the chain comes back to itself (the theme renders without that base) | themes.md |
 | `theme-layout` | W | C | a layout or slot in the theme that the engine does not have | 6 |
 | `theme-anchor` | W | C | an unknown `anchor` in the theme | 7.4 |
 | `theme-css-missing` | W | C | the theme's `css` file does not exist | themes.md |

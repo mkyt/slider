@@ -109,14 +109,13 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   let loaded: LoadedTheme | undefined;
   const themeDir = resolveThemeDir(themeName, { deckDir, builtinThemes: opts.builtinThemes });
   if (themeDir) {
-    loaded = loadTheme(themeDir, diagnostics);
-    files.add(loaded.file);
-    if (loaded.theme.css) files.add(path.resolve(loaded.dir, loaded.theme.css));
+    loaded = loadTheme(themeDir, diagnostics, { deckDir, builtinThemes: opts.builtinThemes });
+    for (const f of [...loaded.files, ...loaded.cssFiles]) files.add(f);
   }
   else {
     diagnostics.push({ severity: "error", code: "theme-not-found", message: `theme not found: ${themeName}`, source: { file } });
     const fallback = opts.builtinThemes?.minimal;
-    if (fallback) loaded = loadTheme(fallback, diagnostics);
+    if (fallback) loaded = loadTheme(fallback, diagnostics, { deckDir, builtinThemes: opts.builtinThemes });
   }
   const theme = loaded?.theme;
   const knownTokens = new Set([...Object.keys(theme?.tokens ?? {}), ...ENGINE_TOKENS]);
@@ -319,7 +318,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   const components = new ComponentRegistry(
     {
       deck: path.join(deckDir, "components"),
-      theme: loaded ? path.join(loaded.dir, "components") : undefined,
+      theme: loaded?.componentDirs,
       builtin: BUILTIN_COMPONENTS,
     },
     files,

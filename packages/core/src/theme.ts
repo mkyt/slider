@@ -88,6 +88,8 @@ export const MasterElementSchema = z
 export const ThemeSchema = z
   .object({
     name: z.string(),
+    /** A theme this one builds on (design §3.3): its sections are merged by name, this theme wins */
+    extends: z.string().optional(),
     grid: z.object({ gap: z.number().default(24), margin: Box4.default([80, 96]) }).strict().default({ gap: 24, margin: [80, 96] }),
     fonts: z.array(FontSchema).default([]),
     tokens: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
@@ -123,6 +125,12 @@ export interface LoadedTheme {
   theme: Theme;
   dir: string;
   file: string;
+  /** Stylesheets of the theme and the themes it extends, base first (absolute paths) */
+  cssFiles: string[];
+  /** Component directories, this theme first, then the themes it extends */
+  componentDirs: string[];
+  /** theme.yaml of this theme and of every theme it extends */
+  files: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -178,10 +186,107 @@ export function resolveThemeDir(name: string, opts: ThemeResolveOptions): string
   return undefined;
 }
 
-export function loadTheme(dir: string, diagnostics: Diagnostic[]): LoadedTheme {
+export interface LoadThemeOptions extends Partial<ThemeResolveOptions> {
+  /** directories of the themes being loaded (cycle check of `extends`) */
+  seen?: string[];
+}
+
+/** What a theme file contributes before the schema: its raw sections with paths made absolute. */
+interface RawTheme {
+  raw: Record<string, unknown>;
+  cssFiles: string[];
+  componentDirs: string[];
+  files: string[];
+}
+
+const NAMED_SECTIONS = ["tokens", "paragraph-styles", "char-styles", "box-styles", "step-styles"];
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * `extends` (design §3.3): merge a theme's raw sections onto its base. Named sections (tokens,
+ * styles) and plugin sections merge by key, a style or token of the same name replaces the base
+ * one; fonts add up; `grid` and `master` merge by key (`master.elements` replaces the list);
+ * layouts merge by layout, and their slots by slot name (a slot spec replaces the base one).
+ */
+export function mergeThemeRaw(base: Record<string, unknown>, own: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...base };
+  for (const [k, v] of Object.entries(own)) {
+    const b = base[k];
+    if (k === "fonts" && Array.isArray(b) && Array.isArray(v)) out[k] = [...b, ...v];
+    else if (k === "layouts" && isObj(b) && isObj(v)) {
+      const layouts: Record<string, unknown> = { ...b };
+      for (const [name, l] of Object.entries(v)) {
+        const bl = b[name];
+        layouts[name] = isObj(bl) && isObj(l) ? { ...bl, ...l, slots: { ...(isObj(bl.slots) ? bl.slots : {}), ...(isObj(l.slots) ? l.slots : {}) } } : l;
+      }
+      out[k] = layouts;
+    } else if ((NAMED_SECTIONS.includes(k) || k === "grid" || k === "master" || !(k in ThemeSchema.shape)) && isObj(b) && isObj(v)) out[k] = { ...b, ...v };
+    else out[k] = v;
+  }
+  return out;
+}
+
+/** Read one theme.yaml (and, through `extends`, its bases) into merged raw sections. */
+function readThemeRaw(dir: string, diagnostics: Diagnostic[], opts: LoadThemeOptions): RawTheme {
   const file = path.join(dir, "theme.yaml");
-  const raw = parseYaml(readFileSync(file, "utf8")) ?? {};
+  let raw: Record<string, unknown> = {};
+  try {
+    const y = parseYaml(readFileSync(file, "utf8")) ?? {};
+    if (isObj(y)) raw = y;
+    else diagnostics.push({ severity: "error", code: "theme-schema", message: `${file}: (root): expected a mapping`, source: { file } });
+  } catch (e) {
+    diagnostics.push({ severity: "error", code: "theme-schema", message: `${file}: ${(e as Error).message}`, source: { file } });
+  }
+  // paths in this file are relative to its directory: make them absolute before merging
+  if (Array.isArray(raw.fonts)) {
+    raw.fonts = raw.fonts.map((f) => {
+      if (!isObj(f)) return f;
+      const abs = (spec: unknown) => {
+        if (typeof spec !== "string") return spec;
+        try {
+          return resolveThemePath(spec, dir);
+        } catch {
+          return spec; // reported when the CSS is generated (package names also resolve from the built-in themes)
+        }
+      };
+      return { ...f, ...("css" in f ? { css: abs(f.css) } : {}), ...("src" in f ? { src: abs(f.src) } : {}) };
+    });
+  }
+  const ownCss = typeof raw.css === "string" ? [path.resolve(dir, raw.css)] : [];
+  const own: RawTheme = { raw, cssFiles: ownCss, componentDirs: [path.join(dir, "components")], files: [file] };
+  const ext = raw.extends;
+  delete raw.extends;
+  delete raw.css;
+  if (ext === undefined) return own;
+  const warn = (message: string) => diagnostics.push({ severity: "error", code: "theme-extends", message: `${file}: ${message}`, source: { file } });
+  if (typeof ext !== "string" || !ext) {
+    warn("extends: expected a theme name or path");
+    return own;
+  }
+  const seen = [...(opts.seen ?? []), path.resolve(dir)];
+  const baseDir = ext.startsWith(".") || ext.startsWith("/") ? resolveThemeDir(path.resolve(dir, ext), { deckDir: dir }) : resolveThemeDir(ext, { deckDir: opts.deckDir ?? dir, builtinThemes: opts.builtinThemes });
+  if (!baseDir) {
+    warn(`extends: theme not found: ${ext}`);
+    return own;
+  }
+  if (seen.includes(path.resolve(baseDir))) {
+    warn(`extends: "${ext}" extends this theme again (a cycle); ignored`);
+    return own;
+  }
+  const base = readThemeRaw(baseDir, diagnostics, { ...opts, seen });
+  return {
+    raw: mergeThemeRaw(base.raw, raw),
+    cssFiles: [...base.cssFiles, ...ownCss],
+    componentDirs: [...own.componentDirs, ...base.componentDirs],
+    files: [...own.files, ...base.files],
+  };
+}
+
+export function loadTheme(dir: string, diagnostics: Diagnostic[], opts: LoadThemeOptions = {}): LoadedTheme {
+  const file = path.join(dir, "theme.yaml");
+  const { raw, cssFiles, componentDirs, files } = readThemeRaw(dir, diagnostics, opts);
   const parsed = ThemeSchema.safeParse(raw);
+  const meta = { dir, file, cssFiles, componentDirs, files };
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       diagnostics.push({
@@ -192,7 +297,7 @@ export function loadTheme(dir: string, diagnostics: Diagnostic[]): LoadedTheme {
       });
     }
     // fall back to an empty theme so the deck still renders
-    return { theme: ThemeSchema.parse({ name: path.basename(dir) }), dir, file };
+    return { theme: ThemeSchema.parse({ name: path.basename(dir) }), ...meta, cssFiles: [] };
   }
   for (const [name, layout] of Object.entries(parsed.data.layouts)) {
     const contract = LAYOUTS[name];
@@ -235,7 +340,7 @@ export function loadTheme(dir: string, diagnostics: Diagnostic[]): LoadedTheme {
     });
     el.anchor = "top-left";
   });
-  return { theme: parsed.data, dir, file };
+  return { theme: parsed.data, ...meta };
 }
 
 // ---------------------------------------------------------------------------
@@ -443,10 +548,9 @@ export function themeToCss(
   }
   out += `  @page {\n    size: ${size.width}px ${size.height}px;\n    margin: 0;\n  }\n`;
 
-  if (theme.css) {
-    const file = path.resolve(dir, theme.css);
+  for (const file of loaded.cssFiles) {
     if (existsSync(file)) out += cssWithAssets(file, assets, diagnostics);
-    else diagnostics.push({ severity: "warning", code: "theme-css-missing", message: `theme css not found: ${theme.css}`, source: { file: loaded.file } });
+    else diagnostics.push({ severity: "warning", code: "theme-css-missing", message: `theme css not found: ${file}`, source: { file: loaded.file } });
   }
 
   return { fontFaces: fontFaces.join("\n"), layer: out, systemFonts };

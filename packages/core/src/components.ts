@@ -49,7 +49,8 @@ const NAME_RE = /^[A-Za-z][\w-]*$/;
 
 export interface ComponentDirs {
   deck: string;
-  theme?: string;
+  /** the theme's components, then those of the themes it extends */
+  theme?: string[];
   builtin?: string;
 }
 
@@ -76,7 +77,7 @@ export class ComponentRegistry {
     this.files.add(deckFile);
     const candidates: [ComponentDef["origin"], string | undefined][] = [
       ["deck", deckFile],
-      ["theme", this.dirs.theme && path.join(this.dirs.theme, `${name}.md`)],
+      ...(this.dirs.theme ?? []).map((d): [ComponentDef["origin"], string] => ["theme", path.join(d, `${name}.md`)]),
       ["builtin", this.dirs.builtin && path.join(this.dirs.builtin, `${name}.md`)],
     ];
     for (const [origin, f] of candidates) {
@@ -92,7 +93,7 @@ export class ComponentRegistry {
   /** Every component visible to the deck (for editor completion). Loads each one. */
   list(): { name: string; origin: ComponentDef["origin"]; params: string[]; used: boolean }[] {
     const names = new Set<string>();
-    for (const dir of [this.dirs.deck, this.dirs.theme, this.dirs.builtin]) {
+    for (const dir of [this.dirs.deck, ...(this.dirs.theme ?? []), this.dirs.builtin]) {
       if (!dir || !existsSync(dir)) continue;
       for (const f of readdirSync(dir)) if (f.endsWith(".md")) names.add(f.slice(0, -3));
     }

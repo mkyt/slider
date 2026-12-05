@@ -46,7 +46,7 @@ export function styleguideMarkdown(opts: StyleguideOptions): StyleguideResult {
   const outDir = path.dirname(path.resolve(opts.outFile));
   const dir = resolveThemeDir(opts.theme, { deckDir: outDir, builtinThemes: builtinThemes() });
   if (!dir) throw new Error(`theme not found: ${opts.theme}`);
-  const { theme } = loadTheme(dir, diagnostics);
+  const { theme } = loadTheme(dir, diagnostics, { deckDir: outDir, builtinThemes: builtinThemes() });
   const builtin = builtinThemes()[opts.theme] && path.resolve(builtinThemes()[opts.theme]!) === path.resolve(dir);
   const themeRef = builtin ? opts.theme : relPath(outDir, dir);
 

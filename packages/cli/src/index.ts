@@ -218,7 +218,7 @@ program
   .option("--deck <file>", "deck file name", "slides.md")
   .option("-t, --title <title>", "deck title (default: directory name)")
   .option("-a, --author <name>", "author (default: git user.name)")
-  .option("--theme <name>", "built-in theme, or a new local theme copied from minimal into themes/<name>/", "minimal")
+  .option("--theme <name>", "built-in theme, or a new local theme in themes/<name>/ that extends minimal", "minimal")
   .option("--plugin", "add an example deck-local plugin (plugins/badge.mjs)")
   .option("--no-ai", "do not add the AI agent files (AGENTS.md, .agents/skills/slider-deck, CLAUDE.md)")
   .option("-f, --force", "overwrite existing files")

@@ -7,7 +7,7 @@ The specification is [design.md §3](design.md#3-theme-model); the implementatio
 ## Getting started
 
 ```sh
-slider init my-talk --theme mytheme     # a deck with minimal copied into themes/mytheme/
+slider init my-talk --theme mytheme     # a deck with themes/mytheme/ built on minimal (extends: minimal)
 cd my-talk
 slider styleguide mytheme -o styleguide.md && slider dev styleguide.md --open
 ```
@@ -15,6 +15,36 @@ slider styleguide mytheme -o styleguide.md && slider dev styleguide.md --open
 The style guide is a deck showing every layout and slot, paragraph and character styles, tokens, Markdown elements, diagrams, code and math. `slider dev` re-renders whenever you save `theme.yaml` or the CSS, so edit while looking at it. When done, export it (`slider export styleguide.md --png`) and compare with the previous export to catch unintended changes.
 
 To add a theme to an existing deck, put `themes/<name>/theme.yaml` next to it and write `theme: <name>` in the frontmatter.
+
+## Building on another theme (`extends`)
+
+A theme can build on another one and write only what differs:
+
+```yaml
+name: mytheme
+extends: minimal          # a theme name (themes/<name>/ next to the deck, then built-in) or a path relative to this theme
+tokens:
+  color-accent: "#e11d48"
+paragraph-styles:
+  lead: { font-size: 1.3em, color: var(--color-accent) }
+layouts:
+  content:
+    slots:
+      title: { col: 1..12, row: 1, style: title, valign: bottom }
+css: ./extra.css
+```
+
+| Section | How it merges with the base |
+|---|---|
+| `tokens`, `paragraph-styles`, `char-styles`, `box-styles`, `step-styles` | by name: a name in this theme replaces the base entry as a whole (`lead` above loses minimal's `font-weight`); other base names stay |
+| `layouts` | by layout, and inside a layout by slot name (a slot spec replaces the base one; the other slots stay). `params` / `css` of a layout replace the base ones |
+| `fonts` | added after the base fonts |
+| `grid`, `master` | by key (`master.elements` replaces the whole list) |
+| `css` | both are loaded, the base stylesheet first |
+| `components/` | this theme's first, then the base theme's |
+| plugin sections (`diagram`, `highlight`, `mermaid`) | by key |
+
+The base may extend another theme; a cycle or a missing base gives `theme-extends`. Paths in each theme.yaml stay relative to its own directory.
 
 ## How themes are found
 

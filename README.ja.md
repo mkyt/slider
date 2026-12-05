@@ -78,7 +78,7 @@ make help                  # ほかのターゲット
 |---|---|
 | `-t, --title` / `-a, --author` | frontmatter の値(既定: ディレクトリ名 / `git config user.name`) |
 | `--deck <file>` | デッキのファイル名(既定 `slides.md`) |
-| `--theme <name>` | 組み込みテーマ名、または新しいローカルテーマ名(minimal を `themes/<name>/` にコピーして使う) |
+| `--theme <name>` | 組み込みテーマ名、または新しいローカルテーマ名(`themes/<name>/` に `extends: minimal` で minimal を引き継ぐテーマを作る) |
 | `--plugin` | デッキローカルのプラグインの例(`plugins/badge.mjs`)を足す |
 | `--no-ai` | AI エージェント用のファイル(`AGENTS.md`・`.agents/skills/slider-deck/`・`CLAUDE.md`)を入れない |
 | `-f, --force` | 既存のファイルを上書きする(既定では残してスキップ) |

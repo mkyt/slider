@@ -36,10 +36,10 @@ describe("init", () => {
     expect(deck.slides.length).toBeGreaterThan(5);
   });
 
-  it("copies a local theme (fonts still resolve) and adds the example plugin", async () => {
+  it("creates a local theme extending minimal (fonts still resolve) and adds the example plugin", async () => {
     const d = tmp();
     const res = initProject({ dir: d, theme: "mine", plugin: true, ai: false, date: "2026-12-01" });
-    expect(readFileSync(path.join(d, "themes/mine/theme.yaml"), "utf8")).toMatch(/^name: mine$/m);
+    expect(readFileSync(path.join(d, "themes/mine/theme.yaml"), "utf8")).toMatch(/^name: mine\nextends: minimal$/m);
     for (const f of [".claude", ".agents", "AGENTS.md", "CLAUDE.md"]) expect(existsSync(path.join(d, f))).toBe(false);
     const deck = await compileDeck({ ...baseCompileOptions(), file: res.deck });
     expect(deck.diagnostics.filter((x) => x.severity !== "info")).toEqual([]);

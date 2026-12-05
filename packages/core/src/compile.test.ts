@@ -413,3 +413,59 @@ describe("installed fonts", () => {
     expect(d.css).not.toContain("0041; }");
   });
 });
+
+describe("theme extends (design §3.3)", () => {
+  const setup = async (themes: Record<string, string>, deck = "---\ntheme: mine\n---\n\n# T\n\nx {.lead}\n") => {
+    const { mkdtempSync, writeFileSync, mkdirSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(path.join(tmpdir(), "slider-extends-"));
+    for (const [rel, body] of Object.entries(themes)) {
+      mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+      writeFileSync(path.join(dir, rel), body);
+    }
+    return compileDeck({ file: path.join(dir, "deck.md"), source: deck, builtinThemes });
+  };
+  it("merges onto minimal by name: tokens, styles, layout slots, fonts, css", async () => {
+    const d = await setup({
+      "themes/mine/theme.yaml":
+        "name: mine\nextends: minimal\ntokens:\n  color-accent: \"#e11d48\"\nparagraph-styles:\n  lead: { font-size: 2em }\n  note: { color: red }\nlayouts:\n  content:\n    slots:\n      title: { col: 1..12, row: 1, style: title, valign: bottom }\ncss: ./mine.css\n",
+      "themes/mine/mine.css": ".mine-rule { color: blue; }\n",
+    });
+    expect(d.diagnostics.filter((x) => x.severity === "error")).toEqual([]);
+    expect(d.css).toContain("--color-accent: #e11d48");
+    expect(d.css).toContain("--color-muted: #6b7280"); // from minimal
+    expect(d.css).toMatch(/\.ps-lead[^}]*font-size: 2em/);
+    expect(d.css).not.toMatch(/\.ps-lead[^}]*font-weight: 500/); // replaced, not merged
+    expect(d.css).toMatch(/\.cs-mark/); // minimal's char styles stay
+    expect(d.css).toContain(".mine-rule");
+    expect(d.css).toContain("minimal theme: rules that do not fit"); // minimal's extra.css first
+    expect(d.css).toContain("Noto Sans JP Variable");
+    const html = d.slides[0]!.slots[0]!;
+    expect(d.html).toContain('data-valign="bottom"');
+    expect(html.name).toBe("title");
+    expect(d.vocabulary.paragraphStyles).toEqual(expect.arrayContaining(["note", "caption", "lead"]));
+    // two-col from minimal is still there
+    const d2 = await setup({ "themes/mine/theme.yaml": "name: mine\nextends: minimal\n" }, "---\ntheme: mine\n---\n\n::slide{layout=two-col}\n\n# T\n\na\n\n:::right\nb\n:::/right\n");
+    expect(d2.slides[0]!.slots.map((s) => s.name)).toEqual(["title", "left", "right"]);
+  });
+  it("finds components of the base theme; this theme's win", async () => {
+    const d = await setup(
+      {
+        "themes/base/theme.yaml": "name: base\nextends: minimal\n",
+        "themes/base/components/hello.md": "Hello from base\n",
+        "themes/base/components/both.md": "base version\n",
+        "themes/mine/theme.yaml": "name: mine\nextends: base\n",
+        "themes/mine/components/both.md": "mine version\n",
+      },
+      "---\ntheme: mine\n---\n\n# T\n\n::hello\n\n::both\n",
+    );
+    expect(d.slides[0]!.slots[1]!.html).toContain("Hello from base");
+    expect(d.slides[0]!.slots[1]!.html).toContain("mine version");
+  });
+  it("reports a missing base and a cycle", async () => {
+    const d = await setup({ "themes/mine/theme.yaml": "name: mine\nextends: nowhere\n" });
+    expect(d.diagnostics.find((x) => x.code === "theme-extends")?.message).toContain("theme not found: nowhere");
+    const c = await setup({ "themes/mine/theme.yaml": "name: mine\nextends: other\n", "themes/other/theme.yaml": "name: other\nextends: mine\n" });
+    expect(c.diagnostics.find((x) => x.code === "theme-extends")?.message).toContain("cycle");
+  });
+});
