@@ -21,6 +21,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Added
 
+- **Figure captions from the alt text**: an image on its own line with alt text (`![Conductivity, Li~2~MnO~3~](fig.svg)`) becomes a figure with that text as its caption below, keeping its markup and taking the theme's `caption` paragraph style. Captioned figures are counted with the CSS counter `figure` for themes that number them. An image without alt text has no caption
 - **Themes can build on another theme**: `extends: minimal` in `theme.yaml` merges this theme onto the base — tokens and styles by name, layouts slot by slot, fonts, stylesheets and components added — so a theme writes only what differs. `slider init --theme <name>` now creates such a theme instead of a copy of minimal. A missing base or a cycle gives `theme-extends`
 - **Centering figures**: `![](f.svg){align=center}` (`left` / `center` / `right`, also with `w`), `align=` on a `:::block` (the block itself and its figures) and on flow containers (now also their figures), and the token `figure-align` for a slide (`::slide{figure-align=center}`), the deck (`tokens:`) or a theme
 - **Subscript `~x~` and superscript `^x^`** (as in Pandoc): `H~2~O`, `10^-3^ S/cm`, `Author^1,2^`. No spaces inside; a lone `~` or `^` stays text

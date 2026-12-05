@@ -143,3 +143,21 @@ describe("figure alignment (language §5.9)", () => {
     expect(d.css).toContain("--figure-align: left");
   });
 });
+
+describe("figure captions (language §5.9)", () => {
+  it("makes a lone image with alt text a figure; the caption keeps its markup and takes the caption style", async () => {
+    const path = await import("node:path");
+    const { compileDeck } = await import("./compile.js");
+    const root = path.resolve(import.meta.dirname, "../../..");
+    const d = await compileDeck({
+      file: path.join(root, "examples/test.md"),
+      source: "# T\n\n![Li~2~MnO~3~ *in situ*](a.png){align=center}\n\ntext ![inline](b.png)\n\n![](c.png)\n",
+      builtinThemes: { minimal: path.join(root, "themes/minimal") },
+    });
+    const body = d.slides[0]!.slots[1]!.html;
+    expect(body).toContain('<figure align="center" data-figure=""><img src="/@deck/a.png" alt="Li2MnO3 in situ"><figcaption class="ps-caption">Li<sub>2</sub>MnO<sub>3</sub> <em>in situ</em></figcaption></figure>');
+    expect(body).toContain('<p>text <img src="/@deck/b.png" alt="inline"></p>');
+    expect(body).toContain('<p data-figure=""><img src="/@deck/c.png" alt=""></p>');
+    expect(d.css).toContain("counter-increment: figure");
+  });
+});

@@ -104,3 +104,25 @@ export const subSupFromMarkdown: FromMarkdownExtension = {
   enter: { subscript: enter("subscript"), superscript: enter("superscript") },
   exit: { subscriptData: exitData, superscriptData: exitData, subscript: exit, superscript: exit },
 };
+
+/**
+ * Keep the parsed children of an image's alt text (`![H~2~O *in situ*](f.png)`) as
+ * `data.altChildren`, for the figure caption (language §5.9). mdast keeps only the plain string in
+ * `alt`. Same as mdast-util-from-markdown's own `onexitlabel`, plus the children.
+ */
+export function remarkAltChildren(this: Processor) {
+  const data = this.data() as { fromMarkdownExtensions?: FromMarkdownExtension[] };
+  (data.fromMarkdownExtensions ??= []).push({ exit: { label: exitLabel } });
+}
+
+function exitLabel(this: CompileContext) {
+  const fragment = this.stack[this.stack.length - 1] as unknown as { children: unknown[] };
+  const value = this.resume();
+  const node = this.stack[this.stack.length - 1] as unknown as { type: string; children?: unknown[]; alt?: string; data?: Record<string, unknown> };
+  (this.data as Record<string, unknown>).inReference = true;
+  if (node.type === "link" || node.type === "linkReference") node.children = fragment.children;
+  else {
+    node.alt = value;
+    node.data = { ...node.data, altChildren: fragment.children };
+  }
+}

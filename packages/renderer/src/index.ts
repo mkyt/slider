@@ -139,8 +139,8 @@ function overflows(slot: HTMLElement, inner: HTMLElement): boolean {
  * minimum height, or text below it): compare each one's content with its height.
  */
 function figureOverflows(inner: HTMLElement): boolean {
-  if (!inner.querySelector("p[data-figure]")) return false;
-  const path = [inner, ...inner.querySelectorAll<HTMLElement>(":is(.box, .box-inner, .cell, .flow):has(p[data-figure])")];
+  if (!inner.querySelector("[data-figure]")) return false;
+  const path = [inner, ...inner.querySelectorAll<HTMLElement>(":is(.box, .box-inner, .cell, .flow):has([data-figure])")];
   return path.some((el) => el.scrollHeight > el.clientHeight + OVERFLOW_TOLERANCE);
 }
 
@@ -181,7 +181,7 @@ function fitSlot(slot: HTMLElement, inner: HTMLElement, minScale: number): { sca
  * `--figure-min-height` — or their own height, when that is smaller (CSS cannot say "the smaller
  * of 4em and my content"). Record each figure's unshrunk height for that floor.
  */
-const FIGURE_SELECTOR = ".slot-inner p[data-figure]";
+const FIGURE_SELECTOR = ".slot-inner [data-figure]";
 function measureFigures(root: ParentNode) {
   for (const fig of root.querySelectorAll<HTMLElement>(FIGURE_SELECTOR)) {
     fig.classList.add("figure-measure");

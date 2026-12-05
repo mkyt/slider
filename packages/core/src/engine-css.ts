@@ -141,35 +141,35 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
   .slot-inner > :first-child { margin-top: 0; }
   .slot-inner > :last-child { margin-bottom: 0; }
 
-  /* figures in the flow (design §2.4): a paragraph of one image (p[data-figure]) takes the height
+  /* figures in the flow (design §2.4): a paragraph of one image ([data-figure]) takes the height
      left in the slot before fit shrinks the text, down to --figure-min-height (or its own height,
      measured by the renderer as --figure-natural). Every container on the way from the slot to
      the figure (in-flow blocks and boxes, flow containers and their cells) can shrink; the other
      blocks keep their size. Not in slots with a wrap box (floats). :where() keeps the
      specificity low, so themes can override */
-  :where(.slot-inner:not(:has(.box-wrap))):has(p[data-figure]) { flex: 0 1 auto; }
-  :where(.slot-inner:not(:has(.box-wrap))):has(p[data-figure]),
-  :where(.slot-inner:not(:has(.box-wrap)) :is(.box:not(.box-placed, [data-h]), .box-inner, .cell)):has(p[data-figure]) {
+  :where(.slot-inner:not(:has(.box-wrap))):has([data-figure]) { flex: 0 1 auto; }
+  :where(.slot-inner:not(:has(.box-wrap))):has([data-figure]),
+  :where(.slot-inner:not(:has(.box-wrap)) :is(.box:not(.box-placed, [data-h]), .box-inner, .cell)):has([data-figure]) {
     display: flex;
     flex-direction: column;
     min-height: 0;
   }
-  :where(.slot-inner:not(:has(.box-wrap))):has(p[data-figure]) > :where(:not(p[data-figure], :has(p[data-figure]))),
-  :where(.slot-inner:not(:has(.box-wrap)) :is(.box:not(.box-placed, [data-h]), .box-inner, .cell)):has(p[data-figure]) > :where(:not(p[data-figure], :has(p[data-figure]))) {
+  :where(.slot-inner:not(:has(.box-wrap))):has([data-figure]) > :where(:not([data-figure], :has([data-figure]))),
+  :where(.slot-inner:not(:has(.box-wrap)) :is(.box:not(.box-placed, [data-h]), .box-inner, .cell)):has([data-figure]) > :where(:not([data-figure], :has([data-figure]))) {
     flex: none;
   }
-  :where(.slot-inner:not(:has(.box-wrap)) :is(.box:not(.box-placed, [data-h]), .box-inner, .cell, .flow)):has(p[data-figure]) {
+  :where(.slot-inner:not(:has(.box-wrap)) :is(.box:not(.box-placed, [data-h]), .box-inner, .cell, .flow)):has([data-figure]) {
     flex: 0 1 auto;
     min-height: 0;
   }
-  :where(.slot-inner:not(:has(.box-wrap)) .flow[data-valign] > .cell):has(p[data-figure]) { max-height: 100%; }
-  :where(.slot-inner:not(:has(.box-wrap)) p[data-figure]) {
+  :where(.slot-inner:not(:has(.box-wrap)) .flow[data-valign] > .cell):has([data-figure]) { max-height: 100%; }
+  :where(.slot-inner:not(:has(.box-wrap)) [data-figure]) {
     flex: 0 1 auto;
     min-height: min(var(--figure-min-height), var(--figure-natural, 4em));
     display: flex;
     flex-direction: column;
   }
-  :where(.slot-inner:not(:has(.box-wrap)) p[data-figure] > img) {
+  :where(.slot-inner:not(:has(.box-wrap)) [data-figure] > img) {
     flex: 0 1 auto;
     min-height: 0;
     object-fit: contain;
@@ -177,6 +177,14 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
     align-self: flex-start;
   }
   .slot-inner .figure-measure { flex: none !important; min-height: 0 !important; }
+  :where([data-figure] > figcaption) { flex: none; }
+
+  /* a figure with a caption (language §5.9): numbered with the counter "figure" across the deck;
+     themes show it with figcaption::before { content: "Fig. " counter(figure) ". " } */
+  figure { margin: 0 0 0.6em; }
+  figcaption { margin-top: 0.3em; }
+  .slider-stage { counter-reset: figure; }
+  figure[data-figure] { counter-increment: figure; }
 
   /* where figures sit across (language §5.9): the token --figure-align (deck, slide), a flow
      container's align, or align= on the figure / in-flow box. Style queries read the inherited
@@ -184,21 +192,21 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
   .flow[data-align="center"] { --figure-align: center; }
   .flow[data-align="right"] { --figure-align: right; }
   .flow[data-align="left"] { --figure-align: left; }
-  p[data-figure][align="center"], .box:not(.box-placed)[data-align="center"] { --figure-align: center; }
-  p[data-figure][align="right"], .box:not(.box-placed)[data-align="right"] { --figure-align: right; }
-  p[data-figure][align="left"], .box:not(.box-placed)[data-align="left"] { --figure-align: left; }
+  [data-figure][align="center"], .box:not(.box-placed)[data-align="center"] { --figure-align: center; }
+  [data-figure][align="right"], .box:not(.box-placed)[data-align="right"] { --figure-align: right; }
+  [data-figure][align="left"], .box:not(.box-placed)[data-align="left"] { --figure-align: left; }
   .box:not(.box-placed, .box-wrap)[data-align="center"] { margin-inline: auto; }
   .box:not(.box-placed, .box-wrap)[data-align="right"] { margin-inline: auto 0; }
   .box:not(.box-placed, .box-wrap)[data-align="left"] { margin-inline: 0 auto; }
-  p[data-figure][align] { text-align: var(--figure-align); }
+  [data-figure][align] { text-align: var(--figure-align); }
   @container style(--figure-align: center) {
-    :where(p[data-figure]) { text-align: center; }
-    :where(p[data-figure] > img) { align-self: center; object-position: center top; }
+    :where([data-figure]) { text-align: center; }
+    :where([data-figure] > img) { align-self: center; object-position: center top; }
     .box[data-media][data-w]:not(.box-placed, .box-wrap, [data-align]) { margin-inline: auto; }
   }
   @container style(--figure-align: right) {
-    :where(p[data-figure]) { text-align: right; }
-    :where(p[data-figure] > img) { align-self: flex-end; object-position: right top; }
+    :where([data-figure]) { text-align: right; }
+    :where([data-figure] > img) { align-self: flex-end; object-position: right top; }
     .box[data-media][data-w]:not(.box-placed, .box-wrap, [data-align]) { margin-inline: auto 0; }
   }
 
@@ -217,13 +225,13 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
   .box[data-fit="shrink"] { --fit-scale: 1; overflow: hidden; }
   .box[data-fit="shrink"] > .box-inner { font-size: calc(1em * var(--fit-scale)); }
   .box[data-media] img { display: block; width: 100%; height: auto; max-width: none; }
-  .box[data-media] > .box-inner > p { margin: 0; }
+  .box[data-media] > .box-inner > :is(p, figure) { margin: 0; }
   .box[data-media][data-h] > .box-inner,
-  .box[data-media][data-h] > .box-inner > p { height: 100%; }
+  .box[data-media][data-h] > .box-inner > :is(p, figure) { height: 100%; }
   .box[data-media][data-h] img { height: 100%; object-fit: var(--box-object-fit, contain); }
   .box[data-media][data-h]:not([data-w]) img { width: auto; }
   .box[data-media][data-h]:not([data-w]) > .box-inner,
-  .box[data-media][data-h]:not([data-w]) > .box-inner > p { width: max-content; }
+  .box[data-media][data-h]:not([data-w]) > .box-inner > :is(p, figure) { width: max-content; }
   .box-wrap { position: relative; }
 
   /* flow containers (design §2.4): CSS grids inside the flow. Cells stretch to the row height

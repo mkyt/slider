@@ -129,6 +129,7 @@ make help                  # ほかのターゲット
 | コードの行の強調 | ` ```ts {2-3\|5\|all} `(`\|` ごとに 1 step)、` ```ts {2,4 lines=true start=10} ` |
 | 図 | `:::diagram{type=process\|cards\|matrix\|cycle\|hierarchy}` + 箇条書き、` ```mermaid ` |
 | 数式 | `$...$` / `$$...$$` |
+| キャプションつきの図 | 1 行に `![キャプション](fig.png)`(alt がキャプションになる) |
 | 下付き・上付き | `H~2~O`、`10^-3^`(取り消し線は `~~…~~`) |
 | 変数 | `{{title}}`、`{{slide.number}}`、`{{section.title}}` |
 | 任意のスライドで章を開始 | `::slide{section="第2章"}`(以降のスライドが `{{section.title}}` を引き継ぐ) |

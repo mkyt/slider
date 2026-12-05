@@ -167,6 +167,8 @@ function textOf(node: ElementContent | RootContent, alt = true): string {
     return ann ? `$${textOf(ann).trim()}$` : "";
   }
   if (node.tagName === "img") return alt ? String(node.properties?.alt ?? "") : "";
+  // a figure's caption is its alt text: counted with the image, not as text beside it
+  if (node.tagName === "figcaption") return "";
   if (String(node.properties?.ariaHidden) === "true") return "";
   const sep = /^(p|li|h[1-6]|div|tr|pre|blockquote|ul|ol)$/.test(node.tagName) ? " " : "";
   return node.children.map((c) => textOf(c, alt)).join("") + sep;
