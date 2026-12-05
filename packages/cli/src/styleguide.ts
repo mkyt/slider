@@ -127,6 +127,17 @@ ${boxes.map((b) => `:::block{style=${b}}\n\`:::block{style=${b}}\` — a ${b} bl
 - See it with \`slider export --steps=all\` or in the slideshow
 :::/steps`);
   }
+  // slide styles: one slide each, in that style
+  for (const sl of Object.keys(theme["slide-styles"])) {
+    add(`::slide{style=${sl}}
+
+# Slide style \`${sl}\`
+
+- \`::slide{style=${sl}}\` — the whole slide in this look
+- Body text, :accent[accent], *emphasis* and \`code\`
+
+A muted line {.caption}`);
+  }
   const tokens = Object.entries(theme.tokens);
   if (tokens.length) {
     const rows = tokens.map(([k, v]) => {

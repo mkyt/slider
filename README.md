@@ -125,6 +125,7 @@ make help                  # other targets
 | slot | `:::right` … `:::/right` (the first heading goes to the title automatically) |
 | line break | a line break (kept as is; `breaks: false` in the frontmatter joins lines) |
 | paragraph / character style | `Paragraph {.lead}` / `:accent[emphasis]` |
+| dark slide, text on a photo | `::slide{style=inverse}`, `::slide{bg=photo.jpg style=on-photo}` (theme `slide-styles`) |
 | speaker notes | `::notes[...]` / `:::notes` … `:::/notes` |
 | step-by-step reveal | `:::steps` + a list, `:::step{at=2 until=4}`, `:::steps{style=dim}` (dim past steps; theme `step-styles`), `[step]` in notes |
 | code line highlight | ` ```ts {2-3\|5\|all} ` (one step per `\|`), ` ```ts {2,4 lines=true start=10} ` |

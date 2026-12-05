@@ -103,6 +103,11 @@ export const ThemeSchema = z
      * revealed at this step. Not-yet-revealed and `until`-hidden elements stay hidden.
      */
     "step-styles": z.record(z.string(), z.object({ past: CssDecls.optional(), current: CssDecls.optional() }).strict()).default({}),
+    /**
+     * Looks of whole slides (design §3.3): `::slide{style=<name>}` → `.sls-<name>` on the slide.
+     * Keys that are token names set the token for the slide; other keys are CSS declarations.
+     */
+    "slide-styles": z.record(z.string(), CssDecls).default({}),
     master: z
       .object({
         background: z.string().optional(),
@@ -117,6 +122,23 @@ export const ThemeSchema = z
   .catchall(z.unknown());
 
 export type Theme = z.infer<typeof ThemeSchema>;
+
+/** Tokens every theme has (defaults in the engine CSS); a deck may override them like theme tokens */
+export const ENGINE_TOKENS = [
+  "font-sans",
+  "font-mono",
+  "color-fg",
+  "color-bg",
+  "color-accent",
+  "color-muted",
+  "size-base",
+  "space-s",
+  "space-m",
+  "space-l",
+  "figure-min-height",
+  "figure-align",
+  "bg-dim",
+];
 export type SlotSpec = z.infer<typeof SlotSpecSchema>;
 export type LayoutSpec = z.infer<typeof LayoutSpecSchema>;
 export type MasterElement = z.infer<typeof MasterElementSchema>;
@@ -199,7 +221,7 @@ interface RawTheme {
   files: string[];
 }
 
-const NAMED_SECTIONS = ["tokens", "paragraph-styles", "char-styles", "box-styles", "step-styles"];
+const NAMED_SECTIONS = ["tokens", "paragraph-styles", "char-styles", "box-styles", "step-styles", "slide-styles"];
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 /**
@@ -542,6 +564,12 @@ export function themeToCss(
   }
   if (theme.master.background) {
     out += `  .slide {\n    background: ${theme.master.background};\n  }\n`;
+  }
+  // after the master background, so a slide style's own `background` wins
+  const tokenNames = new Set([...Object.keys(theme.tokens), ...ENGINE_TOKENS]);
+  for (const [name, d] of Object.entries(theme["slide-styles"])) {
+    const asCss = Object.fromEntries(Object.entries(d).map(([k, v]) => [tokenNames.has(k) ? `--${k}` : k, v]));
+    out += `  .slide.sls-${cssIdent(name)} {\n${decls(asCss)}\n  }\n`;
   }
   for (const [name, layout] of Object.entries(theme.layouts)) {
     if (layout.css) out += `  .slide.layout-${cssIdent(name)} {\n${decls(layout.css)}\n  }\n`;

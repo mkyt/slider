@@ -42,6 +42,12 @@ box-styles:
   card: { background: var(--color-bg), border: "2px solid color-mix(in srgb, var(--color-fg) 15%, transparent)", padding: 0.6em 0.9em, border-radius: 0.4em, box-shadow: "0 0.2em 0.8em rgb(0 0 0 / 0.08)" }
   stamp: { color: var(--color-accent), border: 0.08em solid currentColor, padding: 0.1em 0.5em, font-weight: 700, letter-spacing: 0.08em, border-radius: 0.15em }
   caption: { font-size: 0.6em, color: var(--color-muted) }
+# ::slide{style=inverse}: whole-slide looks. Token names set tokens for the slide, other keys are CSS
+slide-styles:
+  inverse: { color-bg: "#111827", color-fg: "#f9fafb", color-accent: "#93c5fd", color-muted: "#9ca3af" }
+  accent: { color-bg: "#2563eb", color-fg: "#ffffff", color-accent: "#fde68a", color-muted: "#dbeafe" }
+  # with bg=photo.jpg: the photo dimmed, light text
+  on-photo: { bg-dim: "rgb(0 0 0 / 0.5)", color-fg: "#ffffff", color-accent: "#fde68a", color-muted: "#e5e7eb" }
 # :::steps{style=dim} / ::slide{step-style=focus} / frontmatter step-style: dim
 step-styles:
   dim: { past: { opacity: 0.35 } }

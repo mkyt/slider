@@ -66,7 +66,7 @@ Slides are numbered from **1 in source order, hidden slides and slides made by i
 |---|---|
 | `get_guide` | the writing guide: `topic: "workflow"` (how to plan, write and check; layouts; common mistakes) or `"reference"` (the whole language) |
 | `deck_outline` | every slide: number, page, title, layout, steps, the file lines it is written in, problem count; the theme, size and sections |
-| `deck_vocabulary` | the names this deck can use: layouts with their slots and parameters, components, character / paragraph / box / step styles, plugin directives, tokens |
+| `deck_vocabulary` | the names this deck can use: layouts with their slots and parameters, components, character / paragraph / box / step / slide styles, plugin directives, tokens |
 | `read_slide` | one slide's Markdown, its file and lines, and its compile problems |
 | `render_slide` | render one slide in headless Chromium and return the PNG, with its render warnings (overflow, fonts) and the slots fit shrank. `step`: `"final"` (default, every step shown), a step number, or `"all"`; `width` (default 1280) |
 | `list_steps` | what appears, hides, swaps or moves at each step, with source lines and step problems (as `slider steps`) |

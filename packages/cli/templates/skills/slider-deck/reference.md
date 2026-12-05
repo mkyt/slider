@@ -104,7 +104,8 @@ Inside the step
 | `section` / `section="Title"` | start a section here whatever the layout (bare: the slide's title). The following slides get it as `{{section.title}}` |
 | `level=2` | with a section start: a section inside the previous chapter |
 | `toc` | the section's short name in tables of contents |
-| `bg` | background: a token name (`color-accent`) or an image file |
+| `style` | a slide style of the theme: a whole-slide look (`minimal`: `inverse` dark, `accent`, `on-photo` with `bg=photo.jpg`) |
+| `bg` | background: a token name (`color-accent`) or an image file. Text on a photo: add `style=on-photo`, or the token `bg-dim="rgb(0 0 0 / 0.5)"` |
 | `footer` / `footer=false` | show / hide the master elements (page number, footer). Hidden on `title` / `section` by default |
 | `hidden` | leave out of exports (hatched in dev) |
 | `step-style` | the slide's step style (`none` turns the deck's off) |
@@ -264,9 +265,10 @@ Option B
 | character styles | `:accent[text]` | `accent` (accent color, bold), `muted` (gray), `mark` (highlighter) |
 | box styles | `style=callout` on `:::block` / `:::box` | `callout`, `card`, `stamp`, `caption` |
 | step styles | `:::steps{style=dim}`, `step-style: dim` | `dim`, `highlight`, `focus` |
+| slide styles | `::slide{style=inverse}` | `inverse` (dark), `accent` (accent background), `on-photo` (dimmed photo, white text) |
 | tokens | `tokens:` / `::slide{color-accent=…}` | `color-fg`, `color-bg`, `color-accent`, `color-muted`, `font-sans`, `font-mono`, `size-base`, `space-s/m/l` |
 
-A theme with `extends: <base>` has every name of the base plus its own. For other themes, read `theme.yaml` (`paragraph-styles`, `char-styles`, `box-styles`, `step-styles`, `tokens`), or generate `slider styleguide <theme> -o styleguide.md`. Theme components live in the theme's `components/`.
+A theme with `extends: <base>` has every name of the base plus its own. For other themes, read `theme.yaml` (`paragraph-styles`, `char-styles`, `box-styles`, `step-styles`, `slide-styles`, `tokens`), or generate `slider styleguide <theme> -o styleguide.md`. Theme components live in the theme's `components/`.
 
 ## 6. Names from plugins (built-in, on by default)
 

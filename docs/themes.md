@@ -36,7 +36,7 @@ css: ./extra.css
 
 | Section | How it merges with the base |
 |---|---|
-| `tokens`, `paragraph-styles`, `char-styles`, `box-styles`, `step-styles` | by name: a name in this theme replaces the base entry as a whole (`lead` above loses minimal's `font-weight`); other base names stay |
+| `tokens`, `paragraph-styles`, `char-styles`, `box-styles`, `step-styles`, `slide-styles` | by name: a name in this theme replaces the base entry as a whole (`lead` above loses minimal's `font-weight`); other base names stay |
 | `layouts` | by layout, and inside a layout by slot name (a slot spec replaces the base one; the other slots stay). `params` / `css` of a layout replace the base ones |
 | `fonts` | added after the base fonts |
 | `grid`, `master` | by key (`master.elements` replaces the whole list) |
@@ -109,6 +109,12 @@ char-styles:            # .cs-<name>; used by :accent[...]
 
 box-styles:             # .bs-<name>; used by :::block{style=callout} and :::box{style=…}
   callout: { background: "color-mix(in srgb, var(--color-accent) 8%, transparent)", padding: 0.6em 0.9em }
+
+slide-styles:           # .slide.sls-<name>; used by ::slide{style=inverse}
+  # a key that is a token name (the theme's or the engine's: color-bg, bg-dim, …) sets that token
+  # for the slide; other keys are CSS declarations on the slide element
+  inverse: { color-bg: "#111827", color-fg: "#f9fafb", color-accent: "#93c5fd" }
+  on-photo: { bg-dim: "rgb(0 0 0 / 0.5)", color-fg: "#ffffff" }   # with bg=photo.jpg
 
 master:                 # on every slide
   background: var(--color-bg)

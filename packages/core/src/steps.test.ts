@@ -101,6 +101,15 @@ describe("until= and step styles (design §2.6)", () => {
     const d = await compile("# T\n\n:::steps{style=nope}\n- a\n- b\n:::/steps\n");
     expect(d.diagnostics.map((x) => x.code)).toEqual(["unknown-step-style"]);
   });
+  it("::slide{style=} adds sls-<name>; an unknown slide style warns; theme CSS maps tokens", async () => {
+    const d = await compile("::slide{style=inverse}\n\n# T\n\n---\n\n::slide{style=nope}\n\n# U\n");
+    expect(d.slides[0]!.classes).toContain("sls-inverse");
+    expect(d.slides[1]!.classes).toContain("sls-nope");
+    expect(d.diagnostics.map((x) => x.code)).toEqual(["unknown-slide-style"]);
+    expect(d.css).toMatch(/\.slide\.sls-inverse \{[^}]*--color-bg: #111827/);
+    expect(d.css).toMatch(/\.slide\.sls-on-photo \{[^}]*--bg-dim: rgb\(0 0 0 \/ 0\.5\)/);
+    expect(d.vocabulary.slideStyles).toEqual(["inverse", "accent", "on-photo"]);
+  });
   it("a placed box inside a step container inherits until and style", async () => {
     const d = await compile("# T\n\n:::step{at=1 until=2 style=dim}\n![](a.png){x=0 y=0 w=100}\n:::/step\n");
     expect(d.html).toMatch(/class="box box-placed ss-dim"[^>]*data-step="1" data-step-until="2"/);

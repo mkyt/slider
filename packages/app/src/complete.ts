@@ -168,6 +168,7 @@ function directives(data: CompletionData, layout: string): DirectiveInfo[] {
     section: attr("Start a section at this slide (`section` alone: titled by the slide's title; `section=\"Title\"`)."),
     level: attr("Section level: `2` puts the section inside the previous chapter.", ["2", "3"]),
     "step-style": attr("Step style of the theme for this slide's steps (`none` turns the deck's off).", ["none", ...stepStyles]),
+    style: attr("Slide style of the theme (`slide-styles`): a named look for the whole slide, e.g. `inverse` (dark) or `on-photo`.", v?.slideStyles ?? []),
   };
   for (const p of layouts[layout]?.params ?? []) slideAttrs[p] ??= attr(`Parameter of the \`${layout}\` layout.`);
   for (const t of v?.tokens ?? []) slideAttrs[t] ??= attr("Theme token override for this slide.", [], "token");

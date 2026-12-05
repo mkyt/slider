@@ -27,6 +27,7 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
     --space-l: 48px;
     --figure-min-height: 4em;
     --figure-align: left;
+    --bg-dim: transparent;
   }
   html, body {
     margin: 0;
@@ -74,6 +75,9 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
     hanging-punctuation: allow-end;
   }
   .slide.is-current { visibility: visible; }
+  /* bg-dim (language §7.2): a color laid over the slide background, under everything else (text
+     on a photo). Negative-z boxes are under it too */
+  .slide::before { content: ""; position: absolute; inset: 0; background: var(--bg-dim); pointer-events: none; }
 
   /* "all" view: every slide in normal flow, one per page (PDF export) */
   .view-all body { overflow: visible; background: none; }

@@ -226,6 +226,7 @@ Names outside directives have their own namespaces:
 | A1 `{.name}` | paragraph styles | theme (§7.1) | `unknown-paragraph-style` (info); stays a plain class |
 | `style=name` on `box` / `block` | box styles | theme (§7.1) | `unknown-box-style`; `.bs-<name>` still added |
 | `style=name` on `steps` / `step`, `step-style` | step styles | theme (§7.1) | `unknown-step-style` |
+| `::slide{style=name}` | slide styles | theme (§7.1) | `unknown-slide-style`; `.sls-<name>` still added |
 | `::slide{name=value}`, frontmatter `tokens:` | tokens | theme (§7.2) | `unknown-slide-attr` (slide, ignored) / `unknown-token` (deck, info) |
 | `{{path}}` | deck context, component parameters | engine, deck (§9) | empty + `template-missing` |
 | frontmatter `<plugin>:` | plugin options | plugin (§8) | `plugin-options`; defaults |
@@ -273,6 +274,7 @@ Names outside directives have their own namespaces:
 | `layout` | a layout name (§6) | default `content` |
 | `#id` | ident | the slide's id: `{{slide.id}}`, the section id, a target for insert rules and the go-to box |
 | `.class` | | classes on the slide element |
+| `style` | slide style names (§7.1) | a named look for the whole slide: `inverse` (dark), `accent`, `on-photo` (with `bg=` a photo) in `minimal` |
 | `bg` | a token name, an image file, or a CSS background | the slide background (an image covers the slide) |
 | `footer` | flag | show or hide the master elements. Default: hidden on `title` / `section`, shown elsewhere |
 | `hidden` | flag | leave the slide out of the output (dev shows it hatched). Page numbers skip it |
@@ -479,12 +481,13 @@ A theme is a `theme.yaml` (+ CSS); its format is in [themes.md](themes.md). This
 | character styles | `char-styles` | `.cs-<n>` | `:n[text]` | warning; class added |
 | box styles | `box-styles` | `.bs-<n>` | `style=n` on `box` / `block` / image shorthand | warning; class added |
 | step styles | `step-styles` | `.ss-<n>` | `style=n` on `steps` / `step`, `step-style` | warning |
+| slide styles | `slide-styles` | `.sls-<n>` on the slide | `::slide{style=n}` | warning; class added |
 
-A step style sets the look of the step states `past` and `current` (§10.1). The built-in theme `minimal` defines `title` `subtitle` `body` `lead` `caption` … (paragraph), `accent` `muted` `mark` (character), `dim` `highlight` `focus` (step); `slider styleguide <theme>` shows every name of a theme.
+A step style sets the look of the step states `past` and `current` (§10.1). A slide style is a set of token values (and CSS) for one slide: `::slide{style=inverse}` is the same as writing its colors as slide tokens one by one. The built-in theme `minimal` defines `title` `subtitle` `body` `lead` `caption` … (paragraph), `accent` `muted` `mark` (character), `dim` `highlight` `focus` (step), `inverse` `accent` `on-photo` (slide); `slider styleguide <theme>` shows every name of a theme.
 
 ### 7.2 Tokens
 
-Tokens are named values (`color-accent`, `size-base`, `space-m`, `font-sans`), emitted as CSS custom properties (`--color-accent`). The engine defines `figure-min-height` (`4em`, §5.9) in every theme. A deck overrides a token deck-wide with frontmatter `tokens:` and per slide with `::slide{color-accent="#e11d48"}`. Only names the theme defines can be overridden.
+Tokens are named values (`color-accent`, `size-base`, `space-m`, `font-sans`), emitted as CSS custom properties (`--color-accent`). The engine defines these in every theme: `figure-min-height` (`4em`, §5.9), `figure-align` (`left`, §5.9) and `bg-dim` (`transparent`): a color laid over the slide background and under the content, to dim a photo (`::slide{bg=city.jpg bg-dim="rgb(0 0 0 / 0.5)"}`; minimal's `on-photo` slide style sets it). A deck overrides a token deck-wide with frontmatter `tokens:` and per slide with `::slide{color-accent="#e11d48"}`. Only names the theme defines can be overridden.
 
 Cascade, low to high: engine defaults → theme tokens → theme styles → theme master and layouts → deck → slide → element. It is implemented with CSS layers (`@layer engine, plugin, theme, deck, slide`).
 
@@ -760,6 +763,7 @@ Severity: **E** error, **W** warning, **I** info. Origin: **C** compile (`slider
 | `unknown-char-style` | W / I | C | a text directive nothing defines (W); a class on a character style that is not one (I) | 4.2 |
 | `unknown-box-style` | W | C | an undefined box style | 7.1 |
 | `unknown-step-style` | W | C | an undefined step style | 7.1 |
+| `unknown-slide-style` | W | C | an undefined slide style (`::slide{style=}`) | 7.1 |
 | `unknown-token` | I | C | a deck token the theme does not define | 7.2 |
 | `font-not-loaded` | W (E in `doctor`) | R | a font failed to load | — |
 | `font-not-bundled` | W | R | text uses a font that is neither bundled nor declared | — |

@@ -23,6 +23,7 @@ import {
   MASTERLESS_LAYOUTS,
   loadTheme,
   resolveThemeDir,
+  ENGINE_TOKENS,
   themeToCss,
   tokensToCss,
   parseRange,
@@ -72,7 +73,7 @@ export interface CompileOptions {
   sourceLines?: boolean;
 }
 
-const SLIDE_ATTRS = new Set(["layout", "id", "class", "bg", "footer", "hidden", "toc", "section", "level", "step-style"]);
+const SLIDE_ATTRS = new Set(["layout", "id", "class", "style", "bg", "footer", "hidden", "toc", "section", "level", "step-style"]);
 
 export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   const file = path.resolve(opts.file);
@@ -385,6 +386,11 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     const classes = ["slide", `layout-${d.layout}`];
     if (d.attrs.class) classes.push(...d.attrs.class.split(/\s+/).filter(Boolean));
     if (isTrue(d.attrs.hidden)) classes.push("is-hidden");
+    // slide style (design §3.3): a named look for the whole slide (dark, on a photo)
+    for (const sl of (d.attrs.style ?? "").split(/\s+/).filter(Boolean)) {
+      if (!theme?.["slide-styles"][sl]) diagnostics.push({ severity: "warning", code: "unknown-slide-style", message: `theme has no slide style "${sl}"`, slide: index, source: d.source });
+      classes.push(`sls-${sl}`);
+    }
     // step style (design §2.6): the slide's, else the deck's
     const stepStyle = d.attrs["step-style"] ?? (typeof meta["step-style"] === "string" ? meta["step-style"] : undefined);
     for (const st of (stepStyle ?? "").split(/\s+/).filter(Boolean)) {
@@ -621,6 +627,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
       paragraphStyles: Object.keys(theme?.["paragraph-styles"] ?? {}),
       boxStyles: Object.keys(theme?.["box-styles"] ?? {}),
       stepStyles: Object.keys(theme?.["step-styles"] ?? {}),
+      slideStyles: Object.keys(theme?.["slide-styles"] ?? {}),
       tokens: [...knownTokens].sort(),
     },
     files: [...files].filter((f) => !f.split(path.sep).includes("node_modules")).sort(),
@@ -792,20 +799,6 @@ function frontmatterKeyLine(fm: string | undefined, key: string): number | undef
 /** YAML frontmatter at the very start (same rule as remark-frontmatter). */
 const FRONTMATTER_RE = /^---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/;
 
-const ENGINE_TOKENS = [
-  "font-sans",
-  "font-mono",
-  "color-fg",
-  "color-bg",
-  "color-accent",
-  "color-muted",
-  "size-base",
-  "space-s",
-  "space-m",
-  "space-l",
-  "figure-min-height",
-  "figure-align",
-];
 
 /** Engine fallback geometry. Theme slot specs are merged on top. */
 const DEFAULT_SLOT_SPECS: Record<string, Record<string, SlotSpec>> = {

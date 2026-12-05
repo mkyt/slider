@@ -424,6 +424,7 @@ export class SliderMcp {
             paragraphStyles: v.paragraphStyles,
             boxStyles: v.boxStyles,
             stepStyles: v.stepStyles,
+            slideStyles: v.slideStyles,
             directives: v.directives,
             tokens: v.tokens,
           });

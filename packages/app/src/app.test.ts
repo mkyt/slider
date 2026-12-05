@@ -37,6 +37,7 @@ const vocabulary: Vocabulary = {
   paragraphStyles: ["lead", "small"],
   boxStyles: ["card", "callout"],
   stepStyles: ["dim"],
+  slideStyles: ["inverse"],
   tokens: ["color-accent"],
 };
 
