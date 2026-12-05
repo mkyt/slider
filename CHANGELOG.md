@@ -21,6 +21,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Added
 
+- **Centering figures**: `![](f.svg){align=center}` (`left` / `center` / `right`, also with `w`), `align=` on a `:::block` (the block itself and its figures) and on flow containers (now also their figures), and the token `figure-align` for a slide (`::slide{figure-align=center}`), the deck (`tokens:`) or a theme
 - **Subscript `~x~` and superscript `^x^`** (as in Pandoc): `H~2~O`, `10^-3^ S/cm`, `Author^1,2^`. No spaces inside; a lone `~` or `^` stays text
 - **`unicode-range` for font files in a theme** (`fonts: - { family, src, style, unicode-range }`): the face is used only for those characters, so a theme can add italics (or other glyphs) to a family that lacks them
 - **`slider mcp`: an MCP server for AI agents** (stdio). Tools: `deck_outline` (every slide with its title, layout, steps and file lines), `read_slide` (one slide's Markdown, lines and problems), `render_slide` (a PNG of a slide or of each step, with its overflow and font warnings), `list_steps`, `check_deck` (`slider doctor`), `deck_vocabulary` (the layouts, slots, styles, components and directives the deck can use) and `get_guide` (the AI writing skill, also as resources). The server changes no files: agents edit the deck with their own tools. Paths stay inside `--root`. Setup for Claude Code, Claude Desktop, Cursor and Codex in [docs/mcp.md](docs/mcp.md)

@@ -26,6 +26,7 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
     --space-m: 24px;
     --space-l: 48px;
     --figure-min-height: 4em;
+    --figure-align: left;
   }
   html, body {
     margin: 0;
@@ -176,6 +177,30 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
     align-self: flex-start;
   }
   .slot-inner .figure-measure { flex: none !important; min-height: 0 !important; }
+
+  /* where figures sit across (language §5.9): the token --figure-align (deck, slide), a flow
+     container's align, or align= on the figure / in-flow box. Style queries read the inherited
+     token at the figure's parent */
+  .flow[data-align="center"] { --figure-align: center; }
+  .flow[data-align="right"] { --figure-align: right; }
+  .flow[data-align="left"] { --figure-align: left; }
+  p[data-figure][align="center"], .box:not(.box-placed)[data-align="center"] { --figure-align: center; }
+  p[data-figure][align="right"], .box:not(.box-placed)[data-align="right"] { --figure-align: right; }
+  p[data-figure][align="left"], .box:not(.box-placed)[data-align="left"] { --figure-align: left; }
+  .box:not(.box-placed, .box-wrap)[data-align="center"] { margin-inline: auto; }
+  .box:not(.box-placed, .box-wrap)[data-align="right"] { margin-inline: auto 0; }
+  .box:not(.box-placed, .box-wrap)[data-align="left"] { margin-inline: 0 auto; }
+  p[data-figure][align] { text-align: var(--figure-align); }
+  @container style(--figure-align: center) {
+    :where(p[data-figure]) { text-align: center; }
+    :where(p[data-figure] > img) { align-self: center; object-position: center top; }
+    .box[data-media][data-w]:not(.box-placed, .box-wrap, [data-align]) { margin-inline: auto; }
+  }
+  @container style(--figure-align: right) {
+    :where(p[data-figure]) { text-align: right; }
+    :where(p[data-figure] > img) { align-self: flex-end; object-position: right top; }
+    .box[data-media][data-w]:not(.box-placed, .box-wrap, [data-align]) { margin-inline: auto 0; }
+  }
 
   .master { position: absolute; inset: 0; pointer-events: none; }
 

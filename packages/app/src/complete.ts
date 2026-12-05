@@ -69,6 +69,10 @@ function sizeAttrs(boxStyles: string[], shrink: boolean): Record<string, AttrInf
       undefined,
       shrink ? { shrink: "shrink the text to fit the fixed height `h`", ...fitDocs } : fitDocs,
     ),
+    align: attr(
+      "In the flow: `left`, `center` or `right` — where a block narrower than the slot, or a figure, sits across (not for placed boxes).",
+      ["left", "center", "right"],
+    ),
     style: attr("A box style of the theme (`box-styles` in theme.yaml → `.bs-<name>`).", boxStyles),
     ...ID_CLASS,
   };
@@ -114,6 +118,8 @@ function boxConflicts(used: Set<string>): Set<string> {
   if (!used.has("wrap") && !used.has("reserve")) add("target", "gap");
   if (used.has("col") || used.has("row")) add("frame");
   if (used.has("frame")) add("col", "row");
+  if (["x", "y", "anchor", "frame", "col", "row", "reserve", "wrap"].some((k) => used.has(k))) add("align");
+  if (used.has("align")) add("x", "y", "anchor", "frame", "col", "row", "reserve", "wrap", "z");
   return out;
 }
 

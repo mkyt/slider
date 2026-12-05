@@ -122,3 +122,24 @@ describe("figures in the flow (design §2.4)", () => {
     expect(d.css).toContain("--figure-min-height");
   });
 });
+
+describe("figure alignment (language §5.9)", () => {
+  it("keeps align= on a figure paragraph, puts it on in-flow boxes and blocks, warns on placed ones", async () => {
+    const path = await import("node:path");
+    const { compileDeck } = await import("./compile.js");
+    const root = path.resolve(import.meta.dirname, "../../..");
+    const d = await compileDeck({
+      file: path.join(root, "examples/test.md"),
+      source: "# T\n\n![](a.png){align=center}\n\n![](b.png){w=50% align=right}\n\n:::block{align=center w=40%}\nx\n:::/block\n\n![](c.png){x=10 y=10 align=center}\n\n![](d.png){w=10 align=middle}\n",
+      builtinThemes: { minimal: path.join(root, "themes/minimal") },
+    });
+    const html = d.html;
+    expect(html).toContain('<p align="center" data-figure=""><img src="/@deck/a.png"');
+    expect(html).toMatch(/<div class="box" data-media="" data-w="" data-align="right" style="width:50%">/);
+    expect(html).toMatch(/<div class="box block" data-w="" data-align="center"/);
+    const msgs = d.diagnostics.filter((x) => x.code === "box").map((x) => x.message);
+    expect(msgs.some((m) => m.includes("`align` only applies in the flow"))).toBe(true);
+    expect(msgs.some((m) => m.includes('align="middle"'))).toBe(true);
+    expect(d.css).toContain("--figure-align: left");
+  });
+});

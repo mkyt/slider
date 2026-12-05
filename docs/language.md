@@ -305,6 +305,7 @@ Any other attribute gives `unknown-slide-attr` and is ignored.
 | `style` | a box style (§7.1) |
 | `w` / `h` | logical px or `%` |
 | `fit` | `contain` / `cover` / `fill` for a block holding one image (a media block) |
+| `align` | `left` / `center` / `right`: where a block narrower than its place sits, and where the figures inside it sit (§5.9) |
 | `#id` / `.class` | |
 
 Placement attributes and other box-only attributes on a block give `block` and are ignored.
@@ -321,7 +322,7 @@ Placement attributes and other box-only attributes on a block give `block` and a
 |---|---|---|
 | `gap` | `s` / `m` / `l` (tokens `--space-s/m/l`) or logical px | `m` (also the row gap of `grid`) |
 | `valign` | `top` / `center` / `bottom`: cell content in the row | top (cells stretch to the row height) |
-| `align` | `left` / `center` / `right`: text and inline images | left |
+| `align` | `left` / `center` / `right`: text, inline images and figures (§5.9) | left |
 | `steps` / `steps=n` | reveal the cells one by one, starting at n (§10.1) | |
 | `at=n` (swap) | the step of the second layer (§10.1) | the next step |
 
@@ -345,6 +346,7 @@ Placement attributes and other box-only attributes on a block give `block` and a
 | `fit` | `shrink` / `contain` / `cover` / `fill` | `shrink`: fit the text into a fixed `h`. Others: a single image in a fixed `h` (`object-fit`, default `contain`) |
 | `style` | name | a box style (§7.1) |
 | `overlap=allow` | | no `box-overlap` warning |
+| `align` | `left` / `center` / `right` | in the flow only (an image shorthand with `w`): where the box sits across (§5.9). On a placed box it gives `box` |
 | `reserve` | `left` / `right` / `top` / `bottom` | shrink that side of every slot the box overlaps (or `target`), keeping `gap` |
 | `wrap` | `left` / `right` | text in the target slot flows around the box; `y` (px) is from the top of the slot, `x` is ignored |
 | `gap` | `s` / `m` / `l` / px | the space kept by `reserve` / `wrap` (default `m`) |
@@ -417,6 +419,16 @@ A paragraph that is one image (with or without an in-flow `w` from the image sho
 - A figure may sit directly in a slot, in an in-flow `:::block` or box, or in a cell of `cols` / `grid` / `swap` (at any depth of those). An image inside a list item or a table keeps its size
 - Not in a slot that holds a `wrap` box (the text flows around floats there): figures keep their size
 - A placed box (`x` / `y` …) and a box with `h` keep their size; use them for an image that must not change
+
+Where a figure sits across, the first that applies:
+
+| Written | Scope |
+|---|---|
+| `![](f.svg){align=center}` (`left` / `center` / `right`; also with `w`) | that figure |
+| `align=` on a `:::block` or a flow container | the figures inside |
+| token `figure-align` (`left` default, `center`, `right`): `::slide{figure-align=center}`, frontmatter `tokens:`, or the theme | the slide / the deck |
+
+Text is not affected (use a paragraph style for centered text).
 
 ---
 

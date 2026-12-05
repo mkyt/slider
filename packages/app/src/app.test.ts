@@ -111,7 +111,7 @@ describe("completion", () => {
     expect(wrap).not.toContain("x");
     expect(wrap).not.toContain("reserve");
     expect(complete(":::box{col=8..12 |")).not.toContain("frame");
-    expect(complete(":::block{|")).toEqual(["w", "h", "fit", "style", "id", "class"]);
+    expect(complete(":::block{|")).toEqual(["w", "h", "fit", "align", "style", "id", "class"]);
     expect(complete(":::steps{style=|")).toEqual(["dim"]);
     expect(complete(":::cols{|")).toEqual(expect.arrayContaining(["ratio", "gap", "valign", "align", "steps"]));
     const pos = 7;

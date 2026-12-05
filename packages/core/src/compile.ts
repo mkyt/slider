@@ -805,6 +805,7 @@ const ENGINE_TOKENS = [
   "space-m",
   "space-l",
   "figure-min-height",
+  "figure-align",
 ];
 
 /** Engine fallback geometry. Theme slot specs are merged on top. */

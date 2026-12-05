@@ -53,6 +53,8 @@ export interface BoxSpec {
   /** slot name (reserve / wrap target) */
   target?: string;
   allowOverlap: boolean;
+  /** in-flow box / block: its horizontal place in the flow (and of the figures inside) */
+  align?: "left" | "center" | "right";
   style?: string;
   id?: string;
   classes: string[];
@@ -64,10 +66,12 @@ export type { Anchor } from "./anchor.js";
 export { parseAnchor } from "./anchor.js";
 
 const PLACEMENT = ["x", "y", "anchor", "frame", "col", "row", "reserve", "wrap"];
-const KNOWN = new Set([...PLACEMENT, "w", "h", "z", "fit", "gap", "shape", "target", "overlap", "style", "id", "class"]);
+const KNOWN = new Set([...PLACEMENT, "w", "h", "z", "fit", "gap", "shape", "target", "overlap", "align", "style", "id", "class"]);
 
-/** Box attributes that mean nothing on a plain paragraph (`style` / `id` / `class` do). */
-export const BOX_ONLY_ATTRS = new Set([...KNOWN].filter((k) => k !== "style" && k !== "id" && k !== "class"));
+/** Attributes that also mean something on a plain paragraph (`align` on a figure, language §5.9). */
+const PARAGRAPH_ATTRS = new Set(["style", "id", "class", "align"]);
+/** Box attributes that mean nothing on a plain paragraph. */
+export const BOX_ONLY_ATTRS = new Set([...KNOWN].filter((k) => !PARAGRAPH_ATTRS.has(k)));
 const SPACE_NAMES: Record<string, string> = { s: "var(--space-s)", m: "var(--space-m)", l: "var(--space-l)" };
 
 /**
@@ -79,7 +83,7 @@ export function imageBox(n: RootContent): (ContainerDirective & RootContent) | u
   if (n.type !== "paragraph") return undefined;
   const data = n.data as { blockAttrs?: { id?: string; classes: string[]; attrs: Record<string, string> }; sliderStep?: number } | undefined;
   const ba = data?.blockAttrs;
-  if (!ba || !Object.keys(ba.attrs).some((k) => KNOWN.has(k) && k !== "id" && k !== "class")) return undefined;
+  if (!ba || !Object.keys(ba.attrs).some((k) => KNOWN.has(k) && !PARAGRAPH_ATTRS.has(k))) return undefined;
   const inl = n.children.filter((c) => !(c.type === "text" && !c.value.trim()));
   if (inl.length !== 1 || (inl[0]!.type !== "image" && inl[0]!.type !== "imageReference")) return undefined;
   const attributes: Record<string, string> = { ...ba.attrs };
@@ -103,7 +107,7 @@ export function hasPlacement(attrs: Record<string, string | null | undefined> | 
 }
 
 /** Attributes a `:::block` (in-flow container) takes; the other box attributes only mean something for a placed box. */
-export const BLOCK_ATTRS = new Set(["w", "h", "fit", "style", "id", "class"]);
+export const BLOCK_ATTRS = new Set(["w", "h", "fit", "align", "style", "id", "class"]);
 
 export function isBox(n: RootContent): boolean {
   return n.type === "containerDirective" && n.name === "box";
@@ -237,6 +241,12 @@ export function parseBox(attrs: Record<string, string | null | undefined> | null
     if (a.overlap === "allow") spec.allowOverlap = true;
     else if (a.overlap !== "warn") warn(`box: overlap="${a.overlap}" must be allow or warn`);
   }
+  if ("align" in a) {
+    const al = a.align!.trim();
+    if (placed) warn("box: `align` only applies in the flow (a placed box is positioned with x / anchor)");
+    else if (al === "left" || al === "center" || al === "right") spec.align = al;
+    else warn(`box: align="${al}" must be left, center or right`);
+  }
   if (a.style) spec.style = a.style;
   if (a.id) spec.id = a.id;
   if (a.class) spec.classes.push(...a.class.split(/\s+/).filter(Boolean));
@@ -328,6 +338,7 @@ export function boxProperties(spec: BoxSpec, o: { area?: GridArea; index?: numbe
   if (spec.h) props.dataH = "";
   if (spec.shrink) props.dataFit = "shrink";
   if (spec.allowOverlap) props.dataOverlap = "allow";
+  if (spec.align) props.dataAlign = spec.align;
   if (o.index !== undefined) props.dataBox = String(o.index);
   if (o.step) {
     const { className, ...rest } = o.step;
