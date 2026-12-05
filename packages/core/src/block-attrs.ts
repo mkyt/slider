@@ -98,6 +98,13 @@ function strayAttrsReason(node: Paragraph | Heading): string | undefined {
     }
     return `"${m[0]}" was not read as attributes: a paragraph takes one attribute block, at its end; write all the attributes in that one block`;
   }
+  // `3.2× {.kpi}` ⏎ `label {.caption}`: consecutive lines are one paragraph (breaks keep the line
+  // break), so the block at the end of an inner line is text
+  for (const k of kids) {
+    if (k.type !== "text") continue;
+    const m = /[ \t](\{(?:[.#][\w-]|[\w-]+=)[^{}\n]*\})[ \t]*\n/.exec(k.value);
+    if (m) return `"${m[1]}" was not read as attributes: consecutive lines are one paragraph and only its end takes a "{...}"; put a blank line after this line to make it a paragraph of its own`;
+  }
   return undefined;
 }
 

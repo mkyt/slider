@@ -699,7 +699,7 @@ Severity: **E** error, **W** warning, **I** info. Origin: **C** compile (`slider
 | `directive-kind` | W | C | an engine, slot or plugin name written as another kind | 4.1 |
 | `directive-position` | W | C | a slot or `notes` inside another container | 4.1 |
 | `unknown-directive` | W | C | a directive name nothing defines | 4.1 |
-| `block-attrs` | W | C | a trailing `{…}` that was not read as attributes | 2.4 |
+| `block-attrs` | W | C | a `{…}` that was not read as attributes (not at the end of the paragraph: after an image or link inside it, or at the end of an inner line) | 2.4 |
 | `template-attr` | W | C | `{{…}}` in an attribute value or URL (not replaced) | 2.5 |
 | `template-block` | W | C | `{{#each}}` / `{{#if}}` in the deck text | 2.5 |
 | `template-missing` | W | C | an undefined `{{name}}` | 2.5 |

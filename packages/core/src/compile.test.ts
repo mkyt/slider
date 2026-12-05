@@ -535,3 +535,11 @@ describe("footnotes (design §2.5)", () => {
     expect(d.diagnostics.map((x) => x.code).sort()).toEqual(["duplicate-footnote", "undefined-footnote", "unused-definition"]);
   });
 });
+
+describe("attribute blocks inside a paragraph", () => {
+  it("warns when a line inside a paragraph ends with an attribute block", async () => {
+    const d = await compile("# T\n\n3.2× {.lead}\nfaster {.caption}\n\nSet {x} here\nand {y=1 more\n");
+    expect(d.diagnostics.map((x) => x.code)).toEqual(["block-attrs"]);
+    expect(d.diagnostics[0]!.message).toContain('"{.lead}" was not read');
+  });
+});

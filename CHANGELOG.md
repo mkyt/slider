@@ -69,6 +69,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Fixed
 
+- An attribute block at the end of an inner line of a paragraph (`3.2× {.kpi}` ⏎ `label {.caption}`) was shown as text without a warning; it now gives `block-attrs` (put a blank line after the line)
 - `::slide{…}` after an HTML comment at the start of a slide (`<!-- note -->` then `::slide{layout=title}`) was ignored with `slide-directive-position`, and the slide fell back to `content`. Comments before `::slide` no longer count
 - The image shorthand inside a `:::block` (`![](icon.svg){w=96}` in a card) gave a `block-attrs` warning and the size was ignored; it now works as at the top level (sized in the flow, or placed relative to the block)
 - A class on a character style (`:accent[x]{.kpi}`) was silently kept: it is now another character style when the theme has one (`:accent[x]{.mark}` → both), otherwise a plain class with an info `unknown-char-style`
