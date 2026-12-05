@@ -267,7 +267,7 @@ For other themes, read `theme.yaml` (`paragraph-styles`, `char-styles`, `box-sty
 
 ## 6. Names from plugins (built-in, on by default)
 
-**math**: `$x^2$`, `$$ … $$` (KaTeX). Macros in the frontmatter's `math.macros`.
+**math**: `$x^2$`, `$$ … $$` (KaTeX; a paragraph of only `$$…$$` on one line is display math too). Macros in the frontmatter's `math.macros`.
 
 **highlight**: ` ```ts ` etc. (Shiki; unknown languages uncolored). Long lines wrap (`code-wrap`): keep them to about 60 characters.
 

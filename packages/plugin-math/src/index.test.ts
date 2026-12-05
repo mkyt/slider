@@ -16,6 +16,13 @@ describe("plugin-math", () => {
     expect(body).toContain('<div class="math-display"><span class="katex-display">');
     expect(d.diagnostics.find((x) => x.code === "math")?.source?.line).toBe(3);
   });
+  it("treats a paragraph of only $$…$$ as display math", async () => {
+    const d = await compile("# T\n\n$$\\sum_i x_i$$\n\ntext $$y$$ here\n\n$z$\n\n- $$w$$\n");
+    const body = d.slides[0]!.slots[1]!.html;
+    expect(body.match(/class="math-display"/g)?.length).toBe(2);
+    expect(body).toMatch(/text <span class="katex">/);
+    expect(body).toMatch(/<p><span class="katex">/);
+  });
   it("uses frontmatter macros and shares \\gdef across slides", async () => {
     const d = await compile('---\nmath:\n  macros: { "\\\\R": "\\\\mathbb{R}" }\n---\n\n$\\R \\gdef\\Z{\\mathbb{Z}}$\n\n---\n\n$\\Z$\n');
     expect(d.diagnostics.filter((x) => x.code === "math")).toEqual([]);

@@ -481,7 +481,7 @@ Two plugins owning the same node type or directive name, or a plugin using a res
 
 ### 8.2 Built-in plugins
 
-**math** — `$…$` inline and `$$…$$` display math, rendered with KaTeX at build time. Options: `math: { macros: { "\\R": "\\mathbb{R}" } }`; `\gdef` is shared within the deck. TeX errors give `math`.
+**math** — `$…$` inline and `$$…$$` display math, rendered with KaTeX at build time. A paragraph that is only `$$…$$` (on one line) is display math too; `$$…$$` with other text in the paragraph stays inline. Options: `math: { macros: { "\\R": "\\mathbb{R}" } }`; `\gdef` is shared within the deck. TeX errors give `math`.
 
 **highlight** — code blocks highlighted with Shiki at build time; draws the code block attributes of §5.7. Unknown languages are plain (`highlight-lang`, info). Theme section `highlight: { tokens: { keyword: … } }`. Lines that wrap give `code-wrap` (render).
 

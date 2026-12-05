@@ -8,6 +8,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Changed
 
+- **A paragraph of only `$$…$$` on one line is display math** (centered, full size), as on GitHub and in Marp. It used to render as small inline math without a warning
 - **`slider init` Makefile: `make dev` opens the GUI editor, `make show` the slideshow.** Before, `make dev` was the slideshow and `make edit` the editor; `edit` is gone. Existing deck projects keep their Makefile
 - **Line breaks inside a paragraph are kept** (`breaks: true` is the default): each line of a paragraph is a line on the slide, as in Marp. Before, lines were joined as in CommonMark, which in Japanese left a visible space at every line end. `breaks: false` in the frontmatter restores the old behavior
 - **`:::box` is only for placing.** A `:::box` without placement attributes (`x y anchor frame col row reserve wrap`) now gives a `box-in-flow` warning (was an info) and is rendered as a `:::block`; write `:::block` for a container in the flow
