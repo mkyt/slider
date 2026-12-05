@@ -55,6 +55,8 @@ export const FontSchema = z.union([
     src: z.string(),
     weight: z.union([z.number(), z.string()]).optional(),
     style: z.string().optional(),
+    /** CSS `unicode-range`: the face is used only for these characters (e.g. Latin italics added to a CJK family) */
+    "unicode-range": z.string().regex(/^\s*[Uu]\+[0-9A-Fa-f?]{1,6}(-[0-9A-Fa-f]{1,6})?(\s*,\s*[Uu]\+[0-9A-Fa-f?]{1,6}(-[0-9A-Fa-f]{1,6})?)*\s*$/, "a list of U+XXXX or U+XXXX-YYYY").optional(),
   }).strict(),
   /** A stylesheet containing @font-face rules (e.g. a fontsource package). Relative urls are served as assets. */
   z.object({ css: z.string() }).strict(),
@@ -399,6 +401,7 @@ export function themeToCss(
         `@font-face {\n  font-family: ${JSON.stringify(font.family)};\n  src: url(${JSON.stringify(url)})${fontFormat(file)};\n` +
           (font.weight !== undefined ? `  font-weight: ${font.weight};\n` : "") +
           (font.style ? `  font-style: ${font.style};\n` : "") +
+          (font["unicode-range"] ? `  unicode-range: ${font["unicode-range"]};\n` : "") +
           `  font-display: block;\n}\n`,
       );
     }

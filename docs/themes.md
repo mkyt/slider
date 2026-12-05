@@ -51,6 +51,8 @@ fonts:
   # or font files directly
   - { family: "My Sans", src: ./fonts/MySans-Regular.woff2, weight: 400 }
   - { family: "My Sans", src: ./fonts/MySans-Bold.woff2, weight: 700 }
+  # `style` and `unicode-range` as in @font-face; a face can be added to another family for some characters
+  - { family: "My Sans", src: ./fonts/Latin-Italic.woff2, style: italic, unicode-range: "U+0000-00FF" }
   # or a font installed on the machine, by family name (not bundled; see Fonts below)
   - { system: "Hiragino Sans" }
 
@@ -302,7 +304,7 @@ Notes:
   ```
 
   Nothing is bundled and the OS picks the weights. On a machine without the font, the preview, `slider doctor` and export report `font-system-missing`. Exports then depend on the machine: PDF and PNG keep what was drawn, but a `slider build` page needs the font on the viewer's machine, and `font-glyph-missing` cannot check installed fonts
-- Bundle bold / italic weights (`font-synthesis: none`)
+- Bundle bold / italic weights (`font-synthesis: none`). Japanese fonts have no italics: minimal adds Source Sans 3 Italic (the design its Latin letters come from) to the `Noto Sans JP Variable` family with a `unicode-range` for Latin and Greek, so `*emphasis*` is slanted in Latin text and stays upright in Japanese
 - For Japanese (and other CJK) text, list a bundled CJK font after the Latin font (see `font-mono` above)
 
 ## Plugin sections

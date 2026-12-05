@@ -398,4 +398,18 @@ describe("installed fonts", () => {
     expect(d.css).not.toContain("@font-face");
     expect(renderPage(d, { rendererUrl: "/r.js" })).toContain('"systemFonts":["Hiragino Sans"]');
   });
+  it("minimal has Latin italics in its Japanese family (unicode-range)", async () => {
+    const d = await compileDeck({ file: path.join(root, "examples/x.md"), source: "# T\n", builtinThemes });
+    expect(d.css).toMatch(/font-family: "Noto Sans JP Variable";[^}]*source-sans-3-latin-wght-italic[^}]*font-style: italic;\n  unicode-range: U\+0000-00FF,/);
+  });
+  it("rejects a malformed unicode-range", async () => {
+    const { mkdtempSync, writeFileSync, mkdirSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(path.join(tmpdir(), "slider-urange-"));
+    mkdirSync(path.join(dir, "themes", "s"), { recursive: true });
+    writeFileSync(path.join(dir, "themes", "s", "theme.yaml"), 'name: s\nfonts:\n  - { family: X, src: ./x.woff2, unicode-range: "0041; }" }\n');
+    const d = await compileDeck({ file: path.join(dir, "deck.md"), source: "---\ntheme: s\n---\n\n# T\n", builtinThemes });
+    expect(d.diagnostics.some((x) => x.code === "theme-schema")).toBe(true);
+    expect(d.css).not.toContain("0041; }");
+  });
 });
