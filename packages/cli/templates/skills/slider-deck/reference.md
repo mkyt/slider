@@ -23,7 +23,7 @@ A deck is GFM Markdown + YAML frontmatter + three additions:
 | 5 | plugins | `diagram`, … | as declared |
 | 6 | — | anything else: unknown, rendered as a plain block (`unknown-directive`) | |
 
-For text directives (`:name[…]`): component → plugin → **character style of the theme** → unknown (`unknown-char-style`).
+For text directives (`:name[…]`): component → plugin → **character style of the theme** → unknown (`unknown-char-style`). A class on a character style is another character style (`:accent[x]{.mark}`) or a plain class (info).
 
 - Written as the wrong kind (`::title[x]`, `:::slide`, `::box`), a reserved name is not that directive: `directive-kind` gives the right form
 - Slots, `notes` and `::slide` work only at the **top level** of a slide, not inside another container (`directive-position`)
@@ -89,7 +89,7 @@ Inside the step
 
 ## 3. Engine vocabulary
 
-### `::slide{…}` (first block of the slide)
+### `::slide{…}` (first block of the slide; HTML comments before it are fine)
 
 ```markdown
 ::slide{layout=two-col ratio=2:1 #results toc="Results" bg=color-bg footer=false hidden}

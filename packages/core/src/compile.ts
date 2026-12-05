@@ -203,7 +203,9 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   const makeDraft = (nodes: RootContent[], extraAttrs?: Record<string, string>): Draft => {
     const rest = [...nodes];
     let attrs: Record<string, string> = { ...extraAttrs };
-    const first = rest[0];
+    // HTML comments before `::slide` (a note heading the slide) do not count as its first element
+    const firstAt = rest.findIndex((n) => !isHtmlComment(n));
+    const first = rest[firstAt];
     if (first?.type === "leafDirective" && first.name === "slide") {
       attrs = { ...attrs, ...Object.fromEntries(Object.entries(first.attributes ?? {}).map(([k, v]) => [k, v ?? ""])) };
       // `section="…"` takes frontmatter values (design §4.1); other slide attributes are used as written
@@ -216,7 +218,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
           source: pos(file, first),
         });
       }
-      rest.shift();
+      rest.splice(firstAt, 1);
     }
     for (const n of rest) {
       if (n.type === "leafDirective" && n.name === "slide") {
@@ -235,7 +237,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
       const v = attrs[p] ?? themeLayout?.params?.[p]?.default;
       if (v !== undefined) params[p] = v;
     }
-    return { nodes: rest.filter((n) => !(n.type === "leafDirective" && n.name === "slide")), attrs, layout, params, title: slideTitle(rest, layout), source: pos(file, first) };
+    return { nodes: rest.filter((n) => !(n.type === "leafDirective" && n.name === "slide")), attrs, layout, params, title: slideTitle(rest, layout), source: pos(file, first ?? rest[0]) };
   };
   const base = nonEmpty.map((c) => ({ ...makeDraft(c.nodes), span: spanOf(c) }));
 
@@ -690,11 +692,15 @@ function assignSlots(nodes: RootContent[], layout: string, diagnostics: Diagnost
       continue;
     }
     if (contract.defaultSlot) push(contract.defaultSlot, n);
-    else if (!(n.type === "html" && /^<!--[\s\S]*-->$/.test(n.value.trim()))) {
+    else if (!isHtmlComment(n)) {
       diagnostics.push({ severity: "warning", code: "content-dropped", message: `layout "${layout}" has no slots; content ignored`, source: pos(file, n) });
     }
   }
   return { slots, notes };
+}
+
+function isHtmlComment(n: RootContent): boolean {
+  return n.type === "html" && /^<!--[\s\S]*-->$/.test(n.value.trim());
 }
 
 interface InsertEnv {
@@ -1000,7 +1006,15 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
           p.diagnostics.push({ severity: "warning", code: "unknown-char-style", message: `theme has no char style "${d.name}"`, slide: p.slide, source: pos(p.file, d) });
         }
       }
-      d.data = { hName: "span", hProperties: directiveProps(d.attributes, [`cs-${d.name}`]) };
+      // classes on a character style: another character style (`:accent[x]{.mark}`) or a plain class,
+      // as `{.name}` on a paragraph is a paragraph style or a plain class
+      const { class: cls, ...rest } = d.attributes ?? {};
+      const classes = (cls ?? "").split(/\s+/).filter(Boolean).map((c) => {
+        if (charStyles[c]) return `cs-${c}`;
+        p.diagnostics.push({ severity: "info", code: "unknown-char-style", message: `theme has no char style "${c}" (class on ":${d.name}[…]"); kept as class`, slide: p.slide, source: pos(p.file, d) });
+        return c;
+      });
+      d.data = { hName: "span", hProperties: directiveProps(rest, [`cs-${d.name}`, ...classes]) };
       return;
     }
     if (node.type === "containerDirective" && node.name === "box" && !declined) {
@@ -1330,6 +1344,9 @@ function extractBoxes(root: Root, grid: DeckGrid, warn: (m: string, n: RootConte
         const spec = parseBox(box.attributes, grid, (m) => warn(m, box));
         box.data = { ...box.data, sliderBox: spec } as never;
         if (spec.placed && stepNode && stepOf(box) === undefined) inheritStep(box, stepNode);
+        // image shorthands inside a box (an in-flow :::block, a card) are boxes too; a placed one
+        // stays inside, positioned relative to that box like a :::box written there
+        expandImageBoxes(box);
         if (spec.placed) {
           out.push({ node: box, spec, slot });
           parent.children.splice(i--, 1);
@@ -1343,6 +1360,16 @@ function extractBoxes(root: Root, grid: DeckGrid, warn: (m: string, n: RootConte
   };
   walk(root, undefined, undefined, true);
   return out;
+}
+
+function expandImageBoxes(parent: { children: RootContent[] }): void {
+  for (let i = 0; i < parent.children.length; i++) {
+    const n = parent.children[i]!;
+    if (n.type === "containerDirective" && n.name === "notes") continue;
+    const short = imageBox(n);
+    if (short) parent.children[i] = short;
+    else if ("children" in n && Array.isArray(n.children)) expandImageBoxes(n as { children: RootContent[] });
+  }
 }
 
 function firstImageUrl(box: ContainerDirective, p: PrepareCtx): string | undefined {

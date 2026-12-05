@@ -55,6 +55,9 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Fixed
 
+- `::slide{…}` after an HTML comment at the start of a slide (`<!-- note -->` then `::slide{layout=title}`) was ignored with `slide-directive-position`, and the slide fell back to `content`. Comments before `::slide` no longer count
+- The image shorthand inside a `:::block` (`![](icon.svg){w=96}` in a card) gave a `block-attrs` warning and the size was ignored; it now works as at the top level (sized in the flow, or placed relative to the block)
+- A class on a character style (`:accent[x]{.kpi}`) was silently kept: it is now another character style when the theme has one (`:accent[x]{.mark}` → both), otherwise a plain class with an info `unknown-char-style`
 - A component's `{{children}}` right after a colon (`Note:{{children}}`) printed an internal marker instead of the content
 - `block-attrs` no longer warns about a text directive's attributes at the end of a paragraph (`:accent[x]{.y}`)
 - A theme font given as a file (`fonts: - { family, src }`) was always declared `format("woff2")`; the hint now follows the extension (`.otf`, `.ttf`, `.woff`, `.woff2`)

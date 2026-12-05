@@ -21,6 +21,12 @@ describe("slide splitting", () => {
     expect(d.slides.map((s) => s.span && [s.span.start, s.span.end])).toEqual([[4, 6], [8, 11], [13, 13]]);
     expect(d.slides[0]!.span!.file).toBe(file);
   });
+  it("reads ::slide after HTML comments at the start of a slide", async () => {
+    const d = await compile("# a\n\n---\n\n<!-- the cover -->\n\n::slide{layout=title}\n\n# b\n\n:::subtitle\ns\n:::/subtitle\n");
+    expect(d.diagnostics.map((x) => x.code).filter((c) => c !== "template-missing")).toEqual([]);
+    expect(d.slides[1]!.layout).toBe("title");
+    expect(d.slides[1]!.slots.map((s) => s.name)).toEqual(["title", "subtitle"]);
+  });
   it("warns on setext headings made by ---", async () => {
     const d = await compile("# a\ntext\n---\n\n# b\n");
     expect(d.diagnostics.map((x) => x.code)).toContain("setext-heading");
@@ -238,6 +244,13 @@ describe("unread attribute blocks", () => {
   it("accepts shorthands separated by a blank line and images in flow cells", async () => {
     expect(await codes("# T\n\n![](a.png){x=10 y=10 w=100}\n\n![](b.png){w=50%}\n\n:::grid\n- ![](a.png){w=240}\n- ![](b.png)\n:::/grid\n")).toEqual([]);
   });
+  it("reads image shorthands inside a :::block (sized in the flow, or placed relative to the block)", async () => {
+    const src = "# T\n\n:::block{style=card}\n![](a.png){w=96}\n\ntext\n:::/block\n\n:::grid{cols=2}\n:::block\n![](b.png){w=120}\n\na\n:::/block\n\nb\n:::/grid\n";
+    expect(await codes(src)).toEqual([]);
+    const html = (await compile(src)).slides[0]!.slots.find((s) => s.name === "body")!.html;
+    expect(html.match(/class="box"[^>]*style="[^"]*width:96px/)).toBeTruthy();
+    expect(html).toContain("width:120px");
+  });
   it("leaves template variables and read attributes alone", async () => {
     expect(await codes("# T\n\n{{title}}\n\ntext {.lead}\n\n`{.x}`\n")).toEqual([]);
   });
@@ -266,6 +279,14 @@ describe("directive kinds (design §2.2)", () => {
       "slide-directive-position",
     ]);
     expect(ds.find((d) => d.code === "directive-position")!.message).toContain("only at the top level of a slide");
+  });
+  it("classes on a character style: another character style, or a plain class with a note", async () => {
+    const d = await compile("# T\n\n:accent[a]{.mark} :accent[b]{.kpi}\n");
+    const html = d.slides[0]!.slots.find((s) => s.name === "body")!.html;
+    expect(html).toContain('class="cs-accent cs-mark"');
+    expect(html).toContain('class="cs-accent kpi"');
+    const notes = d.diagnostics.filter((x) => x.code === "unknown-char-style");
+    expect(notes.map((x) => [x.severity, x.message])).toEqual([["info", 'theme has no char style "kpi" (class on ":accent[…]"); kept as class']]);
   });
   it("other unknown names keep their warnings", async () => {
     expect((await kinds("# T\n\n::nope\n\nsee :nostyle[y]\n")).map((d) => d.code)).toEqual(["unknown-directive", "unknown-char-style"]);

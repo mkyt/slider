@@ -61,6 +61,8 @@ The deck language is specified in [language.md](language.md): the syntax, name r
   - Rejected: reading slots at any depth (a slot inside a `:::block` or a column has no meaning: the slot is the whole region)
 - The editor colors directive names by the row they resolve to (structure / engine / slot / component / plugin / char style / unknown), so the resolution is visible while writing
   - Rejected: `doctor --explain` (the question comes up while writing); a separate syntax per row (more syntax, and published decks would break)
+- **HTML comments before `::slide` do not count**: `::slide` is the first block other than comments
+  - Why: a comment heading each slide (`<!-- the cover -->` above `::slide{layout=title}`) is a natural way to annotate a deck; it silently turned the slide back into `content`, with every slot an `unknown-slot`. Seen writing four usecase decks (a talk, a journal club, a product pitch, a keynote): every one did it
 - Unknown `::slide` attributes warn (`unknown-slide-attr`); an attribute that names a token is a token override, so per-slide looks need no new syntax
 
 ### 2.3 Slot assignment (language §6.2)
@@ -106,6 +108,8 @@ Principle: **text flows, figures are placed**. Flow (slots, flow containers, `::
 - **`block-attrs`** explains a trailing `{…}` that was not read
   - Why: the braces otherwise stay in the text with no other sign (or, for an image, the figure silently stays in the flow and only an `overflow` warning shows). Seen when porting a Marp deck, whose markdown-it-attrs reads `）{.small}`
   - Rejected: reading `{` without a space before it (braces in ordinary text such as `f(x){…}` would turn into attributes); parsing the attribute block before remark-directive (a second tokenizer for one case; the container form already covers it)
+- **A class on a character style** (`:accent[x]{.mark}`) is resolved as on a paragraph: a character style of the theme (`.cs-mark`), otherwise a plain class with an info `unknown-char-style`
+  - Why: `:accent[3.2×]{.kpi}` silently did nothing, while the same class on a paragraph gave a note. Rejected: a warning (a plain class is a way to reach the theme's extra CSS, as for paragraphs)
 - **One attribute block per paragraph**, at its end; a second block or consecutive image shorthands warn
   - Why: seen when porting a Marp deck: both mistakes printed the attributes on the slide with no warning (the consecutive images showed only as an `overflow`), and `doctor` reported no problems. Marp's markdown-it-attrs attaches each block to the element before it, so both forms look natural to Marp users
   - Rejected: reading several blocks per paragraph or attaching each block to the preceding image (a second attribute model next to the block one, design principle 4); splitting a paragraph of shorthand images into boxes automatically (a special rule where a blank line says the same)

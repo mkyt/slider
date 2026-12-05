@@ -202,7 +202,7 @@ A directive's meaning is decided by **(kind, name)**. Resolution tries the rows 
 | 3 | theme: character styles | `span.cs-<name>` (§7.1) |
 | 4 | unknown | `span.cs-<name>` + `unknown-char-style` |
 
-A character style is a text directive whose name the theme defines. An unknown one still gets its class, so a theme's extra CSS can style it.
+A character style is a text directive whose name the theme defines. An unknown one still gets its class, so a theme's extra CSS can style it. A class on a character style (`:accent[x]{.mark}`) is another character style when the theme has one (`.cs-mark`), otherwise a plain class (`unknown-char-style`, info), as `{.name}` on a paragraph is.
 
 ### 4.3 Other names
 
@@ -254,7 +254,7 @@ Names outside directives have their own namespaces:
 
 ### 5.2 Slide settings: `::slide`
 
-`::slide{…}` as the **first block** of a slide; elsewhere it is ignored with `slide-directive-position`.
+`::slide{…}` as the **first block** of a slide (HTML comments before it do not count); elsewhere it is ignored with `slide-directive-position`.
 
 | Attribute | Value | Meaning |
 |---|---|---|
@@ -320,7 +320,7 @@ Placement attributes and other box-only attributes on a block give `block` and a
 
 ### 5.5 Placement: `box` and the image shorthand
 
-**`:::box{…}`** with a placement attribute (`x y anchor frame col row reserve wrap`) leaves the flow (P11) and is positioned on the slide. It is taken out at any depth, also from a slot container or a `:::step` (whose step it keeps), except inside another box, where it is placed relative to that box. A `:::box` without placement attributes gives `box-in-flow` and is rendered as a `:::block`.
+**`:::box{…}`** with a placement attribute (`x y anchor frame col row reserve wrap`) leaves the flow (P11) and is positioned on the slide. It is taken out at any depth, also from a slot container or a `:::step` (whose step it keeps), except inside another box, where it is placed relative to that box. The image shorthand works the same inside a `:::block` (sized in the flow with `w` / `h`, or placed relative to the block). A `:::box` without placement attributes gives `box-in-flow` and is rendered as a `:::block`.
 
 | Attribute | Value | Meaning |
 |---|---|---|
@@ -717,7 +717,7 @@ Severity: **E** error, **W** warning, **I** info. Origin: **C** compile (`slider
 | `font-local` | W | C | `local()` in a font stylesheet (removed) | themes.md |
 | `css-asset-missing` | W | C | a `url()` in a font stylesheet does not exist | themes.md |
 | `unknown-paragraph-style` | I | C | a class that is not a paragraph style | 7.1 |
-| `unknown-char-style` | W | C | a text directive nothing defines | 4.2 |
+| `unknown-char-style` | W / I | C | a text directive nothing defines (W); a class on a character style that is not one (I) | 4.2 |
 | `unknown-box-style` | W | C | an undefined box style | 7.1 |
 | `unknown-step-style` | W | C | an undefined step style | 7.1 |
 | `unknown-token` | I | C | a deck token the theme does not define | 7.2 |
