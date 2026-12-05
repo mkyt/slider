@@ -768,6 +768,7 @@ Severity: **E** error, **W** warning, **I** info. Origin: **C** compile (`slider
 | `theme-layout` | W | C | a layout or slot in the theme that the engine does not have | 6 |
 | `theme-anchor` | W | C | an unknown `anchor` in the theme | 7.4 |
 | `theme-css-missing` | W | C | the theme's `css` file does not exist | themes.md |
+| `master-image` | W | C | a master image without `src`, or its file does not exist | themes.md |
 | `font-missing` | E | C | a font file or stylesheet of the theme does not exist | themes.md |
 | `font-local` | W | C | `local()` in a font stylesheet (removed) | themes.md |
 | `css-asset-missing` | W | C | a `url()` in a font stylesheet does not exist | themes.md |

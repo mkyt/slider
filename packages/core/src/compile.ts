@@ -119,6 +119,18 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     if (fallback) loaded = loadTheme(fallback, diagnostics, { deckDir, builtinThemes: opts.builtinThemes });
   }
   const theme = loaded?.theme;
+  // master images (design §3.3): served as theme assets; a missing file warns once
+  const masterImages = new Map<MasterElement, string>();
+  for (const el of theme?.master.elements ?? []) {
+    if (el.type !== "image") continue;
+    if (!el.src) diagnostics.push({ severity: "warning", code: "master-image", message: "master element of type image has no src", source: { file } });
+    else if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(el.src)) masterImages.set(el, el.src);
+    else if (!existsSync(el.src)) diagnostics.push({ severity: "warning", code: "master-image", message: `master image not found: ${el.src}`, source: { file } });
+    else {
+      masterImages.set(el, registerAsset(sink, el.src));
+      files.add(el.src);
+    }
+  }
   const knownTokens = new Set([...Object.keys(theme?.tokens ?? {}), ...ENGINE_TOKENS]);
 
   // ---- plugins -------------------------------------------------------------
@@ -547,7 +559,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     // master elements
     const showMaster = d.attrs.footer !== undefined ? !isFalse(d.attrs.footer) : !MASTERLESS_LAYOUTS.has(d.layout);
     if (showMaster && theme?.master.elements.length) {
-      slideEl.children.push(masterHast(theme.master.elements, ctx, (n) => onMissing(n)));
+      slideEl.children.push(masterHast(theme.master.elements, ctx, (n) => onMissing(n), masterImages));
     }
     if (slideBoxes.length) slideEl.children.push(h("div", { className: ["slide-boxes"] }, slideBoxes));
 
@@ -1342,10 +1354,20 @@ function toSlotHast(root: Root): HastRoot {
   }) as HastRoot;
 }
 
-function masterHast(elements: MasterElement[], ctx: TemplateContext, onMissing: (n: string) => void): Element {
+function masterHast(elements: MasterElement[], ctx: TemplateContext, onMissing: (n: string) => void, images: Map<MasterElement, string>): Element {
   const slideFrame: ElementContent[] = [];
   const contentFrame: ElementContent[] = [];
   for (const el of elements) {
+    if (el.type === "image") {
+      const src = images.get(el);
+      if (!src) continue;
+      const style = [anchorCss(el.anchor, el.x, el.y)];
+      if (el.w !== undefined) style.push(`width:${el.w}px`);
+      if (el.h !== undefined) style.push(`height:${el.h}px`);
+      const classes = ["master-el", "master-image", ...(el.class?.split(/\s+/).filter(Boolean) ?? [])];
+      (el.frame === "content" ? contentFrame : slideFrame).push(h("img", { className: classes, src, alt: "", style: style.join(";") }, []));
+      continue;
+    }
     const template = el.content ?? (el.type === "page-number" ? "{{slide.label}}" : "");
     // block templates too: `{{#if footer}}{{footer}}{{else}}{{section.title}}{{/if}}`
     const text = renderTemplate(template, [ctx], { onMissing });

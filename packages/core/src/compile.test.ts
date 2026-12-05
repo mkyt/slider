@@ -425,6 +425,15 @@ describe("theme extends (design §3.3)", () => {
     }
     return compileDeck({ file: path.join(dir, "deck.md"), source: deck, builtinThemes });
   };
+  it("master images: src relative to theme.yaml, served as an asset; a missing file warns", async () => {
+    const d = await setup({
+      "themes/mine/theme.yaml": "name: mine\nextends: minimal\nmaster:\n  elements:\n    - { type: page-number, anchor: bottom-right, x: -48, y: -28 }\n    - { type: image, src: logo.svg, anchor: top-right, x: -48, y: 32, h: 60 }\n    - { type: image, src: nope.png }\n",
+      "themes/mine/logo.svg": "<svg xmlns='http://www.w3.org/2000/svg'/>",
+    });
+    expect(d.html).toMatch(/<img class="master-el master-image" src="\/@asset\/[0-9a-f]+\/logo\.svg" alt="" style="[^"]*height:60px">/);
+    expect(Object.values(d.assets).some((f) => f.endsWith("logo.svg"))).toBe(true);
+    expect(d.diagnostics.map((x) => x.code)).toEqual(["master-image"]);
+  });
   it("merges onto minimal by name: tokens, styles, layout slots, fonts, css", async () => {
     const d = await setup({
       "themes/mine/theme.yaml":

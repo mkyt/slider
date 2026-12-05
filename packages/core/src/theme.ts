@@ -74,7 +74,7 @@ export const FontSchema = z.union([
 
 export const MasterElementSchema = z
   .object({
-    type: z.enum(["page-number", "text"]),
+    type: z.enum(["page-number", "text", "image"]),
     frame: z.enum(["slide", "content"]).default("slide"),
     anchor: z.string().default("top-left"),
     x: z.number().default(0),
@@ -87,6 +87,8 @@ export const MasterElementSchema = z
     content: z.string().optional(),
     /** Extra class names (space-separated), for theme CSS that styles one element */
     class: z.string().optional(),
+    /** `image`: the file, relative to theme.yaml (a logo); sized by `w` / `h` */
+    src: z.string().optional(),
   })
   .strict();
 
@@ -278,6 +280,12 @@ function readThemeRaw(dir: string, diagnostics: Diagnostic[], opts: LoadThemeOpt
       };
       return { ...f, ...("css" in f ? { css: abs(f.css) } : {}), ...("src" in f ? { src: abs(f.src) } : {}) };
     });
+  }
+  // master images (`type: image`, `src:`) are files of this theme
+  if (isObj(raw.master) && Array.isArray(raw.master.elements)) {
+    raw.master.elements = raw.master.elements.map((e) =>
+      isObj(e) && typeof e.src === "string" && !/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(e.src) ? { ...e, src: path.resolve(dir, e.src) } : e,
+    );
   }
   const ownCss = typeof raw.css === "string" ? [path.resolve(dir, raw.css)] : [];
   const own: RawTheme = { raw, cssFiles: ownCss, componentDirs: [path.join(dir, "components")], files: [file] };
