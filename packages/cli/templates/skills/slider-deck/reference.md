@@ -45,6 +45,7 @@ theme: minimal              # a built-in name, or themes/<name>/, or ./path/to/t
 title: Talk title           # any key is a variable: {{title}}, {{author}}, …
 author: Name
 date: 2026-12-01
+footer: JSAP 2026 · 3B-04   # minimal: on every slide (bottom left); default: the section title
 size: 16:9                  # 16:9 (1920×1080) / 4:3 (1440×1080)
 grid: 12x6                  # the standard grid (default)
 lang: en                    # the page language (default ja)

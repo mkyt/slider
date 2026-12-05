@@ -264,7 +264,7 @@ Names outside directives have their own namespaces:
 | `tokens` | map | — | deck-wide token overrides (§7.2) |
 | `step-style` | step style names | — | the step style of every slide (§10.1) |
 | `insert` | list of rules | — | insert rules (§9.3) |
-| any other key | any | — | deck context (`title`, `author`, `date`, …; §9.2) |
+| any other key | any | — | deck context (`title`, `author`, `date`, …; §9.2). Themes read some of them: `minimal` shows `footer` (text) at the bottom left of every slide, else the section's title |
 
 ### 5.2 Slide settings: `::slide`
 
@@ -499,7 +499,7 @@ Cascade, low to high: engine defaults → theme tokens → theme styles → them
 
 ### 7.3 Master elements
 
-The theme's `master.elements` (page number, text) are drawn on every slide whose master is shown (§6.1). Their `content` is a template read with the deck context (`{{slide.number}} / {{slide.total}}`, `{{section.title}}`); a `page-number` element without `content` shows `{{slide.label}}`.
+The theme's `master.elements` (page number, text) are drawn on every slide whose master is shown (§6.1). Their `content` is a template read with the deck context (`{{slide.number}} / {{slide.total}}`, `{{section.title}}`); a `page-number` element without `content` shows `{{slide.label}}`. `{{#if}}` / `{{#each}}` work there as in components (minimal: `{{#if footer}}{{footer}}{{else}}{{section.title}}{{/if}}`).
 
 ### 7.4 Layout looks, slot templates, theme components
 

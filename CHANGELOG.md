@@ -21,6 +21,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Added
 
+- **Footer text**: frontmatter `footer: "JSAP 2026 · 3B-04"` shows on every slide in `minimal` (bottom left, where the section title was); without it the section title stays. Master element `content` in themes now takes `{{#if}}` / `{{#each}}` like components
 - **Appendix**: `::slide{appendix}` starts the backup slides: they are numbered `A1`, `A2` … (`appendix=S` → `S1` …) and left out of `{{slide.total}}`, so the total is the length of the talk. New template variables `{{slide.label}}` (the default page number) and `{{slide.appendix}}`; `{{slide.number}}` keeps counting every shown slide
 - **`frame=#id` places a box against an element**: `![](fig.svg){#fig}` and `:::box{frame=#fig x=62% y=20%}` put a label, a frame or a number on the figure, in % of the picture itself, and it stays there when the figure moves, shrinks, is centered or cropped. Before, annotations were placed in slide px and drifted. An id that is not on the slide gives the render warning `box-frame-missing`
 - **minimal: big numbers, an emphasized card, round photos, logo rows**: paragraph style `kpi` (`3.2× {.kpi}` then a `{.caption}` label), box styles `card-accent` (accent border, for the recommended plan), `avatar` (`![](face.jpg){style=avatar w=240}`: round and square-cropped) and `logo` (`![](logo.svg){style=logo}`: every logo the same height)

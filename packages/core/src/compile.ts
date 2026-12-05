@@ -37,7 +37,7 @@ import {
 } from "./theme.js";
 import { cssWithAssets, registerAsset, type AssetSink } from "./css-assets.js";
 import { engineCss } from "./engine-css.js";
-import { interpolate, type TemplateContext } from "./template.js";
+import { interpolate, renderTemplate, type TemplateContext } from "./template.js";
 import { expandIncludes, type IncludeEnv } from "./include.js";
 import { ComponentRegistry, expandComponents } from "./components.js";
 import { fileOf, stampPosition } from "./source-map.js";
@@ -1347,7 +1347,8 @@ function masterHast(elements: MasterElement[], ctx: TemplateContext, onMissing: 
   const contentFrame: ElementContent[] = [];
   for (const el of elements) {
     const template = el.content ?? (el.type === "page-number" ? "{{slide.label}}" : "");
-    const text = interpolate(template, ctx, onMissing);
+    // block templates too: `{{#if footer}}{{footer}}{{else}}{{section.title}}{{/if}}`
+    const text = renderTemplate(template, [ctx], { onMissing });
     // an element with a size is a band: it stays even when its text is empty
     const sized = el.w !== undefined || el.h !== undefined;
     if (!text.trim() && !sized) continue;

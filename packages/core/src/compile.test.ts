@@ -560,3 +560,14 @@ describe("appendix (design §2.2)", () => {
     expect(d.diagnostics.map((x) => x.code)).toEqual(["appendix-again"]);
   });
 });
+
+describe("footer text (minimal master)", () => {
+  it("shows frontmatter footer on every slide, else the section title", async () => {
+    const texts = (html: string) => [...html.matchAll(/master-text[^>]*>([^<]*)</g)].map((m) => m[1]);
+    const a = await compile("---\nfooter: JSAP 2026 · 3B-04\n---\n\n::slide{section=Intro}\n\n# a\n");
+    expect(texts(a.html)).toEqual(["JSAP 2026 · 3B-04"]);
+    const b = await compile("::slide{section=Intro}\n\n# a\n");
+    expect(texts(b.html)).toEqual(["Intro"]);
+    expect([...a.diagnostics, ...b.diagnostics]).toEqual([]);
+  });
+});

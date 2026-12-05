@@ -65,7 +65,8 @@ master:
   background: var(--color-bg)
   elements:
     - { type: page-number, frame: slide, anchor: bottom-right, x: -48, y: -28, style: caption }
-    - { type: text, frame: slide, anchor: bottom-left, x: 48, y: -28, style: caption, content: "{{section.title}}" }
+    # frontmatter `footer: "JSAP 2026 · 3B-04"` on every slide; else the section's title
+    - { type: text, frame: slide, anchor: bottom-left, x: 48, y: -28, style: caption, content: "{{#if footer}}{{footer}}{{else}}{{section.title}}{{/if}}" }
 layouts:
   title:
     slots:
