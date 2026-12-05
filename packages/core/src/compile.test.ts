@@ -15,6 +15,12 @@ describe("slide splitting", () => {
     const d = await compile("# a\n\n---\n\n# b\n\n***\n\n:::notes\n---\n:::\n");
     expect(d.slides).toHaveLength(2);
   });
+  it("records the source lines of each slide (span)", async () => {
+    const src = "---\ntitle: x\n---\n\n# a\n\n---\n\n# b\ntext\n\n---\n# c\n";
+    const d = await compile(src);
+    expect(d.slides.map((s) => s.span && [s.span.start, s.span.end])).toEqual([[4, 6], [8, 11], [13, 13]]);
+    expect(d.slides[0]!.span!.file).toBe(file);
+  });
   it("warns on setext headings made by ---", async () => {
     const d = await compile("# a\ntext\n---\n\n# b\n");
     expect(d.diagnostics.map((x) => x.code)).toContain("setext-heading");

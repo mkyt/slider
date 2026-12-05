@@ -159,10 +159,12 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   const definitions = collectDefinitions(top, { file, deckDir, deckUrlPrefix, diagnostics, refs });
 
   // ---- split into slides ---------------------------------------------------
-  const chunks: RootContent[][] = [[]];
+  // each chunk remembers the breaks around it, for its source span (`SlideOutput.span`)
+  const chunks: { nodes: RootContent[]; prev?: RootContent; next?: RootContent }[] = [{ nodes: [] }];
   for (const node of top.children) {
     if (node.type === "thematicBreak" && isSlideBreak(node, sourceOf(node))) {
-      chunks.push([]);
+      chunks.at(-1)!.next = node;
+      chunks.push({ nodes: [], prev: node });
       continue;
     }
     if (node.type === "heading" && node.depth === 2 && isSetextDash(node, sourceOf(node))) {
@@ -173,10 +175,29 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
         source: pos(file, node),
       });
     }
-    chunks.at(-1)!.push(node);
+    chunks.at(-1)!.nodes.push(node);
   }
   // a leading `---` right after frontmatter would create an empty first slide
-  const nonEmpty = chunks.filter((c, i) => c.length > 0 || i > 0 || chunks.length === 1);
+  const nonEmpty = chunks.filter((c, i) => c.nodes.length > 0 || i > 0 || chunks.length === 1);
+  const bodyStart = (tree.children.find((n) => n.type === "yaml")?.position?.end.line ?? 0) + 1;
+  /**
+   * The lines a slide is written in: between the breaks around it when they are in the slide's
+   * file, else from its first to its last node (so an `::include` line next to it is not part of
+   * it), and the frontmatter / end of the deck file. A slide whose first and last nodes are in
+   * different files (it starts in the deck and ends in an included file) has no span.
+   */
+  const spanOf = (c: (typeof chunks)[number]): SlideOutput["span"] => {
+    const first = c.nodes[0]?.position;
+    const last = c.nodes.at(-1)?.position;
+    if (!first || !last) return undefined;
+    const f = fileOf(c.nodes[0], file);
+    if (fileOf(c.nodes.at(-1), file) !== f) return undefined;
+    const text = sources.get(f) ?? "";
+    const lineCount = text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+    const start = c.prev && fileOf(c.prev, file) === f ? c.prev.position!.end.line + 1 : !c.prev && f === file ? bodyStart : first.start.line;
+    const end = c.next && fileOf(c.next, file) === f ? c.next.position!.start.line - 1 : !c.next && f === file ? lineCount : last.end.line;
+    return { file: f, start, end };
+  };
 
   // ---- slide config --------------------------------------------------------
   const makeDraft = (nodes: RootContent[], extraAttrs?: Record<string, string>): Draft => {
@@ -216,7 +237,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     }
     return { nodes: rest.filter((n) => !(n.type === "leafDirective" && n.name === "slide")), attrs, layout, params, title: slideTitle(rest, layout), source: pos(file, first) };
   };
-  const base = nonEmpty.map((nodes) => makeDraft(nodes));
+  const base = nonEmpty.map((c) => ({ ...makeDraft(c.nodes), span: spanOf(c) }));
 
   // ---- insert rules (design §4.3) --------------------------------------------
   const drafts = await applyInsertRules(base, meta.insert, {
@@ -534,6 +555,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
       notes: notesHtml,
       stepEvents,
       source: d.source,
+      span: d.span,
     });
   }
 
@@ -618,6 +640,8 @@ interface Draft {
   source: { file: string; line?: number };
   /** Set on slides made by an insert rule `before:` (the slide it was inserted before) */
   insertedBefore?: Draft;
+  /** Source lines of the slide (not on slides made by insert rules) */
+  span?: SlideOutput["span"];
 }
 
 /** Title as slot assignment will see it: `:::title`, else the first heading (if the layout has a title). */

@@ -57,6 +57,15 @@ export interface SlideOutput {
   /** What happens at each step (design §2.6), sorted by step; empty without steps or note markers. */
   stepEvents: StepEvent[];
   source: SourcePosition;
+  /**
+   * The lines of the source the slide is written in (1-based, inclusive): everything between the
+   * `---` breaks around it, or the frontmatter / end of the deck file. Where a break is in another
+   * file (the slide begins or ends an `::include`d file), the span stops at the slide's first /
+   * last node instead. Replacing these lines replaces the slide (`slider mcp` edits slides this
+   * way). Missing on slides made by insert rules, and on a slide that starts in one file and ends
+   * in another.
+   */
+  span?: { file: string; start: number; end: number };
 }
 
 /**

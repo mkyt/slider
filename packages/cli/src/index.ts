@@ -12,6 +12,7 @@ import { exportDeck, ExportOptionError, type ReadyResult } from "./export.js";
 import { formatDiagnostic, formatRenderWarning } from "./format.js";
 import { serveDeck, type BuildEvent } from "./server.js";
 import { formatSteps, stepsReport } from "./steps.js";
+import { serveMcp } from "./mcp.js";
 
 const program = new Command();
 program
@@ -170,6 +171,17 @@ program
     for (const d of report.errors) console.error(formatDiagnostic(d, cwd));
     console.log(o.json ? JSON.stringify(report, null, 2) : formatSteps(report, cwd));
     if (report.errors.length) process.exitCode = 1;
+  });
+
+program
+  .command("mcp")
+  .description("Model Context Protocol server on stdio, for AI agents: read, edit, check and render slides")
+  .argument("[deck]", "deck used when a tool call names none")
+  .option("--root <dir>", "directory deck paths are resolved against; the server reads and writes only inside it (default: the working directory)")
+  .option("--browser <channel>", 'use an installed browser channel for rendering, e.g. "chrome"')
+  .action(async (deck: string | undefined, o: { root?: string; browser?: string }) => {
+    const root = path.resolve(o.root ?? process.cwd());
+    await serveMcp({ root, deck: deck ? path.resolve(deck) : undefined, browser: o.browser, log: (m) => console.error(m) });
   });
 
 program

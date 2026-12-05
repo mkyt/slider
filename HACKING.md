@@ -43,6 +43,8 @@ packages/
     src/build.ts       static HTML (--bake-fit)
     src/doctor.ts      checks
     src/steps.ts       slider steps (the step map as text / JSON)
+    src/mcp.ts         slider mcp (MCP server on stdio: tools over compile / doctor / render)
+    src/slide-edit.ts  replacing / inserting / deleting one slide in a file by its span
     src/styleguide.ts  theme style guide deck
     src/init.ts        project scaffolding (copies templates/)
     src/paths.ts       where run-time assets are (renderer, editor, themes, templates, version). Look them up nowhere else
@@ -61,7 +63,7 @@ examples/demo.md     golden deck (uses every feature, including a CJK sample; ex
 scripts/             pack.mjs (assembles the npm package), smoke.mjs (installs and runs it),
                      version.mjs (version and CHANGELOG)
 CHANGELOG.md         user-visible changes (add to Unreleased)
-docs/                language.md (language spec), design.md (architecture, decisions), themes.md, plugins.md, distribution.md, releasing.md
+docs/                language.md (language spec), design.md (architecture, decisions), themes.md, plugins.md, mcp.md, distribution.md, releasing.md
 ```
 
 ## Pipeline

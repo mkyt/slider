@@ -22,6 +22,10 @@ The language is in [reference.md](reference.md), ordered by who defines each nam
    - If the project has a Makefile, `make doctor` / `make png` do the same
 5. If a person is previewing, `slider dev <deck> --open` re-renders on every save (no need to restart it)
 
+### With the slider MCP server
+
+If the tools of the `slider` MCP server are available (`deck_outline`, `read_slide`, …), use them instead of the commands: `deck_outline` and `deck_vocabulary` for step 1, `read_slide` → `write_slide` / `insert_slide` / `delete_slide` (pass the `version` from `read_slide`) to write, `render_slide` to look at each slide you changed, `list_steps` for steps, and `check_deck` (as `slider doctor`; `fit_below: 0.9`) before finishing. Slides are numbered in source order, hidden slides included. Edit the files directly for frontmatter, components and slides the tools cannot edit (`lines: null` in the outline)
+
 ## How to write
 
 ### One slide = one message

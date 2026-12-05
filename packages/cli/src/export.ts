@@ -1,6 +1,6 @@
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
-import type { Browser, Page } from "playwright";
+import type { Browser, BrowserContext, Page } from "playwright";
 import { launchBrowser } from "./browser.js";
 import pptxgenjs from "pptxgenjs";
 import type { CompiledDeck, Diagnostic } from "@slider/core";
@@ -58,15 +58,28 @@ export interface DeckPage {
  * Serve the deck (the same serving code as dev) and open it in headless Chromium with
  * `?mode=export`, waiting for `window.__sliderReady`. Shared by export, doctor and build --bake-fit.
  */
-export async function openDeckPage(opts: { file: string; browser?: string; scale?: number; log?: (m: string) => void }): Promise<DeckPage> {
+export async function openDeckPage(opts: {
+  file: string;
+  browser?: string;
+  /** A running browser to open the page in (kept open by `close()`); else one is launched */
+  shared?: Browser;
+  scale?: number | ((size: { width: number; height: number }) => number);
+  log?: (m: string) => void;
+}): Promise<DeckPage> {
   const log = opts.log ?? (() => {});
   const server = await serveDeck({ file: opts.file });
   let browser: Browser | undefined;
+  let context: BrowserContext | undefined;
+  const closeBrowser = async () => {
+    if (opts.shared) await context?.close();
+    else await browser?.close();
+  };
   try {
     const deck = await server.deck();
     const { width, height } = deck.size;
-    browser = await launchBrowser(opts.browser);
-    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: opts.scale ?? 1 });
+    browser = opts.shared ?? (await launchBrowser(opts.browser));
+    const scale = typeof opts.scale === "function" ? opts.scale(deck.size) : (opts.scale ?? 1);
+    context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale });
     const page = await context.newPage();
     page.on("pageerror", (e) => log(`page error: ${e.message}`));
     page.on("console", (m) => {
@@ -76,18 +89,17 @@ export async function openDeckPage(opts: { file: string; browser?: string; scale
     await page.goto(`${server.url}?mode=export`, { waitUntil: "load" });
     await page.waitForFunction(() => window.__sliderReady !== undefined, null, { timeout: 60_000 });
     const ready = (await page.evaluate(() => window.__sliderReady)) as ReadyResult;
-    const b = browser;
     return {
       page,
       deck,
       ready,
       close: async () => {
-        await b.close();
+        await closeBrowser();
         await server.close();
       },
     };
   } catch (e) {
-    await browser?.close();
+    await closeBrowser();
     await server.close();
     throw e;
   }

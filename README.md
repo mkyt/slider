@@ -98,6 +98,7 @@ make help                  # other targets
 | `slider doctor deck.md [--no-render] [--fit-below 0.9]` | check: compile and render warnings, missing glyphs, remote images, unused files; `--fit-below` lists slots that fit shrank |
 | `slider steps deck.md [--range 3-5] [--json]` | what happens at each step of each slide, with source lines (no browser) |
 | `slider styleguide [theme] [-o styleguide.md]` | write a deck showing every layout and style of a theme |
+| `slider mcp [deck] [--root dir]` | MCP server for AI agents (stdio): read, edit, check and render slides ([docs/mcp.md](docs/mcp.md)) |
 
 ### Keys while presenting
 
@@ -155,12 +156,23 @@ Layouts: `title` / `section` / `content` (default) / `two-col` / `compare` / `me
 
 The agent reads the skill, writes the deck, and checks it with `slider doctor` and the images from `slider export --png`. The skill's source is [packages/cli/templates/skills/slider-deck/](packages/cli/templates/skills/slider-deck/SKILL.md); this repository uses the same layout.
 
+### MCP server
+
+`slider mcp` gives agents tools that work slide by slide: an outline of the deck, reading and replacing one slide, inserting and deleting slides, rendering a slide to an image the agent can look at, listing steps, and the checks of `slider doctor`. It also serves the skill's text, so it works in clients without the skill files or a shell (Claude Desktop). For Claude Code:
+
+```sh
+claude mcp add slider -- slider mcp slides.md
+```
+
+Other clients and the tools: [docs/mcp.md](docs/mcp.md).
+
 ## Documentation
 
 | Document | Contents |
 |---|---|
 | [docs/themes.md](docs/themes.md) | writing themes |
 | [docs/plugins.md](docs/plugins.md) | writing plugins |
+| [docs/mcp.md](docs/mcp.md) | the MCP server for AI agents |
 | [HACKING.md](HACKING.md) | for developers: layout, pipeline, workflow, tests |
 | [docs/language.md](docs/language.md) | language reference (syntax, names, diagnostics) |
 | [docs/design.md](docs/design.md) | design document (architecture and the reasons for decisions) |

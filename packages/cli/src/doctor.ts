@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import * as fontkit from "fontkit";
+import type { Browser } from "playwright";
 import { compileDeck, type CompiledDeck, type Diagnostic, type Severity } from "@slider/core";
 import { baseCompileOptions } from "./server.js";
 import { FATAL_RENDER, openDeckPage, type ReadyResult } from "./export.js";
@@ -15,6 +16,8 @@ export interface DoctorOptions {
   /** Open the deck in headless Chromium (render warnings, glyph check). Default true. */
   render?: boolean;
   browser?: string;
+  /** A running browser to render in (left open) */
+  shared?: Browser;
   /** List every slot / box that fit shrank below this scale (0 < scale <= 1) as `fit-shrunk` (info). */
   fitBelow?: number;
   log?: (msg: string) => void;
@@ -47,7 +50,7 @@ export async function doctorDeck(opts: DoctorOptions): Promise<DoctorResult> {
   let titles: Record<number, string> = {};
 
   if (opts.render !== false) {
-    const dp = await openDeckPage({ file, browser: opts.browser, log: opts.log });
+    const dp = await openDeckPage({ file, browser: opts.browser, shared: opts.shared, log: opts.log });
     try {
       deck = dp.deck;
       ready = dp.ready;
