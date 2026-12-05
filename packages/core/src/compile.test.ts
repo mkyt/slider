@@ -571,3 +571,11 @@ describe("footer text (minimal master)", () => {
     expect([...a.diagnostics, ...b.diagnostics]).toEqual([]);
   });
 });
+
+describe("tables", () => {
+  it("keeps GFM column alignment (the engine's text-align: left skips cells with align)", async () => {
+    const d = await compile("# T\n\n| a | b |\n|---|--:|\n| 1 | 2 |\n");
+    expect(d.html).toContain('<td align="right">2</td>');
+    expect(d.css).toContain("th:not([align]), td:not([align]) { text-align: left; }");
+  });
+});

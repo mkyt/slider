@@ -73,6 +73,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Fixed
 
+- Right-aligned and centered table columns (`|--:|`, `|:-:|`) were drawn left-aligned: the engine's `text-align: left` on cells overrode GFM's alignment
 - An attribute block at the end of an inner line of a paragraph (`3.2× {.kpi}` ⏎ `label {.caption}`) was shown as text without a warning; it now gives `block-attrs` (put a blank line after the line)
 - `::slide{…}` after an HTML comment at the start of a slide (`<!-- note -->` then `::slide{layout=title}`) was ignored with `slide-directive-position`, and the slide fell back to `content`. Comments before `::slide` no longer count
 - The image shorthand inside a `:::block` (`![](icon.svg){w=96}` in a card) gave a `block-attrs` warning and the size was ignored; it now works as at the top level (sized in the flow, or placed relative to the block)

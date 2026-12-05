@@ -293,7 +293,9 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
   code { font-family: var(--font-mono); font-size: 0.9em; }
   pre { font-family: var(--font-mono); font-size: 0.7em; margin: 0 0 0.6em; white-space: pre-wrap; }
   table { border-collapse: collapse; font-size: 0.8em; margin: 0 0 0.6em; }
-  th, td { border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent); padding: 0.2em 0.6em; text-align: left; }
+  th, td { border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent); padding: 0.2em 0.6em; }
+  /* GFM column alignment (|--:|) is an align attribute, which any CSS text-align would override */
+  th:not([align]), td:not([align]) { text-align: left; }
   blockquote { margin: 0 0 0.6em; padding-left: 0.8em; border-left: 0.15em solid var(--color-accent); }
   .notes { display: none; }
 
