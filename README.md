@@ -140,7 +140,7 @@ make help                  # other targets
 | replace in place at each step | `:::swap` + a list of figures (one shows at a time) |
 | close a block | `:::/name` closes the innermost open `name` (recommended; a bare `:::` closes the innermost block), so blocks nest without counting colons |
 
-Layouts: `title` / `section` / `content` (default) / `two-col` / `compare` / `media` / `statement` / `agenda` / `blank`. Details in the [syntax reference](packages/cli/templates/skills/slider-deck/reference.md) and the [design document §2](docs/design.md#2-syntax). A full example: [examples/demo.md](examples/demo.md).
+Layouts: `title` / `section` / `content` (default) / `two-col` / `compare` / `media` / `statement` / `agenda` / `blank`. Details in the [syntax reference](packages/cli/templates/skills/slider-deck/reference.md) and the [language reference](docs/language.md). A full example: [examples/demo.md](examples/demo.md).
 
 ## Writing with AI agents
 
@@ -162,7 +162,8 @@ The agent reads the skill, writes the deck, and checks it with `slider doctor` a
 | [docs/themes.md](docs/themes.md) | writing themes |
 | [docs/plugins.md](docs/plugins.md) | writing plugins |
 | [HACKING.md](HACKING.md) | for developers: layout, pipeline, workflow, tests |
-| [docs/design.md](docs/design.md) | design document (the specification) |
+| [docs/language.md](docs/language.md) | language reference (syntax, names, diagnostics) |
+| [docs/design.md](docs/design.md) | design document (architecture and the reasons for decisions) |
 | [docs/releasing.md](docs/releasing.md) | release procedure |
 | [docs/distribution.md](docs/distribution.md) | distribution options considered |
 | [CHANGELOG.md](CHANGELOG.md) | changes |

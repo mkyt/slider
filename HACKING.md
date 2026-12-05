@@ -1,6 +1,6 @@
 # HACKING
 
-A guide for people (and AI agents) working on slider. The specification is [docs/design.md](docs/design.md); changes are recorded in [CHANGELOG.md](CHANGELOG.md). This file is the map: where things are, how data flows, and how to change things.
+A guide for people (and AI agents) working on slider. The deck language is specified in [docs/language.md](docs/language.md), the rest of the design (and the reasons for decisions) in [docs/design.md](docs/design.md); changes are recorded in [CHANGELOG.md](CHANGELOG.md). This file is the map: where things are, how data flows, and how to change things.
 
 ## Design principles
 
@@ -61,7 +61,7 @@ examples/demo.md     golden deck (uses every feature, including a CJK sample; ex
 scripts/             pack.mjs (assembles the npm package), smoke.mjs (installs and runs it),
                      version.mjs (version and CHANGELOG)
 CHANGELOG.md         user-visible changes (add to Unreleased)
-docs/                design.md (specification), themes.md, plugins.md, distribution.md, releasing.md
+docs/                language.md (language spec), design.md (architecture, decisions), themes.md, plugins.md, distribution.md, releasing.md
 ```
 
 ## Pipeline
@@ -128,7 +128,7 @@ Things that need Chromium (fit, render warnings, export) are not unit tested; th
 ### Adding syntax
 
 1. First check whether **an existing general mechanism** covers it (components, plugins, themes). Adding to core is the last resort
-2. If you add it, write the specification in design.md §2 first
+2. If you add it, write the specification in language.md first (and the reason in design.md §2)
 3. Directive names must not collide with reserved names (`RESERVED_DIRECTIVES`) or slot names
 4. Invalid input produces a diagnostic and a fallback, never an exception that stops rendering
 5. For editor completion, expose it through `vocabulary` (compile.ts) or `DirectiveSpec.attributes`
@@ -139,7 +139,7 @@ See [docs/plugins.md](docs/plugins.md). To make it built-in, create `packages/pl
 
 ### Themes and layouts
 
-See [docs/themes.md](docs/themes.md). **Layout kinds and slot names are an engine contract** (`LAYOUTS` in theme.ts). Adding one affects every theme, editor completion and the style guide, so change design.md §3.1 first.
+See [docs/themes.md](docs/themes.md). **Layout kinds and slot names are an engine contract** (`LAYOUTS` in theme.ts). Adding one affects every theme, editor completion and the style guide, so change language.md §6 and design.md §3.1 first.
 
 ### CLI commands
 
@@ -149,7 +149,7 @@ Add them with commander in `cli/src/index.ts`, with the implementation as a func
 
 - **Add user-visible changes to `## [Unreleased]` in `CHANGELOG.md`** (syntax, commands, options, API, rendering). Releases: [docs/releasing.md](docs/releasing.md)
 - When you add a file read at run time (an asset), add it to `files` in that package's `package.json` (the published package only contains `files`). Look it up from the CLI through `paths.ts`
-- **When the specification changes, update design.md**, briefly including the reasons and rejected alternatives (the code cannot tell them)
+- **When the specification changes, update language.md (the language) or design.md (the rest)**, and record the reasons and rejected alternatives in design.md (the code cannot tell them). A new diagnostic code goes into language.md Appendix A
 - Commit directly on main
 - When adding dependencies, mind pnpm's `minimumReleaseAge`: adding a version released very recently makes pnpm silently add an exclusion to `pnpm-workspace.yaml`. Don't keep the exclusion; use a version old enough instead
 - Documentation, comments, identifiers and commit messages are in English (`README.ja.md` is the only Japanese document)

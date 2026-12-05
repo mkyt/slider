@@ -3,6 +3,7 @@
 A text-based slide tool. Write in Markdown, render in the browser, export to HTML / PDF / PNG / PPTX.
 
 - Status: M8 (Mermaid, PPTX, `--bake-fit`, `doctor`, style guide) and `slider init` implemented
+- The deck language (syntax, names, diagnostics) is specified in [language.md](language.md); this document covers the architecture and the reasons behind decisions
 - Related documents: [README](../README.md), [HACKING](../HACKING.md), [writing themes](themes.md), [writing plugins](plugins.md), [distribution](distribution.md), [releasing](releasing.md)
 
 ---
@@ -38,327 +39,131 @@ A text-based slide tool. Write in Markdown, render in the browser, export to HTM
 
 ---
 
-## 2. Syntax
+## 2. The deck language: decisions
 
-Markdown (CommonMark + GFM) + YAML frontmatter + remark-directive.
+The deck language is specified in [language.md](language.md): the syntax, name resolution, the vocabulary of each layer and the diagnostics. This section keeps the **reasons** for its rules and the alternatives that were rejected, under the topics the code comments refer to (`design §2.6`). When a rule changes, change language.md and record the reason here.
 
-### 2.1 Deck
+### 2.1 Deck (language §2.2, §5.1)
 
-```markdown
----
-theme: minimal
-title: Talk title
-author: Name
-date: 2026-12-01
-size: 16:9
-plugins: [diagram, mermaid]
-tokens:
-  color-accent: "#e11d48"
-math:
-  macros: { "\\R": "\\mathbb{R}" }
----
-
-::slide{layout=title}
-
-# {{title}}
-## Subtitle
-
----
-
-# Without a layout, a slide is content
-
-Body text. :accent[A character style].
-
-A paragraph style {.lead}
-```
-
-- **Line breaks are kept** (`breaks`, default `true`): a line break inside a paragraph is a line break on the slide (a soft break becomes `<br>`), as in Marp and most slide tools. `breaks: false` in the frontmatter gives CommonMark (lines are joined)
+- **Line breaks are kept** (`breaks: true` by default)
   - Why: slide text is written line by line, and in Japanese a joined soft break shows as a space (「。 いつも」; Chromium does not drop segment breaks between CJK characters). Seen when porting a Marp deck: 50 lines needed a trailing `\`
   - Attribute blocks on the line after a paragraph (`text` ⏎ `{.lead}`) still work (attributes are read before the conversion). Diagram list items keep "first line = label" (the diagram plugin splits at a soft or hard break)
   - Rejected: keeping CommonMark as the default (every converted deck needs `\` on most lines, and wrapping prose by hand in a slide is rare); removing only soft breaks between CJK characters (still joins lines the author broke on purpose)
+- Only `---` in the source separates slides (not `***`), so a thematic break can still be drawn
 
-### 2.2 Slides
+### 2.2 Slides and directive kinds (language §4.1, §5.2)
 
-- Separator: `---` after the frontmatter (only `---` in the source; `***` and others do not count)
-- Slide settings: a leading leaf directive `::slide{...}`
-  - `layout`, `#id`, `bg`, `footer=false`, `hidden`, `toc="short name"`, `section` / `section="Title"` (start a section here, §4.1), `level=2` (the section is inside the previous chapter, §4.1), token overrides, etc.
-- Speaker notes: `::notes[...]` or `:::notes`
-- **Directive kinds**: a directive's meaning is decided by its kind (the number of colons: `:` text, `::` leaf, `:::` or more container) **and** its name. The engine's names are written as one kind: `::slide` / `::include` (leaf), `::notes` / `:::notes` (both), `:::box` `:::block` `:::cols` `:::grid` `:::swap` `:::steps` `:::step` and the slot names (container). Written as another kind (`::title`, `:::slide`, `::box`, `:box[…]`), the name is not that directive: it renders as a plain block / span with a `directive-kind` warning that names the right form (`":::title … :::/title"`)
+- **Directive kinds are checked**: a name written as another kind is not that directive, and `directive-kind` names the right form
   - Why: these were `unknown-directive` / `unknown-char-style` warnings, which hide the cause (the name is known; the colons are wrong). Seen while writing up the syntax: `::title[x]` reads naturally and silently stayed out of the title slot
   - Rejected: accepting the other kinds as aliases (`::title[x]` as a title) — two spellings per name, and the kind already says what the content can be (a label vs blocks)
+- **Positions are checked**: a slot or `notes` container inside another container gives `directive-position`
+  - Why: it used to give `directive-kind` with a message telling the author to write the container they had written; the mistake is where it is, not how it is spelled
+  - Rejected: reading slots at any depth (a slot inside a `:::block` or a column has no meaning: the slot is the whole region)
+- The editor colors directive names by the row they resolve to (structure / engine / slot / component / plugin / char style / unknown), so the resolution is visible while writing
+  - Rejected: `doctor --explain` (the question comes up while writing); a separate syntax per row (more syntax, and published decks would break)
+- Unknown `::slide` attributes warn (`unknown-slide-attr`); an attribute that names a token is a token override, so per-slide looks need no new syntax
 
-### 2.3 Slot assignment
+### 2.3 Slot assignment (language §6.2)
 
-1. The first heading in a slide → the `title` slot (not when `:::title` is given explicitly)
-2. A `:::<slot name>` container → that slot (a slot name the layout does not have warns and goes to the default slot)
-3. Everything else → the layout's default slot (`title` → subtitle / `section` → subtitle / `content`, `agenda`, `media`, `statement` → body / `two-col`, `compare` → left / `blank` → none)
+- The first heading is the title, so an ordinary Markdown document is already a deck; `:::title` exists for titles that are not the first heading
+- A slot the layout lacks moves its content to the default slot with a warning instead of dropping it (design principle 1)
 
-- `hidden` slides are left out of the output (the `includeHidden` option keeps them)
-- `{{name}}` in the text is replaced from the frontmatter, `slide.*` and `section.*` (undefined → empty string + warning)
+### 2.4 Placement and coordinates (language §5.4, §5.5, §10.2, §10.3)
 
-### 2.4 Placement and coordinates
-
-Principle: **text flows, figures are placed**.
-
-| Kind | Means | Main use |
-|---|---|---|
-| Flow | slots, flow containers (`cols` / `grid` / `swap`), `:::block` | body text, bullets |
-| Place | `:::box{x y w h}` (logical px / %) + optional `anchor` / `frame` | figures, annotations, stamps |
-| (helper) | `:::box{col=1..7 row=2..5}` | when it should line up with the grid |
+Principle: **text flows, figures are placed**. Flow (slots, flow containers, `:::block`) for body text; placement (`:::box`) for figures, annotations and stamps; grid placement (`col` / `row`) when a box should line up with the grid.
 
 #### Logical coordinates
 
-- The logical size is **decided by the deck** (`size: 16:9` → 1920×1080, `4:3` → 1440×1080; the height is always 1080)
-- Themes do not change the logical size → px coordinates mean the same thing under any theme
-- Logical px are **resolution independent** (screen, PDF and PNG all scale from the logical size). A display with a different aspect ratio gets letterboxing (no reflow)
-- The aspect ratio is fixed per deck. To change it later, `slider convert --size 4:3` converts coordinates in bulk (x × 1440/1920; `anchor`, `%` and grid positions stay) and warns about overflow
-- Elements meant to be reused across aspect ratios should use `anchor` (offsets from an edge), `%` or the grid, which need no conversion
+- The logical size is **decided by the deck**, never by the theme, so px coordinates mean the same thing under any theme. Logical px are resolution independent (screen, PDF and PNG all scale from the logical size); a display with another aspect ratio gets letterboxing, not reflow
+- The aspect ratio is fixed per deck. A planned `slider convert --size 4:3` converts coordinates in bulk (x × 1440/1920; `anchor`, `%` and grid positions stay) and warns about overflow. Elements meant to be reused across aspect ratios should use `anchor`, `%` or the grid, which need no conversion
+- The standard grid is decided by the deck too (`grid:`); the theme decides only margins and gap
 
 #### Flow containers
 
-Flow containers divide **the inside of one slot** (or of a block, or of another flow container) without coordinates. Their content stays in the slot's flow, so fit shrinks it with the rest of the slot. They are CSS grids; `gap` and the alignments are the only looks they decide.
-
-```markdown
-:::cols{ratio=2:1 gap=l}
-:::block
-### Body
-Text that needs two blocks
-:::/block
-![](fig.svg)
-:::/cols
-
-:::grid{cols=3 gap=m}
-- Card 1
-- Card 2
-- Card 3
-:::/grid
-
-:::swap
-- ![](arch-1.svg)
-- ![](arch-2.svg)
-- ![](arch-3.svg)
-:::/swap
-```
-
-| Container | Arrangement | Attributes |
-|---|---|---|
-| `cols` | one row of columns | `ratio=2:1` (any number of parts, `1:2:1`; default: equal), `gap`, `valign`, `align`, `steps` |
-| `grid` | equal cells, wrapping into rows | `cols=n` (default: as `:::diagram{type=cards}`, one row up to 4, otherwise ⌈n / ⌈n/4⌉⌉), `gap`, `valign`, `align`, `steps` |
-| `swap` | layers in one place, one shown at a time (§2.6) | `at`, `valign`, `align` |
-
-- **Cells**: if the content is a single list, each top-level item is a cell; otherwise each block is a cell. A cell of several blocks is written as a `:::block` (below), which is then the cell itself (so `style=` frames the whole cell and grid rows give equal heights). The same rule for all three containers
-  - Images side by side are written as a list (`- ![](a.svg)`). Images on consecutive lines are one paragraph (one cell; with `breaks: true` they even stack vertically), so a paragraph holding several images and nothing but line breaks gives `flow-images`
-  - Rejected: splitting such a paragraph into cells automatically (a special rule where the list form is about as short, design principle 4); a dedicated cell name (`:::col`, `:::cell`) — `:::block` already is the in-flow container, and one wrapper for every container is easier than `col` for `cols` and something else for the rest
-- **Widths**: a container takes the full width of where it is (the slot's content box — after `reserve` — a column, a block); `ratio` divides what is left after the gaps as fractions (`minmax(0, 2fr) minmax(0, 1fr)`, so an image cannot widen its column). Not aligned to the standard grid: that is only possible when the container spans the slot, and a slide that should line up with the grid uses `two-col` / `compare`
-- **Heights**: a row is as tall as its tallest cell; cells stretch to it (equal-height frames). `valign=top|center|bottom` aligns the cells' content instead; `align=left|center|right` aligns text and inline images (the names of the slot `valign` and `statement`'s `align`). Defaults: top, left
-- `gap`: `s / m / l` (theme tokens `--space-s/m/l`) or logical px, as for boxes. Default `m`; it is also the row gap of `grid`
-- **Counts**: `ratio` with a different number of parts than cells gives `cols-count` (the usual cause is a column of several blocks without `:::block`). The grid then does what CSS grids do (extra cells go to a new row, missing ones leave an empty column). A warning, not an error: errors are for input that cannot be interpreted (design principle 1), and a slightly broken slide is more useful than no export
-- **Steps**: `:::cols{steps}` / `:::grid{steps}` reveal the cells one by one (`steps=n` starts at n), as for any container with `steps` (§2.6), with cells as the unit
-- Placed boxes inside a flow container leave it as anywhere else; a flow container is not a `frame`
+- Cells: one rule for all three containers (a single list → items, otherwise blocks; a cell of several blocks is a `:::block`)
+  - Rejected: splitting a paragraph of images into cells automatically (a special rule where the list form is about as short, design principle 4); a dedicated cell name (`:::col`, `:::cell`) — `:::block` already is the in-flow container, and one wrapper for every container is easier than `col` for `cols` and something else for the rest
+- Widths are not aligned to the standard grid: that is only possible when the container spans the slot, and a slide that should line up with the grid uses `two-col` / `compare`
+- `cols-count` is a warning, not an error: errors are for input that cannot be interpreted (design principle 1), and a slightly broken slide is more useful than no export
 - Layouts vs flow containers: a layout is the arrangement of the whole slide, repeated across the deck — `two-col` / `compare` keep fit per column, `fit-group` across slides, aligned head slots and columns on the standard grid. Flow containers arrange part of a slot (an introduction, then two columns, then a conclusion), or what no layout has (three columns, cards, logos)
 - Rejected: a flex `stack{dir=row|column}` (`cols` and `grid` cover the arrangements; the name went to overlapping, then to `swap`)
 
 #### Placing (box)
 
-```markdown
-:::box{x=1120 y=360 w=640}
-![](fig3.png)
-:::/box
-
-:::box{anchor=bottom-right x=-40 y=-40 w=300}
-DRAFT
-:::/box
-
-:::box{col=8..12 row=2 style=callout}
-An annotation (no row end → the height follows the content)
-:::/box
-```
-
-| Attribute | Meaning |
-|---|---|
-| `x y w h` | logical px (default) or `%`. Without `h`, the height follows the content |
-| `anchor` | reference point: `top-left` (default) / `top` / `top-right` / `left` / `center` / `right` / `bottom-left` / `bottom` / `bottom-right`. `x y` are offsets from it. Spelled-out centers (`bottom-center`, `center-left`) and either order (`left-top`) are aliases; an unknown value warns and uses `top-left` (the same reading for theme master elements, checked when the theme is loaded). Rejected: only the nine names — `bottom-center` silently became `bottom-left` (`center` was dropped) and was hard to trace |
-| `frame` | reference area: `content` (default; the area inside the margins) / `slide` (the whole slide, for bleeds) / `slot:<name>` |
-| `col=a..b row=c..d` | cells of the standard grid (1-based, inclusive) |
-| `z` | stacking order (default: source order). Negative = behind the slot text (slides isolate their stacking context) |
-| `fit=shrink` | text fit, only with a fixed height (same quantized search as slots) |
-| `fit=contain\|cover\|fill` | for a box holding a single image with a fixed `h` (`object-fit`; default `contain`) |
-| `style` | a theme box style (`box-styles` → `.bs-<name>`) |
-| `overlap=allow` | no overlap warning (stamps, labels meant to sit on text) |
-
-- A `box` with placement attributes (`x y anchor frame col row reserve wrap`) is not subject to slot assignment. It is taken out at any depth (also from a slot container or a `:::step`, whose step it inherits), except inside another box: a placed box inside a box is positioned relative to that box
-- **`:::block` is the container in the flow; `:::box` leaves it** — the CSS distinction between in-flow and out-of-flow (`position: absolute`, or a float for `wrap`). A block takes `w` / `h`, `style`, `fit=contain|cover|fill`, `id` / `class`; placement attributes (and `z`, `overlap`, `gap`, `shape`, `target`, `fit=shrink`, which only mean something for a placed box) warn (`block`) and are ignored. Output: `div.box.block`, so box styles (`box-styles`, `.bs-<name>`) apply to both. A block holding one image is a media block, as for boxes
-  - A `box` without placement attributes is a mistake: it gives the warning `box-in-flow` and is rendered as a `:::block` (attributes a block does not take warn as for a block). `:::box` always means a placed box
-    - Why: with `:::block` in place, the in-flow `:::box` was the one remaining case where the same directive had two meanings, kept only for decks and components written before `block` (an info). Making it a warning keeps those decks rendering (design principle 1) while the name says one thing
-    - Rejected: dropping the content or rendering it as an unknown directive (a broken slide for a fixable spelling); keeping it as an info (`doctor` would keep calling such decks clean)
+- **`:::block` is the container in the flow; `:::box` leaves it** — the CSS distinction between in-flow and out-of-flow
   - Why: with flow containers the in-flow container is written in decks every day (a column, a card), and a `box` there reads as a framed rectangle. Rejected: `div` (an HTML word; every container is a div); renaming `box` to `block` for both roles (placed figures would read `:::block{x=…}`, and the rename would reach theme keys, warning codes and published decks). This reverses an earlier choice of one name for both (a component could switch by passing `x` / `y` through): no component does, and a placed and an in-flow callout are different components anyway
-- **Image shorthand**: a paragraph holding only an image, whose trailing attributes (§2.5) include a box attribute (anything in the table above except `id` / `class`), becomes a box around that image: `![](fig3.png){x=1120 y=360 w=640 reserve=right}` = `:::box{x=1120 y=360 w=640 reserve=right}` + the image + `:::`. Classes and the id go to the box. Only `{.class}` / `{#id}` keep the old meaning (paragraph style). Most placed boxes hold one image, so this is the common form. Rejected: a dedicated directive (`::figure{src=…}`) — the image syntax is already what people write, and the trailing-attribute syntax already exists (and is what a future `pdf-figure` uses: `{page=4 clip=…}`)
-- A box holding exactly one image (and nothing else) is a **media box**: the image fills the box width (`w` only → height follows the aspect ratio; `h` only → width follows; both → `object-fit`)
-- Grid placement uses the content grid itself: the box is an absolutely positioned grid item, so its containing block is the grid area (`x y w h anchor` then work inside those cells; default width 100%, and full height when `row` has an end). `frame=slot:<name>` uses the slot's grid area the same way (a slot the layout lacks warns and falls back to `content`)
-- Placed boxes are drawn after the slots (on top). `frame=slide` boxes go into a `.slide-boxes` layer above the master elements
-- Unknown attributes warn and pass through as `data-*`; invalid values warn and fall back (never stop rendering)
-- The standard grid is **decided by the deck, not the theme**. Default 12 columns × 6 rows; `grid: 24x12` changes it per deck. The theme decides only the margins and the gap
+  - A `box` without placement is a warning (`box-in-flow`) rendered as a block. Why: with `:::block` in place, the in-flow `:::box` was the one remaining case where the same directive had two meanings, kept only for decks and components written before `block` (an info). A warning keeps those decks rendering (design principle 1) while the name says one thing. Rejected: dropping the content or rendering it as an unknown directive (a broken slide for a fixable spelling); keeping it as an info (`doctor` would keep calling such decks clean)
+- **Image shorthand**: most placed boxes hold one image, so `![](f.png){x=… w=…}` is the common form. Rejected: a dedicated directive (`::figure{src=…}`) — the image syntax is already what people write, and the trailing-attribute syntax already exists (and is what a future `pdf-figure` uses: `{page=4 clip=…}`)
+- **`anchor` aliases**: spelled-out centers (`bottom-center`, `center-left`) and either order are accepted, an unknown value warns. Rejected: only the nine names — `bottom-center` silently became `bottom-left` (`center` was dropped) and was hard to trace
+- `reserve`: several boxes reserving the same side take the furthest reach, not the sum — the boxes overlap the same strip of text
+- `wrap` is left or right only: wrapping on both sides of a centered figure is impossible (Chromium does not implement CSS Exclusions); use three `cols`
+- `target` for `wrap` is decided at compile time, before anything is measured, so it cannot follow the box's position
+- Unknown attributes pass through as `data-*` and invalid values fall back: rendering never stops on a box
+- Planned image adjustment: `crop=l,t,r,b` (cut each side by %); not implemented
 
-#### Figures and text
+### 2.5 Styles (language §2.4, §5.8, §7.1)
 
-| Setting | Behavior | Good for |
-|---|---|---|
-| `overlay` (default) | drawn on top without affecting text; warns on overlap | putting a figure in empty space |
-| `reserve=left\|right\|top\|bottom` | shrinks one side of the overlapped slot by the box | separating text and figure cleanly |
-| `wrap=left\|right` | text wraps around it (left or right edge only) | using the short lines beside a figure |
+- No raw values (colors, sizes) in the text; the deck refers to names. Raw HTML / `<style>` stays as an escape hatch
+- **`block-attrs`** explains a trailing `{…}` that was not read
+  - Why: the braces otherwise stay in the text with no other sign (or, for an image, the figure silently stays in the flow and only an `overflow` warning shows). Seen when porting a Marp deck, whose markdown-it-attrs reads `）{.small}`
+  - Rejected: reading `{` without a space before it (braces in ordinary text such as `f(x){…}` would turn into attributes); parsing the attribute block before remark-directive (a second tokenizer for one case; the container form already covers it)
+- **One attribute block per paragraph**, at its end; a second block or consecutive image shorthands warn
+  - Why: seen when porting a Marp deck: both mistakes printed the attributes on the slide with no warning (the consecutive images showed only as an `overflow`), and `doctor` reported no problems. Marp's markdown-it-attrs attaches each block to the element before it, so both forms look natural to Marp users
+  - Rejected: reading several blocks per paragraph or attaching each block to the preceding image (a second attribute model next to the block one, design principle 4); splitting a paragraph of shorthand images into boxes automatically (a special rule where a blank line says the same)
 
-```markdown
-:::box{x=1120 y=360 w=640 reserve=right}
-![](fig3.png)
-:::/box
+### 2.6 Steps (language §5.6, §10.1)
 
-:::box{wrap=right y=240 w=640 gap=m shape=alpha target=body}
-![](fig3.png)
-:::/box
-```
-
-- `y` of `wrap` is the distance from the top of the target slot; `anchor=bottom` measures from the bottom
-- `shape=alpha` wraps along the image's transparency (`shape-outside`); `circle` / `polygon` also work
-- `target` names the slot to wrap (default: the slot container the box was written in, else the layout's default slot — the slot is decided at compile time, before anything is measured)
-- `x` is ignored with `wrap` (the box sits at the edge); `y` is px only
-- `reserve` targets every slot whose rectangle the box overlaps (or `target`). **Several boxes reserving the same side of a slot: the one reaching furthest in wins** (max of the paddings), not the sum — the boxes overlap the same strip of text. `gap` (default `m`) is kept between the text and the box
-- Wrapping on both sides of a centered figure is impossible (Chromium does not implement CSS Exclusions); use three `cols` instead
-
-#### Image adjustments
-
-- `fit=contain|cover`, `crop=l,t,r,b` (cut each side by %)
-
-### 2.5 Styles
-
-- Paragraph styles: `{.lead}` at the end of a paragraph (a custom remark plugin). Attributes `{.x #id key=value}` work too
-  - The attributes of a list item's **first paragraph** go on the `<li>` (`- item {data-state=done}`; tight lists have no paragraph element)
-  - A trailing `{…}` that looks like attributes (`.x`, `#x` or `key=` inside) but was not read gives a `block-attrs` warning (not when the paragraph ends with a text directive, `:accent[x]{.y}`: those braces are the directive's attributes) with the reason: no space before `{` (`（注）{.caption}`; an image or link right before needs none, `![](x.png){w=50%}`), or `:name` inside, which remark-directive has already parsed as a text directive (`![](x.png){frame=slot:body}`; the `:::box{frame=slot:body}` form works)
-    - Why: the braces otherwise stay in the text with no other sign (or, for an image, the figure silently stays in the flow and only an `overflow` warning shows). Seen when porting a Marp deck, whose markdown-it-attrs reads `）{.small}`
-    - Rejected: reading `{` without a space before it (braces in ordinary text such as `f(x){…}` would turn into attributes); parsing the attribute block before remark-directive (a second tokenizer for one case; the container form already covers it)
-  - A paragraph takes **one** attribute block, at its end. An attribute block right after an image or link that is not the last thing in the paragraph also gives `block-attrs`: a second block (`![](x.png){w=600} {.lead}`: `{w=600}` stays as text and the image keeps its own size), or image shorthands on consecutive lines (one paragraph: the first image's attributes stay as text and only the last block is read, so neither image becomes a box; the message says to put a blank line between them). Box attributes (`x y w h anchor frame …`; not `style` / `id` / `class`) read at the end of a paragraph that is not a lone image give `block-attrs` too, since only the image shorthand uses them
-    - Why: seen when porting a Marp deck: both mistakes printed the attributes on the slide with no warning (the consecutive images showed only as an `overflow`), and `doctor` reported no problems. Marp's markdown-it-attrs attaches each block to the element before it, so both forms look natural to Marp users
-    - Rejected: reading several blocks per paragraph or attaching each block to the preceding image (a second attribute model next to the block one, design principle 4); splitting a paragraph of shorthand images into boxes automatically (a special rule where a blank line says the same)
-- Character styles: `:accent[text]` (a text directive)
-- No raw values (colors, sizes) in the text; refer to names. Raw HTML / `<style>` is allowed as an escape hatch
-
-### 2.6 Steps
-
-```markdown
-:::steps
-- First
-- Second
-:::/steps
-
-:::step{at=3}
-![](result.png)
-:::/step
-```
-
-Elements get `data-step=n`. The renderer's state is (slide, step).
-
-- **Step 0 is the state right after entering the slide**. An element with `data-step=n` is shown at step ≥ n. Positions are 0..`steps` (`SlideOutput.steps` = the largest `data-step` in the slide; `data-steps` on the section element)
-- Numbering is per slide in source order (continuing across slots). Core assigns it on the mdast (after component expansion, before slot assignment)
-  - `:::steps`: the container itself is not output (unwrapped). A direct child list is numbered per **top-level item** (`<li data-step>`; nested items go with their parent); other blocks are wrapped in `<div class="step" data-step>` and numbered one by one. `at=n` sets the first number
-  - `:::step{at=n}`: outputs its contents as `<div class="step" data-step=n>`. Without `at`, the largest number so far + 1. `at` must be an integer ≥ 1 (otherwise a `step-at` warning and the next number)
-  - Any other container directive with a `steps` attribute (`:::diagram{type=process steps}`) stays as it is, and the **top-level items** of its direct child list get the next numbers (`steps=n` sets the first). The owning plugin reads the number with `stepOf(listItem)` (`@slider/core`) and puts `data-step` on its output
-  - Paragraph attributes `{data-step=2}` and `data-step` in plugin output use the same mechanism (the step count is the largest value in the output hast)
-  - `:::steps` / `:::step` inside `:::notes` keep their contents without numbering
-- **`until=n`** on `:::steps` / `:::step` hides the content again from step n on (Slidev's `v-click.hide`, reveal's fade-out). `:::step{until=3}` without `at` is shown from the start (step 0) until 3; on `:::steps` every item disappears at n, so n must be after the last item. A value not after the step gives `step-until` and is ignored. Output: `data-step-until=n`; `until` counts toward the slide's steps but does not move the next automatic number. Paragraph attributes can use `{data-step=1 data-step-until=3}` directly
-- **States**: the renderer gives every `data-step` element one state class: `.step-future` (not yet reached), `.step-current` (revealed at this step), `.step-past` (revealed earlier), `.step-gone` (after `until`). The engine CSS is `.step-future, .step-gone { visibility: hidden }` (**space is kept, so fit does not change with the step**; a gone element leaves a gap — swapping in place is for `:::swap`, below). Themes must not set `visibility: visible` (it would show through hidden slides)
-  - **Summary rendering**: where a slide is seen as a whole rather than at a moment of the talk — non-current slides, the overview, `--steps=final` export, the editor preview of other slides — it is shown at its last step **without** past / current (`applyStep(slide, step, { summary: true })`), so a step style does not dim the page. `--steps=all` and the presenter view's "next" show the real states
-- **Step styles** (the look of the states belongs to the theme): `step-styles: { dim: { past: { opacity: 0.35 } }, focus: { past: …, current: … } }` in theme.yaml → class `.ss-<name>`, generated as `.ss-dim.step-past, .ss-dim .step-past { … }`. Used as `:::steps{style=dim}` / `:::step{style=…}` (on each stepped element; space-separated for several), `::slide{step-style=dim}` or frontmatter `step-style: dim` (on the section; `step-style=none` turns the deck's off for one slide). An unknown name gives `unknown-step-style`. `minimal` ships `dim`, `highlight`, `focus`
+- **Hidden states keep their space** (`visibility: hidden`), so fit does not change with the step. Themes must not set `visibility: visible` (it would show through hidden slides)
+- **Summary rendering** (a slide seen as a whole is shown at its last step without past / current) so a step style does not dim the overview, other slides or the default export
+- **Step styles** (`past` / `current` looks named by the theme)
   - Why: Marp, Slidev and reveal.js all dim past items or emphasize the current one; reveal.js does it with 17 fragment classes written in the deck. Keeping the names in the theme follows "looks live in the theme" and works like box styles (`.bs-`), and `past` / `current` cover what the effects are used for
   - Rejected: reveal's per-element effect classes in the syntax (looks in the deck); plain classes on `:::steps` (`:::steps{.dim}`: the container is unwrapped, and an unknown name would pass silently); a `data-step-state` attribute instead of classes (`.step-future` already existed and themes match classes like the paragraph styles); dimming in `--steps=final` export (every slide would end dimmed)
-- **`:::swap`** (a flow container, §2.4): its layers (cells) sit in one grid cell, so the container is as large as its largest layer and fit does not change with the step. **Only the last revealed layer is visible.** The first layer has no step of its own (it shows whenever the swap does); every further layer takes the next number, like a `:::step` without `at`, and core gives each layer `until` = the next layer's step. A layer written as `:::step{at=n}` takes n. `:::swap{at=n}` numbers the second layer n and the rest after it, to follow a `:::steps` list (`at=2` changes the figure with the second item)
-  - Layers get the class `swap-layer` and no past / current state (a visible layer is the swap's content, not a revealed step; a step style on the slide would otherwise dim it). Summary rendering and `--steps=final` show the last layer — **intermediate layers are not in the default export** (`--steps=all` has them)
-  - A swap with one layer gives `swap-layers`; layers whose steps do not increase give `swap-order`
+- **`until`**: Slidev's `v-click.hide`, reveal's fade-out. It counts toward the slide's steps but does not move the next number, so adding an `until` does not renumber what follows
+- **`:::swap`**
   - Why: swapping figures, formulas or code in place while the text around stays is common (reveal.js / Quarto `r-stack`, Slidev `v-switch`, Beamer `overprint`, Typst `alternatives`). With `:::step{at until}` every layer needs two hand-kept numbers. Typst's form — layers in order, no numbers — is the shortest; the rule lives in the container ("one visible layer"), so step numbering is unchanged
+  - Layers have no past / current state: a visible layer is the swap's content, not a revealed step; a step style on the slide would otherwise dim it
   - Rejected: a `steps` attribute required on the container (a swap has no meaningful state without steps, so it would be boilerplate); the name `stack` (reads as accumulating — reveal's `r-stack` does accumulate); `alternatives` (long); keeping earlier layers visible underneath (reveal's default: they show through unless each one is faded out)
-- **Step markers in notes**: inside `:::notes`, a paragraph or list item starting with `[step]` (next step) or `[step:n]` begins the part for that step; what comes before the first marker is step 0. The markers are removed from the output; the parts become `<div class="note-step" data-note-step=n>` (top-level blocks) or `<li data-note-step=n>` (top-level list items). The presenter view dims the past parts and marks the current one (`.note-past` / `.note-current` / `.note-future`) and scrolls it into view. Notes without markers are unchanged
+- **Step markers in notes** (`[step]`)
   - Why: Slidev's `[click]`; long notes for a slide with steps are hard to follow in the talk. Rejected: `:::step` inside notes (notes already unwrap step containers, and a directive per paragraph is heavy for notes); markers anywhere inside a paragraph (a part must be a block to be styled)
   - `data-note-step` is not `data-step`: notes are inside the slide's section and must not add steps
-- **Step map** (`SlideOutput.stepEvents`, `slider steps`, the editor's step gutter and step bar): core reads the slide's compiled output and lists what happens at each step — `show` (an element with `data-step`), `hide` (`data-step-until`), `swap` (a `:::swap` layer after the first), `code` (a step of a code highlight, with the lit lines), `note` (a notes part from `[step]`) — with a short name (`item "Add a cache"`, `image arch-2.svg`, `code lines 5-9`) and the source line (`data-src`, so only with `sourceLines`; dev and `slider steps` turn it on). Reading the output rather than the syntax covers every producer (`:::steps`, `:::step`, `steps` attributes, block attributes, plugins)
-  - Checks on the map (compile diagnostics): `step-empty` (a step where nothing on the slide changes, typically an `at=` that skips a number; only the notes changing still counts as empty), `note-step` (a `[step:n]` past the slide's last step), `swap-follow` (info: a swap whose layers change only after every other step of the slide — often a swap meant to follow a list without `at=`)
+- **Step map** (`SlideOutput.stepEvents`, `slider steps`, the editor's step gutter and bar) is computed from the compiled output, not the syntax, so it covers every producer (`:::steps`, `:::step`, `steps` attributes, block attributes, plugins)
   - Why: step numbers are implicit (source order, `at=`, `until`, swap layers, code segments), and the only way to see them was stepping through the slides or `--steps=all` images. A text map lets a person or an AI agent check them without a browser
   - Rejected: computing the map in the browser (would need Chromium for the CLI; the output already has every number); a step-by-step PNG for checking (slow, and a picture does not say which source line acts)
-- Keys: → / Space / PageDown / Enter go to the next step (after the last, step 0 of the next slide); ← / PageUp / Backspace go back (entering the previous slide at its last step). ↓ / ↑ move by slide (↓ to step 0 of the next, ↑ to the last step of the previous). Home / End. Presentation controls are in §6.5
-- The position in the URL is `#n` (step 0) / `#n.s`
-- Export: `--steps=final` (default; one page per slide with every step shown) / `all` (one page for each of step 0..N; PNG files are `NNN-S.png`)
+- Implementation: core numbers the steps on the mdast (after component expansion, before slot assignment); the number lives in `data.sliderStep` and becomes `data-step` / `data-step-until`. Plugins read an item's number with `stepOf(listItem)`. The renderer's state is (slide, step); `applyStep` sets the state classes
+- Navigation: → / Space / PageDown / Enter go to the next step (after the last, step 0 of the next slide); ← / PageUp / Backspace go back (entering the previous slide at its last step); ↓ / ↑ move by slide; Home / End. The URL holds `#n` / `#n.s`. Export: `--steps=final` (default) / `all` (`NNN-S.png`)
 
-### 2.7 Splitting into files
+### 2.7 Splitting into files (language §5.3)
 
-```markdown
-::include{src=sections/01-intro.md}
-```
-
-- An included file may contain `---` and expand into several slides
-- Relative paths resolve against the included file
-- Included files cannot have frontmatter (deck settings are in the root only)
-- Cycles are detected; included files are watched (missing ones too)
-- Source maps keep (file, position): nodes from an included file have `position.file`, so diagnostics and `SlideOutput.source` point at that file and line
-- Expansion happens on the mdast before slide splitting (`::include` works at any depth, but only `---` directly under the root breaks slides)
-- Relative image URLs in included files (`![]()`, `[id]: url`, `::slide{bg=x.png}`) are rewritten relative to the deck. Files outside the deck directory are not served (warning)
-- An image path that matches a file only when case is ignored (`img/fig.png` for `img/Fig.png`) gives an `image-missing` warning naming the file on disk, and the file is served and watched under its real name (so `doctor` does not also call it unused)
-  - Why: macOS and Windows find the file, so the deck looks right while writing and the image is missing on Linux (CI, a server). Seen when porting a deck that referred to `hippocrates.jpg` for `Hippocrates.jpg`
-  - Names that differ only in Unicode normalization (NFC / NFD) are treated as the same file
-- **No parameters**: `src` is the only attribute; others give `include-attr` and are ignored. `{{name}}` in an included file is an ordinary template variable (deck context, §4.1). A reusable part with parameters is a component (§4.2)
+- Included files have no frontmatter: deck settings live in the root only
+- Source maps keep (file, position) so diagnostics point at the included file and line
+- **Case mismatches** in image paths (`img/fig.png` for `img/Fig.png`) give `image-missing` naming the file on disk, and the file is served under its real name
+  - Why: macOS and Windows find the file, so the deck looks right while writing and the image is missing on Linux (CI, a server). Seen when porting a deck that referred to `hippocrates.jpg` for `Hippocrates.jpg`. Names that differ only in Unicode normalization (NFC / NFD) are the same file
+- **No include parameters**
   - Why: include parameters were a second substitution mechanism next to components, with different rules (replaced after parsing, in text and directive attributes, no escaping; an empty value kept `key=""`; no `if` / `each`). Including a file with parameters is what a component is, and a component also gets `{{children}}`, defaults and required checks. Splitting a deck into files needs no parameters
   - Rejected: aligning include parameters with the component rules (two mechanisms that do the same thing); dropping the attributes silently (a deck that used them would lose text with no sign)
 
-### 2.8 Closing container directives
+### 2.8 Closing container directives (language §2.3)
 
-```markdown
-:::step
-Appears first
-
-:::block{style=callout}
-Inside the step
-:::/block
-
-Still in the step
-:::/step
-```
-
-- **`:::/name` closes the innermost open `name`**. It is the recommended way to close a container (the skill, README, examples and generated decks use it); a bare `:::` still works
-- **A bare `:::` closes the innermost open container** (one whose opening fence is not longer than it). Explicit fence lengths (`::::step` around `:::box`) keep working and mean the same as before
-- Diagnostics (warnings, with the line):
-  - `directive-close-mismatch`: a closing line also closes containers opened inside the one it closes (`:::/step` while `:::box` is open). HTML-like recovery: they are closed there
-  - `directive-close-stray`: `:::/name` with no open `name`; the line is ignored
-  - `directive-unclosed`: a container still open at the end of the file (it runs to the end, as in remark-directive)
-- Implementation: before parsing, core pairs fence lines with a stack and rewrites fence lengths so that remark-directive sees the same nesting (each container gets one colon more than the longest fence inside it, including `:::` lines inside code blocks it contains, which would otherwise close it). Lines inside code, math, HTML and frontmatter are skipped; they are found by parsing the same source without remark-directive (with it, a `:::` in a code block can close the container around it and break the code block). Only fence lines change and the line count stays, so source mapping by line is unaffected. Included files are paired on their own
-- The editor highlights `:::/name`, completes it with the open containers (innermost first), and completing a container name on an empty line also inserts its `:::/name`
+- `:::/name` is the recommended close (the skill, README, examples and generated decks use it); a bare `:::` still works
 - Why:
   - remark-directive pairs fences by length, like code fences, and CommonMark checks containers from the outside in: a bare `:::` meant for an inner `:::box` closes the outer `:::step` (and the box with it), and the rest of the step silently falls outside. Nesting needed longer fences outside
   - With lengths, the depth information lives **outside** the pasted text: moving a `:::box` into a `:::step` means lengthening the step's fence, not anything in the pasted lines. Named closes paired with a stack make a balanced block self-contained, so it works at any depth (copy and paste between slides and decks, AI edits)
   - Readability: a long slot or a run of `:::left-head` / `:::left` / `:::right-head` / `:::right` is easier to follow when the closing line says what it closes
   - Mistakes surface as warnings (a mismatched or missing name) instead of content silently moving out of a block
 - Rejected: forking remark-directive to close the innermost container (keeping up with upstream); keeping length-based nesting with a warning only (the burden stays on the writer and on paste); making `:::/name` mandatory (breaks existing decks, verbose for short blocks such as a few lines of `:::notes`); a warning for bare `:::` in `doctor` (noise for existing decks)
+- Implementation: before parsing, core pairs fence lines with a stack and rewrites fence lengths so that remark-directive sees the same nesting (each container gets one colon more than the longest fence inside it, including `:::` lines inside code blocks it contains, which would otherwise close it). Lines inside code, math, HTML and frontmatter are skipped; they are found by parsing the same source without remark-directive (with it, a `:::` in a code block can close the container around it and break the code block). Only fence lines change and the line count stays, so source mapping by line is unaffected
+- The editor highlights `:::/name`, completes it with the open containers (innermost first), and completing a container name on an empty line also inserts its `:::/name`
 
-### 2.9 Code block attributes
+### 2.9 Code block attributes (language §5.7)
 
-````markdown
-```ts {2-3|5|all}
-```
-
-```ts {2-3|5 at=3 lines=true start=12}
-```
-````
-
-- The info string after the language takes one attribute block. A **leading positional value** is the line highlight, written as in Marp and Slidev: line numbers and ranges separated by `,`, steps separated by `|`, plus `all` / `none`. Each `|` is a step on the step timeline of §2.6 (`at=n` sets the number of the first change; otherwise the next number)
-- The other attributes use slider's own `key=value` form (`lines=true`, `start=12`), as in every other attribute block
-  - `at=n`: the step of the first highlight change (an integer ≥ 1; otherwise a `step-at` warning and the next number)
-  - `lines=true`: line numbers. `start=n` (an integer ≥ 0) numbers from n and turns line numbers on unless `lines=false`
-  - `.class` / `#id` go on the `<pre>`. Unknown keys, a malformed highlight and lines past the end give `code-attr` warnings
-- Highlight line numbers are positions in the block (1 = its first line), not the displayed numbers of `start=`, as in Slidev. `all` lights every line, `none` no line (every line dimmed)
-- A block without a language takes the attributes in place of the language (```` ```{2,3} ````)
+- Why: decks ported from Marp and Slidev keep their highlights unchanged (`{2,4-5}` / `{2-3|5}`), and slider's other attributes stay one form (`key=value`, not Slidev's `{lines:true}` object). reveal.js's `[1-2|3]` is not accepted (a second syntax for the same thing)
+- Highlight line numbers are positions in the block, not the displayed numbers of `start=`, as in Slidev
+- Rejected: `{lines="2-3|5"}` only (every ported highlight would need rewriting); Slidev's second brace group `{2,3}{lines:true}` (two attribute forms in one deck)
 - Implementation:
   - Core (`code-meta.ts`) reads the block; `assignSteps` gives the segments after the first the next step numbers (`codeStepsOf(code)`, like `stepOf` for diagram items). Inside `:::notes` nothing is numbered and only the first segment is shown
   - plugin-highlight writes a **state sequence**: `data-step-seq="0 3 4"` on the `<pre>` (the step where each segment begins) and `data-seq-on="0 2"` on each `.line` (the segments that light it). The renderer's `applyStep` puts `.seq-on` on the lines of the current segment (`data-seq-state` on the `<pre>`); the plugin CSS dims the others (`--code-dim-opacity`, default 0.35). Both core (`countSteps`) and the renderer (`stepsOf`) count the largest step of a sequence, so a slide whose only steps are highlights still has them
   - The state sequence is generic (any element and its `data-seq-on` descendants), so later per-state features can reuse it instead of adding their own step logic
   - Without the plugin (`highlight: false`) the steps are still numbered but nothing is drawn: the following steps keep their numbers whether the plugin is on or not
-- Rejected: one `data-step` element per segment toggled with `.step-future` (that class hides, and the engine CSS must keep it hiding); a client script listening to `slider:slidechange` (clones for the presenter view and `--steps=all` are stepped with `applyStep` and fire no event); an opacity transition (non-goal: animations)
-- Why: decks ported from Marp and Slidev keep their highlights unchanged (`{2,4-5}` / `{2-3|5}`), and slider's attributes stay one form (`=`, not Slidev's `{lines:true}` object). reveal.js's `[1-2|3]` is not accepted (a second syntax for the same thing)
-- Rejected: `{lines="2-3|5"}` only (every ported highlight would need rewriting); Slidev's second brace group `{2,3}{lines:true}` (two attribute forms in one deck)
+- Rejected (implementation): one `data-step` element per segment toggled with `.step-future` (that class hides, and the engine CSS must keep it hiding); a client script listening to `slider:slidechange` (clones for the presenter view and `--steps=all` are stepped with `applyStep` and fire no event); an opacity transition (non-goal: animations)
 
 ---
 
@@ -372,17 +177,7 @@ The **layout kinds and slot names are fixed by the engine**; a theme implements 
   - Why: a deck must read the same under any theme, and the tools (completion, style guide, doctor, the AI skill) need the vocabulary without reading the theme. The screen arrangements typical presentations need are well known from existing tools (PowerPoint's slide layouts: title, title and content, two content, comparison, picture with caption, …), so a small fixed set covers them when the differences are parameters (`ratio`, `side`, `align`). What remains is covered elsewhere: arrangements inside a slot by flow containers (§2.4), fixed shapes (a quote, a big number) by components (§4.2), free placement by boxes
   - Rejected: theme-defined layouts (decks would depend on one theme, and the vocabulary would no longer be known in advance); theme layouts with a declared fallback to a built-in one (`fallback: statement`, slot mappings) — keeps decks readable under other themes, but adds a mapping concept with no use case that components and flow containers cannot cover. Reconsider only with one
 
-| layout | slots | params |
-|---|---|---|
-| `title` | title, subtitle, meta | — |
-| `section` | title, subtitle | `number` |
-| `content` | title, body | — |
-| `two-col` | title, left, right | `ratio=1:1\|2:1\|1:2` |
-| `compare` | title, left-head, left, right-head, right | `ratio` |
-| `media` | title, media, caption, body | `side=left\|right\|full` |
-| `statement` | body | `align` |
-| `agenda` | title, body | — |
-| `blank` | — | — |
+The layouts, their slots, parameters and default slots are listed in language §6.1.
 
 Master elements (header, footer, page number, logo) are hidden on `title` / `section` by default; each slide can switch them.
 
@@ -485,66 +280,40 @@ A generated deck showing every layout, style and diagram type, for developing th
 
 ---
 
-## 4. Reuse
+## 4. Reuse: decisions
 
-Instead of special-casing the table of contents and the like, three general mechanisms.
+Instead of special-casing the table of contents and the like, three general mechanisms: the deck context (data), components (logic-less templates) and insert rules. They are specified in language §9 (and §3.1 for how they differ); this section keeps the reasons.
 
-### 4.1 Deck context (data)
+### 4.1 Deck context (language §9.2)
 
-```ts
-{
-  ...meta, meta: { title, author, date, ... },   // frontmatter (also spread at the top level)
-  outline: { sections: [{ id, title, tocTitle, index, number, level, parent, slideIndex, page, state }] },
-  section: { id, title, tocTitle, index, number, level, parent, slideIndex, page },  // current section (index=-1 if none)
-  slide: { index, number, total, id },
-}
-```
-
-- A section starts at a non-hidden slide with `layout=section`, **or at any non-hidden slide with a `section` attribute** (`::slide{layout=agenda section="Chapter 2"}`). `title` is the `section=` value, else the slide's title (bare `section`; no title → `section-title` warning). `id` is `::slide{#id}` or `section-<index + 1>`; `tocTitle` is `toc=` or the title
+- **Sections can start at any slide** (`::slide{section="Chapter 2"}`), not only at `layout=section`
   - Why: decks converted from other tools often switch chapters at a repeated table-of-contents slide rather than a divider slide. Without the attribute, the footer's chapter name needed a class on every slide mapped to a name in CSS, which breaks when slides move. With it, the slides after the start inherit `{{section.title}}` as usual
   - Rejected: a separate "chapter" concept next to sections (two notions of the same thing for templates and the outline); an attribute that sets the name only on the slide itself (still one per slide); new layouts per use (the section start is independent of the look)
-- The title comes from the source **before** component expansion (`:::title` or the first heading); components that produce section headings are not handled
-- Each slide belongs to the preceding section. **Slides inserted with an insert rule's `before:` belong to the section they are inserted before** (so in a table of contents before a section, the section about to start is current)
-- **Levels**: `::slide{level=2}` on a slide that starts a section makes it a section inside the previous level-1 section (and so on; a level deeper than one below the open sections is clamped). `level` is 1 by default; `parent` is the id of the enclosing section ("" at the top); `number` counts the sections of the same level under the same parent (chapter 3, then 3's sections 1, 2, …). The current section (`{{section.title}}`, the footer) is the deepest one. `level` on a slide that does not start a section, or a value that is not an integer ≥ 1, gives a `section-level` warning
+- The section title comes from the source **before** component expansion: the outline is built before the per-slide stages. Components that produce section headings are not handled
+- **Slides inserted with `before:` belong to the section they are inserted before**, so in a table of contents before a section, the section about to start is current
+- **Levels** (`::slide{level=2}`)
   - Why: lecture decks have chapters with sections, and the repeated table of contents shows both with the current one marked (seen when porting a Marp deck: "3. Diagnosis and treatment" with four sections under it, the footer naming the section). Without levels, a deck component had to emit the id and the theme indented by id prefix
   - Rejected: a separate `subsection` attribute (fixes the depth at two and duplicates `section`); nested lists in `::agenda` (templates have no computation to group by parent; `data-level` on a flat list is enough for CSS, and counters can number it); deriving levels from heading depth (`#` is the slide title on every slide)
-- `state` is `done | current | ancestor | upcoming` relative to the current section (before the first section everything is upcoming). `ancestor` marks the sections that enclose the current one (its chapter), which are before it in the deck but not done
-- Available to templates (text, components, master elements) and plugins (`ctx.deck`). Also exposed without `state` as `CompiledDeck.outline`
-- **Where `{{var}}` is replaced**: text (text nodes of the deck, included files and insert bodies, after components are expanded), component templates, master element contents, and `::slide{section="…"}` (frontmatter values only: the outline is being built). Not in attribute values, link / image URLs or code. In the deck text only `{{var}}` exists; `{{#each}}` / `{{#if}}` belong to component templates
-  - Mistakes warn: `{{…}}` in an attribute value or URL gives `template-attr` (it stays as written), a block tag left in the deck text gives `template-block`. Code is left alone (a deck may show template syntax in code)
+- `state` has `ancestor` for the sections enclosing the current one: they are before it in the deck but not done
+- **`{{var}}` only in text**; `{{…}}` in attribute values and URLs warns (`template-attr`), block tags in the deck text warn (`template-block`), code is left alone (a deck may show template syntax in code)
   - Why: both used to stay on the slide with no sign; include parameters (removed, §2.7) did replace attributes, so decks may still have them
   - Rejected: replacing variables in attribute values too (slide attributes are read before the deck context exists, and a second replacement pass for attributes is more rules for a rare need); `each` / `if` in the deck text (computation in the deck; a component says it once)
-- The context spreads the frontmatter first and then sets `meta`, `slide`, `section` and `outline`, so a frontmatter key with one of those names is reachable only as `{{meta.<key>}}`
+- Page numbers do not count hidden slides, so preview (which shows them) and export agree
+- Also exposed without `state` as `CompiledDeck.outline`, and to plugins as `ctx.deck`
 
-### 4.2 Components (logic-less templates)
+### 4.2 Components (language §9.1)
 
-User-defined directives written in Markdown. Their features are **only variables, `each`, `if`, `children` and params**. Anything needing computation is a plugin (TS).
-
-```markdown
-<!-- components/agenda.md -->
----
-params:
-  title: { default: "Contents" }
----
-# {{title}}
-
-{{#each outline.sections}}
-- {{tocTitle}} {data-state={{state}} data-level={{level}}}
-{{/each}}
-```
-
-```markdown
-<!-- components/callout.md -->
----
-params:
-  title: { required: true }
----
-:::block{style=callout}
-**{{title}}**
-
-{{children}}
-:::/block
-```
+- **Logic-less**: only variables, `each`, `if`, `children` and parameters. Anything needing computation is a plugin (TS)
+- **Expanded as text, then parsed**, and the `{{children}}` markers are replaced with the caller's mdast: the caller's content keeps its source positions, and `:::` nesting inside the children stays intact
+- **Declared parameters hide deck variables even when unset**
+  - Why: a component's names mean the same in every deck; falling back to the deck when a parameter is unset would make `{{#if cite}}` depend on the deck's frontmatter. A component that wants the deck value names it (`{{meta.title}}`)
+- Embedding: values are escaped in text, and an unset value removes `key=` in attribute positions, so optional parameters can be passed through to a box (`x={{x}}`) without a stray empty attribute
+- A container call's label warns (`component-label`): it would be silently dropped otherwise
+- `{{children}}` right after a colon (`Note:{{children}}`) is read by remark-directive as `:` + the marker, a text directive; the expansion turns it back into text before replacing the marker (it used to leak into the output)
+- Expanded **per slide** (because state differs per slide), before slot assignment, so a component can output a heading that becomes the title
+- Resolution deck → theme → built-in; for names not found, the deck's candidate path (`components/<name>.md`) is still watched, so dev picks a new component up once created
+- Positions of the expansion map to the call site, and the GUI treats it as atomic. Relative image URLs in the output are relative to the deck
+- Highlighting the current position in a table of contents is done in theme CSS (`li[data-state=current]`)
 
 ```markdown
 <!-- components/figure.md: quoting a figure from a paper -->
@@ -566,41 +335,10 @@ params:
 :::/box
 ```
 
-```markdown
-:::figure{src=papers/smith24-fig3.png x=1120 y=360 w=640 cite="Smith et al., 2024, Fig. 3"}
-Caption (optional)
-:::/figure
-```
+### 4.3 Insert rules (language §9.3)
 
-- Calls: `::agenda` / `:::callout{title=Note}...:::` / `:badge[new]{color=red}` (a text directive needs a label or attributes, so `Note:This` is not a call)
-- Template syntax: `{{var}}`, `{{#each list}}…{{/each}}` (inside: the item's fields, `this`, `@index`, `@number`, `@first`, `@last`), `{{#if x}}…{{else}}…{{/if}}`, `{{children}}`. A line containing only block tags is removed entirely (no blank lines inside lists)
-- Processing: expand the body **as text** → parse with the same processor as the deck → replace the `{{children}}` markers with the caller's mdast (the caller's content keeps its positions, and `:::` nesting stays intact). A paragraph that is only a marker becomes the child blocks (if the child is one paragraph, the template's `{.attrs}` stay and only the content is replaced); inside a sentence it becomes the child's inline content
-- Embedding values: in text, Markdown characters are escaped; in `key={{x}}` positions (directive and paragraph attributes) the value is quoted, and an unset or empty value removes `key=` entirely
-- params: `{ default, required }`, string values only. A missing required param or an unknown param warns. `{{#if children}}` tests for children
-- Scope: names are looked up in the `each` item (innermost first), then `{ params, children }`, then the deck context. **Every declared param is in scope even when it is unset**, so it hides a deck variable of the same name (`title` declared without a default and not passed is empty, not the deck title). A name an `each` item lacks falls through to the outer scopes
-  - Why: a component's names mean the same in every deck; falling back to the deck when a param is unset would make `{{#if cite}}` depend on the deck's frontmatter. A component that wants the deck value names it (`{{meta.title}}`)
-- `{{#if}}` is false for unset, `false`, `""`, `"false"` and an empty list (so `"0"` is true)
-- Labels: a leaf or text call's label is its children (`::note[text]`, `:badge[new]`). A container call's label (`:::note[text]`) is not used and gives `component-label`
-- `{{children}}` is a private marker in the expanded text. Right after a colon (`Note:{{children}}`) remark-directive reads `:` + the marker as a text directive; the expansion turns that back into text before replacing the marker (it used to leak into the output)
-- Name resolution: deck `components/` → theme `components/` → built-in (`packages/core/components/`). A component hides a plugin directive of the same name (warning). Slot names and reserved names cannot be components. A text component with the same name as a char style wins
-- For names not found, the deck's candidate path (`components/<name>.md`) is still watched (dev picks it up once created)
-- Expanded **per slide** (because state differs per slide), before slot assignment (so a component can output a heading = title). Nested calls are fine; self-expansion is a `component-cycle` error
-- Positions of the expansion map to the call site, and the GUI treats it as atomic. Relative image URLs in the output are relative to the deck
-- Highlighting the current position in a table of contents is done in theme CSS (`li[data-state=current]` etc.)
-- Built-in: `agenda` (`title` param, default "Contents")
-
-### 4.3 Insert rules
-
-```yaml
-insert:
-  - before: { layout: section }
-    slide: { layout: agenda }
-    body: "::agenda"
-```
-
-- Condition: exactly one of `before` / `after`, containing `layout` / `id` (AND; omitted keys match anything)
-- Inserted content: `slide` (attributes of `::slide{}`) and `body` (Markdown; include and components work)
-- Inserted slides inherit the target's `hidden` and are not targets of other rules. Diagnostics point at the `insert:` line of the frontmatter
+- The table of contents before every section is a rule, not a feature: `before: { layout: section }` + `body: "::agenda"`
+- Inserted slides are not targets of other rules (no chains), and diagnostics point at the `insert:` line of the frontmatter
 
 ---
 

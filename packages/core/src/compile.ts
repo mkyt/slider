@@ -1027,7 +1027,9 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
       const d = node as ContainerDirective | LeafDirective;
       if (!declined) {
         const kinds = engineKindsOf(d.name);
-        if (kinds) p.diagnostics.push({ severity: "warning", code: "directive-kind", message: kindMessage(d, kinds), slide: p.slide, source: pos(p.file, d) });
+        const kind = d.type === "containerDirective" ? "container" : "leaf";
+        if (kinds?.includes(kind)) p.diagnostics.push(positionDiagnostic(d, p));
+        else if (kinds) p.diagnostics.push({ severity: "warning", code: "directive-kind", message: kindMessage(d, kinds), slide: p.slide, source: pos(p.file, d) });
         else p.diagnostics.push({ severity: "warning", code: "unknown-directive", message: `unknown directive "${d.name}" rendered as a plain block`, slide: p.slide, source: pos(p.file, d) });
       }
       d.data = { hName: "div", hProperties: directiveProps(d.attributes, [`d-${d.name}`]) };
@@ -1198,6 +1200,17 @@ function kindMessage(d: Directive, kinds: readonly ("leaf" | "container")[]): st
   const what = ENGINE_DIRECTIVE_KINDS[d.name] ? `"${d.name}"` : `the slot "${d.name}"`;
   const kind = (k: string) => (k === "leaf" ? "a leaf directive (::)" : "a container (:::)");
   return `"${directivePrefix(d)}${d.name}" is not ${what}: it is written as ${kinds.map(kind).join(" or ")}, "${directiveForm(d.name, kinds)}"; rendered as a plain ${d.type === "textDirective" ? "span" : "block"}`;
+}
+
+/**
+ * The right kind in the wrong place: slots, `notes` and `::slide` are read only at the top level
+ * of a slide (design §2.3), so one nested in another container reaches here unprocessed.
+ */
+function positionDiagnostic(d: Directive, p: PrepareCtx): Diagnostic {
+  const at = { slide: p.slide, source: pos(p.file, d as RootContent) };
+  if (d.name === "slide") return { severity: "warning", code: "slide-directive-position", message: "`::slide{...}` must be the first element of a slide; ignored", ...at };
+  const what = ENGINE_DIRECTIVE_KINDS[d.name] ? `"${d.name}"` : `the slot "${d.name}"`;
+  return { severity: "warning", code: "directive-position", message: `"${directivePrefix(d)}${d.name}" is ${what} only at the top level of a slide, not inside another container; rendered as a plain block`, ...at };
 }
 
 /** `{{…}}` is replaced in text only; in an attribute value it stays as written (design §4.1). */

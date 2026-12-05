@@ -251,6 +251,16 @@ describe("directive kinds (design §2.2)", () => {
     expect(m[1]).toContain('"::slide{…}"');
     expect(m[4]).toContain('":box" is not "box"');
   });
+  it("a slot, notes or ::slide inside another container is a position mistake, not a kind mistake", async () => {
+    const ds = (await compile("# T\n\n:::block\n:::left\nx\n:::/left\n\n:::notes\nn\n:::/notes\n\n::notes[m]\n\n::slide{layout=title}\n:::/block\n")).diagnostics;
+    expect(ds.filter((d) => d.code.startsWith("directive-") || d.code === "slide-directive-position").map((d) => d.code)).toEqual([
+      "directive-position",
+      "directive-position",
+      "directive-position",
+      "slide-directive-position",
+    ]);
+    expect(ds.find((d) => d.code === "directive-position")!.message).toContain("only at the top level of a slide");
+  });
   it("other unknown names keep their warnings", async () => {
     expect((await kinds("# T\n\n::nope\n\nsee :nostyle[y]\n")).map((d) => d.code)).toEqual(["unknown-directive", "unknown-char-style"]);
   });

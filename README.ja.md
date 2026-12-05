@@ -139,7 +139,7 @@ make help                  # ほかのターゲット
 | 段階ごとにその場で差し替え | `:::swap` + 図の箇条書き(1 つずつ表示) |
 | ブロックを閉じる | `:::/name` で、開いている一番内側の `name` を閉じる(推奨。`:::` だけなら一番内側のブロックを閉じる)。コロンの数を数えずに入れ子にできる |
 
-レイアウトは `title` / `section` / `content`(既定)/ `two-col` / `compare` / `media` / `statement` / `agenda` / `blank`。詳しくは [デッキの書き方(AI 向けスキル)](packages/cli/templates/skills/slider-deck/reference.md) と [設計書 §2](docs/design.md#2-syntax)。完全な例は [examples/demo.md](examples/demo.md)。
+レイアウトは `title` / `section` / `content`(既定)/ `two-col` / `compare` / `media` / `statement` / `agenda` / `blank`。詳しくは [デッキの書き方(AI 向けスキル)](packages/cli/templates/skills/slider-deck/reference.md) と [言語リファレンス(英語)](docs/language.md)。完全な例は [examples/demo.md](examples/demo.md)。
 
 ## AI に書かせる
 
@@ -161,7 +161,8 @@ make help                  # ほかのターゲット
 | [docs/themes.md](docs/themes.md) | テーマの書き方 |
 | [docs/plugins.md](docs/plugins.md) | プラグインの書き方 |
 | [HACKING.md](HACKING.md) | 開発者向け: 構成・処理の流れ・開発手順・テスト |
-| [docs/design.md](docs/design.md) | 設計書(仕様の正本) |
+| [docs/language.md](docs/language.md) | 言語リファレンス(文法・名前・診断コード) |
+| [docs/design.md](docs/design.md) | 設計書(アーキテクチャと決定の理由) |
 | [docs/releasing.md](docs/releasing.md) | リリースの手順 |
 | [CHANGELOG.md](CHANGELOG.md) | 変更履歴 |
 | [docs/distribution.md](docs/distribution.md) | 配布方法の検討 |
