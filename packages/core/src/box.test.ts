@@ -100,9 +100,9 @@ describe(":::box in a deck", () => {
     );
     expect(codes).not.toContain("unknown-directive");
   });
-  it("a box without placement is a styled block in the flow", async () => {
-    const { d, codes } = await deck("# T\n\n:::box{style=callout}\nNote\n:::\n");
-    expect(d.slides[0]!.slots[1]!.html).toBe('<div class="box bs-callout"><div class="box-inner"><p>Note</p></div></div>');
+  it("a block is a styled container in the flow", async () => {
+    const { d, codes } = await deck("# T\n\n:::block{style=callout}\nNote\n:::\n");
+    expect(d.slides[0]!.slots[1]!.html).toBe('<div class="box bs-callout block"><div class="box-inner"><p>Note</p></div></div>');
     expect(codes).not.toContain("unknown-box-style");
   });
   it("grid placement, slot frames and the slide frame", async () => {

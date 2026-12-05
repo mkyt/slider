@@ -38,7 +38,7 @@ describe("template engine", () => {
 describe("include", () => {
   it("expands files into slides, rebases image URLs, keeps per-file positions", async () => {
     const { d, codes, body } = await deck({
-      "deck.md": "# A\n\n---\n\n::include{src=parts/p.md who=World}\n\n---\n\n# D\n",
+      "deck.md": "---\nwho: World\n---\n# A\n\n---\n\n::include{src=parts/p.md}\n\n---\n\n# D\n",
       "parts/p.md": "# B {{who}}\n\n![](img.png)\n\n---\n\n# C\n\n::nope\n",
       "parts/img.png": "",
     });
@@ -50,6 +50,15 @@ describe("include", () => {
     expect(unknown.source!.file).toMatch(/parts\/p\.md$/);
     expect(d.files.some((f) => f.endsWith("parts/p.md"))).toBe(true);
     expect(codes).not.toContain("image-missing");
+  });
+  it("takes no parameters: other attributes warn (include-attr) and {{name}} stays a deck variable", async () => {
+    const { d, codes, body } = await deck({
+      "deck.md": "# A\n\n::include{src=p.md who=World}\n",
+      "p.md": "hello {{who}}\n",
+    });
+    expect(codes).toEqual(expect.arrayContaining(["include-attr", "template-missing"]));
+    expect(d.diagnostics.find((x) => x.code === "include-attr")!.message).toContain("component");
+    expect(body(0)).toBe("<p>hello </p>");
   });
   it("detects cycles, missing files and frontmatter", async () => {
     const { codes, d } = await deck({
@@ -115,11 +124,11 @@ describe("components", () => {
   it("deck components with params, children and nested calls", async () => {
     const { body, codes } = await deck({
       "deck.md": "# T\n\n::::callout{title=Note}\nBody **bold**\n\n:::callout{title=Inner}\nNested\n:::\n::::\n\n:badge[new]{color=red}\n",
-      "components/callout.md": "---\nparams:\n  title: { required: true }\n---\n:::box{style=callout}\n**{{title}}**\n\n{{children}}\n:::\n",
+      "components/callout.md": "---\nparams:\n  title: { required: true }\n---\n:::block{style=callout}\n**{{title}}**\n\n{{children}}\n:::\n",
       "components/badge.md": "---\nparams:\n  color: { default: gray }\n---\n:mark[{{children}}]{data-color={{color}}}\n",
     });
     const html = body(0);
-    expect(html).toContain('<div class="box bs-callout"><div class="box-inner"><p><strong>Note</strong></p><p>Body <strong>bold</strong></p>');
+    expect(html).toContain('<div class="box bs-callout block"><div class="box-inner"><p><strong>Note</strong></p><p>Body <strong>bold</strong></p>');
     expect(html).toContain("<strong>Inner</strong></p><p>Nested</p>");
     expect(html).toContain('<span data-data-color="red" class="cs-mark">new</span>');
     expect(codes).not.toContain("component-cycle");
@@ -154,6 +163,21 @@ describe("components", () => {
     expect(codes).toContain("component-cycle");
     expect(codes).toContain("component-conflict");
     expect(d.slides[0]!.slots[1]!.html).toContain("mine");
+  });
+  it("{{children}} right after a colon is still replaced", async () => {
+    const { body } = await deck({
+      "deck.md": "# T\n\n:::note\nKID\n:::/note\n",
+      "components/note.md": "注:{{children}} / A:**{{children}}**\n",
+    });
+    expect(body(0)).toBe("<p>注:KID / A:<strong>KID</strong></p>");
+  });
+  it("warns that the label of a container call is not used (component-label)", async () => {
+    const { codes, body } = await deck({
+      "deck.md": "# T\n\n:::note[label]\nKID\n:::/note\n\n::note[leaf label]\n",
+      "components/note.md": "[{{children}}]\n",
+    });
+    expect(codes.filter((c) => c === "component-label")).toHaveLength(1);
+    expect(body(0)).toBe("<p>[KID]</p>\n<p>[leaf label]</p>");
   });
   it("watches the candidate path of an unknown directive", async () => {
     const { d, dir } = await deck({ "deck.md": "# T\n\n::later\n" });

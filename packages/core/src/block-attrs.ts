@@ -61,6 +61,8 @@ const LOOKS_LIKE_ATTRS = /(^|[\s\S])\{(\s*(?:[.#][\w-]|[\w-]+=)[^{}\n]*)\}\s*$/;
 function unreadAttrsReason(node: Paragraph | Heading, source: string): string | undefined {
   const end = node.position?.end.offset;
   if (!source || end === undefined) return undefined;
+  // `:name[label]{k=v}` at the end: remark-directive already read the braces as the directive's attributes
+  if (node.children.at(-1)?.type === ("textDirective" as string)) return undefined;
   const line = source.slice(source.lastIndexOf("\n", end - 1) + 1, end);
   const m = LOOKS_LIKE_ATTRS.exec(line);
   if (!m) return undefined;

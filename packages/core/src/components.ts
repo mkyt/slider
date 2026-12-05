@@ -226,7 +226,11 @@ async function renderComponent(def: ComponentDef, d: Directive, env: ExpandEnv):
   // ---- children: block content (container) or the label (leaf / text)
   let children: RootContent[];
   if (d.type === "containerDirective") {
-    children = (d.children as RootContent[]).filter((c) => !(c.type === "paragraph" && (c.data as { directiveLabel?: boolean } | undefined)?.directiveLabel));
+    const isLabel = (c: RootContent) => c.type === "paragraph" && (c.data as { directiveLabel?: boolean } | undefined)?.directiveLabel === true;
+    if ((d.children as RootContent[]).some(isLabel)) {
+      warn("component-label", `the label of a container call (":::${def.name}[…]") is not used; pass it as a parameter or write it in the content`);
+    }
+    children = (d.children as RootContent[]).filter((c) => !isLabel(c));
   } else {
     children = d.children.length ? [{ type: "paragraph", children: d.children as PhrasingContent[] }] : [];
   }
@@ -268,7 +272,13 @@ function insertChildren(tree: Root, children: RootContent[], onInlineBlocks: () 
 
   const walk = (parent: Parent) => {
     for (let i = 0; i < parent.children.length; i++) {
-      const n = parent.children[i]!;
+      let n = parent.children[i]!;
+      // `注:{{children}}`: remark-directive reads `:` + the marker as a text directive with no label
+      // or attributes (not a call; it would become the text `:name` later, marker included)
+      if (n.type === "textDirective" && n.name.includes(MARKER) && n.children.length === 0 && Object.keys(n.attributes ?? {}).length === 0) {
+        n = { type: "text", value: `:${n.name}`, position: n.position } as Text;
+        parent.children[i] = n;
+      }
       // a paragraph that is only the marker → the caller's blocks
       if (n.type === "paragraph" && n.children.length === 1 && n.children[0]!.type === "text" && n.children[0]!.value.trim() === MARKER) {
         if (children.length === 1 && children[0]!.type === "paragraph") {

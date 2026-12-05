@@ -83,6 +83,9 @@ A paragraph style {.lead}
 - Slide settings: a leading leaf directive `::slide{...}`
   - `layout`, `#id`, `bg`, `footer=false`, `hidden`, `toc="short name"`, `section` / `section="Title"` (start a section here, §4.1), `level=2` (the section is inside the previous chapter, §4.1), token overrides, etc.
 - Speaker notes: `::notes[...]` or `:::notes`
+- **Directive kinds**: a directive's meaning is decided by its kind (the number of colons: `:` text, `::` leaf, `:::` or more container) **and** its name. The engine's names are written as one kind: `::slide` / `::include` (leaf), `::notes` / `:::notes` (both), `:::box` `:::block` `:::cols` `:::grid` `:::swap` `:::steps` `:::step` and the slot names (container). Written as another kind (`::title`, `:::slide`, `::box`, `:box[…]`), the name is not that directive: it renders as a plain block / span with a `directive-kind` warning that names the right form (`":::title … :::/title"`)
+  - Why: these were `unknown-directive` / `unknown-char-style` warnings, which hide the cause (the name is known; the colons are wrong). Seen while writing up the syntax: `::title[x]` reads naturally and silently stayed out of the title slot
+  - Rejected: accepting the other kinds as aliases (`::title[x]` as a title) — two spellings per name, and the kind already says what the content can be (a label vs blocks)
 
 ### 2.3 Slot assignment
 
@@ -185,7 +188,9 @@ An annotation (no row end → the height follows the content)
 
 - A `box` with placement attributes (`x y anchor frame col row reserve wrap`) is not subject to slot assignment. It is taken out at any depth (also from a slot container or a `:::step`, whose step it inherits), except inside another box: a placed box inside a box is positioned relative to that box
 - **`:::block` is the container in the flow; `:::box` leaves it** — the CSS distinction between in-flow and out-of-flow (`position: absolute`, or a float for `wrap`). A block takes `w` / `h`, `style`, `fit=contain|cover|fill`, `id` / `class`; placement attributes (and `z`, `overlap`, `gap`, `shape`, `target`, `fit=shrink`, which only mean something for a placed box) warn (`block`) and are ignored. Output: `div.box.block`, so box styles (`box-styles`, `.bs-<name>`) apply to both. A block holding one image is a media block, as for boxes
-  - A `box` without placement attributes still works as a block (decks and components written before `block` keep working) and gives the info `box-in-flow`
+  - A `box` without placement attributes is a mistake: it gives the warning `box-in-flow` and is rendered as a `:::block` (attributes a block does not take warn as for a block). `:::box` always means a placed box
+    - Why: with `:::block` in place, the in-flow `:::box` was the one remaining case where the same directive had two meanings, kept only for decks and components written before `block` (an info). Making it a warning keeps those decks rendering (design principle 1) while the name says one thing
+    - Rejected: dropping the content or rendering it as an unknown directive (a broken slide for a fixable spelling); keeping it as an info (`doctor` would keep calling such decks clean)
   - Why: with flow containers the in-flow container is written in decks every day (a column, a card), and a `box` there reads as a framed rectangle. Rejected: `div` (an HTML word; every container is a div); renaming `box` to `block` for both roles (placed figures would read `:::block{x=…}`, and the rename would reach theme keys, warning codes and published decks). This reverses an earlier choice of one name for both (a component could switch by passing `x` / `y` through): no component does, and a placed and an in-flow callout are different components anyway
 - **Image shorthand**: a paragraph holding only an image, whose trailing attributes (§2.5) include a box attribute (anything in the table above except `id` / `class`), becomes a box around that image: `![](fig3.png){x=1120 y=360 w=640 reserve=right}` = `:::box{x=1120 y=360 w=640 reserve=right}` + the image + `:::`. Classes and the id go to the box. Only `{.class}` / `{#id}` keep the old meaning (paragraph style). Most placed boxes hold one image, so this is the common form. Rejected: a dedicated directive (`::figure{src=…}`) — the image syntax is already what people write, and the trailing-attribute syntax already exists (and is what a future `pdf-figure` uses: `{page=4 clip=…}`)
 - A box holding exactly one image (and nothing else) is a **media box**: the image fills the box width (`w` only → height follows the aspect ratio; `h` only → width follows; both → `object-fit`)
@@ -227,7 +232,7 @@ An annotation (no row end → the height follows the content)
 
 - Paragraph styles: `{.lead}` at the end of a paragraph (a custom remark plugin). Attributes `{.x #id key=value}` work too
   - The attributes of a list item's **first paragraph** go on the `<li>` (`- item {data-state=done}`; tight lists have no paragraph element)
-  - A trailing `{…}` that looks like attributes (`.x`, `#x` or `key=` inside) but was not read gives a `block-attrs` warning with the reason: no space before `{` (`（注）{.caption}`; an image or link right before needs none, `![](x.png){w=50%}`), or `:name` inside, which remark-directive has already parsed as a text directive (`![](x.png){frame=slot:body}`; the `:::box{frame=slot:body}` form works)
+  - A trailing `{…}` that looks like attributes (`.x`, `#x` or `key=` inside) but was not read gives a `block-attrs` warning (not when the paragraph ends with a text directive, `:accent[x]{.y}`: those braces are the directive's attributes) with the reason: no space before `{` (`（注）{.caption}`; an image or link right before needs none, `![](x.png){w=50%}`), or `:name` inside, which remark-directive has already parsed as a text directive (`![](x.png){frame=slot:body}`; the `:::box{frame=slot:body}` form works)
     - Why: the braces otherwise stay in the text with no other sign (or, for an image, the figure silently stays in the flow and only an `overflow` warning shows). Seen when porting a Marp deck, whose markdown-it-attrs reads `）{.small}`
     - Rejected: reading `{` without a space before it (braces in ordinary text such as `f(x){…}` would turn into attributes); parsing the attribute block before remark-directive (a second tokenizer for one case; the container form already covers it)
   - A paragraph takes **one** attribute block, at its end. An attribute block right after an image or link that is not the last thing in the paragraph also gives `block-attrs`: a second block (`![](x.png){w=600} {.lead}`: `{w=600}` stays as text and the image keeps its own size), or image shorthands on consecutive lines (one paragraph: the first image's attributes stay as text and only the last block is read, so neither image becomes a box; the message says to put a blank line between them). Box attributes (`x y w h anchor frame …`; not `style` / `id` / `class`) read at the end of a paragraph that is not a lone image give `block-attrs` too, since only the image shorthand uses them
@@ -284,7 +289,6 @@ Elements get `data-step=n`. The renderer's state is (slide, step).
 
 ```markdown
 ::include{src=sections/01-intro.md}
-::include{src=parts/callout.md title="Note"}
 ```
 
 - An included file may contain `---` and expand into several slides
@@ -297,7 +301,9 @@ Elements get `data-step=n`. The renderer's state is (slide, step).
 - An image path that matches a file only when case is ignored (`img/fig.png` for `img/Fig.png`) gives an `image-missing` warning naming the file on disk, and the file is served and watched under its real name (so `doctor` does not also call it unused)
   - Why: macOS and Windows find the file, so the deck looks right while writing and the image is missing on Linux (CI, a server). Seen when porting a deck that referred to `hippocrates.jpg` for `Hippocrates.jpg`
   - Names that differ only in Unicode normalization (NFC / NFD) are treated as the same file
-- Attributes other than `src` are parameters: only those `{{name}}` in the included text whose name is a parameter are replaced (the others stay ordinary template variables)
+- **No parameters**: `src` is the only attribute; others give `include-attr` and are ignored. `{{name}}` in an included file is an ordinary template variable (deck context, §4.1). A reusable part with parameters is a component (§4.2)
+  - Why: include parameters were a second substitution mechanism next to components, with different rules (replaced after parsing, in text and directive attributes, no escaping; an empty value kept `key=""`; no `if` / `each`). Including a file with parameters is what a component is, and a component also gets `{{children}}`, defaults and required checks. Splitting a deck into files needs no parameters
+  - Rejected: aligning include parameters with the component rules (two mechanisms that do the same thing); dropping the attributes silently (a deck that used them would lose text with no sign)
 
 ### 2.8 Closing container directives
 
@@ -305,9 +311,9 @@ Elements get `data-step=n`. The renderer's state is (slide, step).
 :::step
 Appears first
 
-:::box{style=callout}
+:::block{style=callout}
 Inside the step
-:::/box
+:::/block
 
 Still in the step
 :::/step
@@ -422,7 +428,7 @@ paragraph-styles:
   lead:  { font-size: 1.2em, color: var(--color-accent) }
 char-styles:
   accent: { color: var(--color-accent), font-weight: 700 }
-box-styles:            # :::box{style=callout} → .bs-callout
+box-styles:            # :::block{style=callout} → .bs-callout
   callout: { background: "color-mix(in srgb, var(--color-accent) 8%, transparent)", padding: 0.6em 0.9em }
 step-styles:           # :::steps{style=dim} / step-style: dim → .ss-dim (§2.6)
   dim: { past: { opacity: 0.35 } }
@@ -504,6 +510,11 @@ Instead of special-casing the table of contents and the like, three general mech
   - Rejected: a separate `subsection` attribute (fixes the depth at two and duplicates `section`); nested lists in `::agenda` (templates have no computation to group by parent; `data-level` on a flat list is enough for CSS, and counters can number it); deriving levels from heading depth (`#` is the slide title on every slide)
 - `state` is `done | current | ancestor | upcoming` relative to the current section (before the first section everything is upcoming). `ancestor` marks the sections that enclose the current one (its chapter), which are before it in the deck but not done
 - Available to templates (text, components, master elements) and plugins (`ctx.deck`). Also exposed without `state` as `CompiledDeck.outline`
+- **Where `{{var}}` is replaced**: text (text nodes of the deck, included files and insert bodies, after components are expanded), component templates, master element contents, and `::slide{section="…"}` (frontmatter values only: the outline is being built). Not in attribute values, link / image URLs or code. In the deck text only `{{var}}` exists; `{{#each}}` / `{{#if}}` belong to component templates
+  - Mistakes warn: `{{…}}` in an attribute value or URL gives `template-attr` (it stays as written), a block tag left in the deck text gives `template-block`. Code is left alone (a deck may show template syntax in code)
+  - Why: both used to stay on the slide with no sign; include parameters (removed, §2.7) did replace attributes, so decks may still have them
+  - Rejected: replacing variables in attribute values too (slide attributes are read before the deck context exists, and a second replacement pass for attributes is more rules for a rare need); `each` / `if` in the deck text (computation in the deck; a component says it once)
+- The context spreads the frontmatter first and then sets `meta`, `slide`, `section` and `outline`, so a frontmatter key with one of those names is reachable only as `{{meta.<key>}}`
 
 ### 4.2 Components (logic-less templates)
 
@@ -528,11 +539,11 @@ params:
 params:
   title: { required: true }
 ---
-:::box{style=callout}
+:::block{style=callout}
 **{{title}}**
 
 {{children}}
-:::/box
+:::/block
 ```
 
 ```markdown
@@ -566,6 +577,11 @@ Caption (optional)
 - Processing: expand the body **as text** → parse with the same processor as the deck → replace the `{{children}}` markers with the caller's mdast (the caller's content keeps its positions, and `:::` nesting stays intact). A paragraph that is only a marker becomes the child blocks (if the child is one paragraph, the template's `{.attrs}` stay and only the content is replaced); inside a sentence it becomes the child's inline content
 - Embedding values: in text, Markdown characters are escaped; in `key={{x}}` positions (directive and paragraph attributes) the value is quoted, and an unset or empty value removes `key=` entirely
 - params: `{ default, required }`, string values only. A missing required param or an unknown param warns. `{{#if children}}` tests for children
+- Scope: names are looked up in the `each` item (innermost first), then `{ params, children }`, then the deck context. **Every declared param is in scope even when it is unset**, so it hides a deck variable of the same name (`title` declared without a default and not passed is empty, not the deck title). A name an `each` item lacks falls through to the outer scopes
+  - Why: a component's names mean the same in every deck; falling back to the deck when a param is unset would make `{{#if cite}}` depend on the deck's frontmatter. A component that wants the deck value names it (`{{meta.title}}`)
+- `{{#if}}` is false for unset, `false`, `""`, `"false"` and an empty list (so `"0"` is true)
+- Labels: a leaf or text call's label is its children (`::note[text]`, `:badge[new]`). A container call's label (`:::note[text]`) is not used and gives `component-label`
+- `{{children}}` is a private marker in the expanded text. Right after a colon (`Note:{{children}}`) remark-directive reads `:` + the marker as a text directive; the expansion turns that back into text before replacing the marker (it used to leak into the output)
 - Name resolution: deck `components/` → theme `components/` → built-in (`packages/core/components/`). A component hides a plugin directive of the same name (warning). Slot names and reserved names cannot be components. A text component with the same name as a char style wins
 - For names not found, the deck's candidate path (`components/<name>.md`) is still watched (dev picks it up once created)
 - Expanded **per slide** (because state differs per slide), before slot assignment (so a component can output a heading = title). Nested calls are fine; self-expansion is a `component-cycle` error
@@ -934,6 +950,9 @@ Published to npm as **one package, `slider-cli`** (command `slider`, MIT). Every
   - **Help**: the engine's directives and attributes carry a one-line description (`complete.ts`, kept next to the completion lists; English, like the warnings), shown as the completion's info and as a hover tooltip on a directive or attribute name (on a value when the value has its own description, e.g. `fit=shrink`). Plugin attributes have none yet (`DirectiveSpec.attributes` holds only values)
     - Rejected: generating the help from design.md (prose for maintainers, not a reference for writers); a separate help panel (hovering where the attribute is written needs no extra UI)
 - Editor display: frontmatter in the meta color; directives, attribute blocks and `{{variables}}` highlighted; a band on `---` slide separator lines
+  - **Directive names are colored by what they resolve to** (`directiveCategory` in `complete.ts`, from the last build's vocabulary, following the compiler's order and kinds, §2.2): structure (`slide`, `include`, `notes`), engine containers (`box`, `block`, `cols`, `grid`, `swap`, `steps`, `step`), slots, components, plugin directives, char styles; anything else (including a reserved name written as the wrong kind) is gray with a wavy underline. Before the first build names keep the plain directive color
+    - Why: every directive is the same syntax and only the name says whether it is a slot, a component or a plugin; the source gave no hint, and a misspelled or wrong-kind name looked the same as a valid one until the warning arrived
+    - Rejected: a `doctor --explain` listing (the question comes up while writing, not while checking); distinct syntax per category (more syntax, breaks decks; remark-directive is the common form other tools read)
 - Parsing **stays on the dev server** (no Web Worker): recompiling the demo (19 slides) takes 15–35ms, and most of the ≈580ms from keystroke to preview swap is the autosave delay (350ms) and repainting the page
 - Presenter view: a separate window synced over BroadcastChannel (current and next slide, notes, timer). Can be opened from the GUI toolbar
   - **Implemented in the renderer in M5** (not waiting for the GUI): `p` in the presentation opens `?mode=presenter` in a new window. Same page, same renderer: the stage goes into a frame on the left; on the right a preview of the "next position" (the next step of the same slide or step 0 of the next slide; a clone of the rendered slide) and the notes (`+` / `-` for font size, localStorage); at the bottom the slide number, step, elapsed time (click to pause, `r` to reset, kept across live reloads in sessionStorage) and a clock

@@ -44,7 +44,7 @@ import { assignSteps, countSteps, inheritStep, markNoteSteps, noteStepOf, stepOf
 import { BOX_ONLY_ATTRS, boxProperties, boxSpecOf, imageBox, isBox, isMediaBox, parseAnchor, parseBox, placeCss, wrapSpacerHtml, type BoxSpec } from "./box.js";
 import { opaqueLines, pairDirectiveFences } from "./fences.js";
 import { CELL_NODE, cellClassesOf, flowOf, isBlockBox, prepareFlow } from "./flow.js";
-import { resolvePlugins, RESERVED_DIRECTIVES, type ActivePlugin, type PluginRegistry, type SliderPlugin, type TransformContext, type TransformHandler } from "./plugin.js";
+import { directiveForm, ENGINE_DIRECTIVE_KINDS, resolvePlugins, RESERVED_DIRECTIVES, type ActivePlugin, type PluginRegistry, type SliderPlugin, type TransformContext, type TransformHandler } from "./plugin.js";
 import type { AssetMap, CompiledDeck, OutlineSection, SectionState, DeckGrid, DeckSize, Diagnostic, GridArea, SlideOutput, SlotOutput } from "./types.js";
 
 export interface CompileOptions {
@@ -185,6 +185,16 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     const first = rest[0];
     if (first?.type === "leafDirective" && first.name === "slide") {
       attrs = { ...attrs, ...Object.fromEntries(Object.entries(first.attributes ?? {}).map(([k, v]) => [k, v ?? ""])) };
+      // `section="…"` takes frontmatter values (design §4.1); other slide attributes are used as written
+      const templated = Object.entries(attrs).filter(([k, v]) => k !== "section" && v.includes("{{"));
+      if (templated.length) {
+        diagnostics.push({
+          severity: "warning",
+          code: "template-attr",
+          message: `"::slide" attributes: {{…}} is not replaced in attribute values (only in text and section=): ${templated.map(([k, v]) => `${k}="${v}"`).join(" ")}`,
+          source: pos(file, first),
+        });
+      }
       rest.shift();
     }
     for (const n of rest) {
@@ -929,8 +939,25 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
       }
     }
 
+    if (isDirective && !declined) {
+      const d = node as Directive;
+      const name = isBlockBox(d) ? "block" : d.name; // :::block is a box internally (flow.ts)
+      checkTemplateAttrs(d.attributes, `"${directivePrefix(d)}${name}" attributes`, node as RootContent, p);
+    }
     if (node.type === "text") {
-      if (node.value.includes("{{")) node.value = interpolate(node.value, p.ctx, (n) => p.onMissing(n, node));
+      if (node.value.includes("{{")) {
+        const block = TEMPLATE_BLOCK_TAG.exec(node.value);
+        if (block) {
+          p.diagnostics.push({
+            severity: "warning",
+            code: "template-block",
+            message: `"${block[0]}" is left as text: {{#each}} / {{#if}} work only in component templates (components/<name>.md); the deck text replaces {{variable}} only`,
+            slide: p.slide,
+            source: pos(p.file, node),
+          });
+        }
+        node.value = interpolate(node.value, p.ctx, (n) => p.onMissing(n, node));
+      }
       return;
     }
     if (node.type === "textDirective") {
@@ -942,7 +969,12 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
         return [SKIP, index];
       }
       if (!declined && !charStyles[d.name]) {
-        p.diagnostics.push({ severity: "warning", code: "unknown-char-style", message: `theme has no char style "${d.name}"`, slide: p.slide, source: pos(p.file, d) });
+        const kinds = engineKindsOf(d.name);
+        if (kinds) {
+          p.diagnostics.push({ severity: "warning", code: "directive-kind", message: kindMessage(d, kinds), slide: p.slide, source: pos(p.file, d) });
+        } else {
+          p.diagnostics.push({ severity: "warning", code: "unknown-char-style", message: `theme has no char style "${d.name}"`, slide: p.slide, source: pos(p.file, d) });
+        }
       }
       d.data = { hName: "span", hProperties: directiveProps(d.attributes, [`cs-${d.name}`]) };
       return;
@@ -994,7 +1026,9 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
     if (node.type === "containerDirective" || node.type === "leafDirective") {
       const d = node as ContainerDirective | LeafDirective;
       if (!declined) {
-        p.diagnostics.push({ severity: "warning", code: "unknown-directive", message: `unknown directive "${d.name}" rendered as a plain block`, slide: p.slide, source: pos(p.file, d) });
+        const kinds = engineKindsOf(d.name);
+        if (kinds) p.diagnostics.push({ severity: "warning", code: "directive-kind", message: kindMessage(d, kinds), slide: p.slide, source: pos(p.file, d) });
+        else p.diagnostics.push({ severity: "warning", code: "unknown-directive", message: `unknown directive "${d.name}" rendered as a plain block`, slide: p.slide, source: pos(p.file, d) });
       }
       d.data = { hName: "div", hProperties: directiveProps(d.attributes, [`d-${d.name}`]) };
       return;
@@ -1003,6 +1037,7 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
       const issue = (node.data as { blockAttrsIssue?: string } | undefined)?.blockAttrsIssue;
       if (issue) p.diagnostics.push({ severity: "warning", code: "block-attrs", message: issue, slide: p.slide, source: pos(p.file, node) });
       const attrs = (node.data as { blockAttrs?: BlockAttrs } | undefined)?.blockAttrs;
+      if (attrs) checkTemplateAttrs({ ...attrs.attrs, id: attrs.id, class: attrs.classes.join(" ") }, "attributes", node, p);
       // box attributes on a paragraph that is not a lone image (the image shorthand did not apply)
       const boxOnly = node.type === "paragraph" && !issue ? Object.keys(attrs?.attrs ?? {}).filter((k) => BOX_ONLY_ATTRS.has(k)) : [];
       if (boxOnly.length) {
@@ -1029,6 +1064,9 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
         node.data = { ...node.data, hProperties: { ...node.data?.hProperties, ...sp } };
       }
       return;
+    }
+    if ((node.type === "image" || node.type === "link" || node.type === "definition") && node.url.includes("{{")) {
+      p.diagnostics.push({ severity: "warning", code: "template-attr", message: `"${node.url}": {{…}} is not replaced in URLs (only in text)`, slide: p.slide, source: pos(p.file, node) });
     }
     if (node.type === "image") {
       node.url = resolveDeckUrl(
@@ -1138,6 +1176,40 @@ function stampSourceLines(root: Root, p: PrepareCtx) {
     if (!src) return;
     const data = (node.data ?? {}) as { hProperties?: Properties };
     node.data = { ...data, hProperties: { ...data.hProperties, "data-src": src } } as never;
+  });
+}
+
+type Directive = ContainerDirective | LeafDirective | TextDirective;
+
+/** `{{#each …}}`, `{{#if …}}`, `{{/each}}`, `{{/if}}`, `{{else}}`: component templates only. */
+const TEMPLATE_BLOCK_TAG = /\{\{\s*(?:#each|#if|\/each|\/if|else)\b[^}]*\}\}/;
+
+function directivePrefix(d: Directive): string {
+  return d.type === "containerDirective" ? ":::" : d.type === "leafDirective" ? "::" : ":";
+}
+
+/** Kinds of an engine directive or slot name (undefined for other names). */
+function engineKindsOf(name: string): readonly ("leaf" | "container")[] | undefined {
+  return ENGINE_DIRECTIVE_KINDS[name] ?? (ALL_SLOT_NAMES.has(name) ? ["container"] : undefined);
+}
+
+/** `::title` / `:::slide` / `:box[…]`: a reserved name written as the wrong kind (design §2.2). */
+function kindMessage(d: Directive, kinds: readonly ("leaf" | "container")[]): string {
+  const what = ENGINE_DIRECTIVE_KINDS[d.name] ? `"${d.name}"` : `the slot "${d.name}"`;
+  const kind = (k: string) => (k === "leaf" ? "a leaf directive (::)" : "a container (:::)");
+  return `"${directivePrefix(d)}${d.name}" is not ${what}: it is written as ${kinds.map(kind).join(" or ")}, "${directiveForm(d.name, kinds)}"; rendered as a plain ${d.type === "textDirective" ? "span" : "block"}`;
+}
+
+/** `{{…}}` is replaced in text only; in an attribute value it stays as written (design §4.1). */
+function checkTemplateAttrs(attrs: Record<string, string | null | undefined> | null | undefined, where: string, node: RootContent, p: PrepareCtx): void {
+  const bad = Object.entries(attrs ?? {}).filter(([, v]) => typeof v === "string" && v.includes("{{"));
+  if (!bad.length) return;
+  p.diagnostics.push({
+    severity: "warning",
+    code: "template-attr",
+    message: `${where}: {{…}} is not replaced in attribute values (only in text): ${bad.map(([k, v]) => `${k}="${v}"`).join(" ")}`,
+    slide: p.slide,
+    source: pos(p.file, node),
   });
 }
 

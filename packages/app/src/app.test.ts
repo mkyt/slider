@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CompletionContext } from "@codemirror/autocomplete";
 import { EditorState } from "@codemirror/state";
 import { diffText, parseSrc, slideAt } from "./source.js";
-import { helpAt, layoutAt, openContainers, sliderCompletions } from "./complete.js";
+import { directiveCategory, helpAt, layoutAt, openContainers, sliderCompletions } from "./complete.js";
 import type { Vocabulary } from "./protocol.js";
 import { diffAttrs, findBoxAttrs, fmtCells, fmtLen, nearestTrack, parseAnchor, parseCells, placeFromRect, rectFromPlace, snapAxis, tracksOf, updateAttrBlock } from "./boxedit.js";
 
@@ -46,6 +46,17 @@ function complete(doc: string, explicit = false) {
   const r = sliderCompletions(() => ({ vocabulary, markdownFiles: ["parts/a.md"] }))(new CompletionContext(state, pos, explicit));
   return r ? r.options.map((o) => o.label) : null;
 }
+
+describe("directive categories (editor colors)", () => {
+  const cat = (name: string, kind: "leaf" | "container" | "text") => directiveCategory({ vocabulary }, name, kind);
+  it("follows the compiler's resolution order and kinds", () => {
+    expect([cat("slide", "leaf"), cat("notes", "container"), cat("box", "container"), cat("left", "container")]).toEqual(["structure", "structure", "engine", "slot"]);
+    expect([cat("quote", "text"), cat("diagram", "container"), cat("accent", "text")]).toEqual(["component", "plugin", "char-style"]);
+    // the wrong kind is not that directive
+    expect([cat("slide", "container"), cat("title", "leaf"), cat("box", "leaf"), cat("diagram", "leaf"), cat("nope", "container"), cat("nope", "text")]).toEqual(Array(6).fill("unknown"));
+    expect(directiveCategory({}, "slide", "leaf")).toBeUndefined(); // no build yet
+  });
+});
 
 describe("completion", () => {
   it("closing fences: open containers, innermost first", () => {

@@ -17,13 +17,12 @@ import {
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
-  MatchDecorator,
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import type { MarkdownConfig } from "@lezer/markdown";
-import { sliderCompletions, sliderHover, type CompletionData } from "./complete.js";
+import { directiveCategory, sliderCompletions, sliderHover, type CompletionData } from "./complete.js";
 
 /** YAML frontmatter at the top of the file (lezer-markdown would read it as hr + setext heading). */
 const Frontmatter: MarkdownConfig = {
@@ -65,25 +64,62 @@ const highlight = HighlightStyle.define([
   { tag: t.comment, color: "var(--hl-meta)" },
 ]);
 
-/** Directives, attribute blocks and template variables (not part of the Markdown grammar). */
-const sliderSyntax = new MatchDecorator({
-  regexp: /^(\s*:{2,}\/?[\w-]*)|(:[\w-]+)(?=[[{])|(\{[.#]?[\w-][^{}\n]*\})|(\{\{[^}\n]*\}\})/gm,
-  decoration: (m) =>
-    Decoration.mark({ class: m[1] ? "cm-sl-directive" : m[2] ? "cm-sl-text-directive" : m[3] ? "cm-sl-attrs" : "cm-sl-var" }),
-});
+/**
+ * Directives, attribute blocks and template variables (not part of the Markdown grammar).
+ * Directive names are colored by what they resolve to (`directiveCategory`, design §9):
+ * structure, engine container, slot, component, plugin, char style or unknown.
+ */
+const SLIDER_SYNTAX = /^(\s*)(:{2,})(\/?)([\w-]*)|(:)([\w-]+)(?=[[{])|(\{[.#]?[\w-][^{}\n]*\})|(\{\{[^}\n]*\}\})/gm;
 
-const sliderSyntaxPlugin = ViewPlugin.fromClass(
-  class {
-    decorations: DecorationSet;
-    constructor(view: EditorView) {
-      this.decorations = sliderSyntax.createDeco(view);
-    }
-    update(u: ViewUpdate) {
-      this.decorations = sliderSyntax.updateDeco(u, this.decorations);
-    }
-  },
-  { decorations: (v) => v.decorations },
-);
+function sliderSyntaxPlugin(data: () => CompletionData) {
+  return ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet;
+      constructor(view: EditorView) {
+        this.decorations = this.build(view);
+      }
+      // every update: a new build (diagnostics transaction) may bring a vocabulary that recolors names
+      update(u: ViewUpdate) {
+        if (u.docChanged || u.viewportChanged || u.transactions.length) this.decorations = this.build(u.view);
+      }
+      build(view: EditorView): DecorationSet {
+        const b = new RangeSetBuilder<Decoration>();
+        const d = data();
+        let last = -1;
+        const mark = (from: number, to: number, cls: string) => {
+          if (to <= from || from < last) return; // RangeSetBuilder takes sorted, non-overlapping ranges
+          b.add(from, to, Decoration.mark({ class: cls }));
+          last = to;
+        };
+        const category = (name: string, kind: "leaf" | "container" | "text") => {
+          const c = name ? directiveCategory(d, name, kind) : undefined;
+          return c ? ` cm-sl-cat-${c}` : "";
+        };
+        const doc = view.state.doc;
+        for (const r of view.visibleRanges) {
+          // whole lines, so `^` means a line start
+          const from = doc.lineAt(r.from).from;
+          const text = doc.sliceString(from, doc.lineAt(r.to).to);
+          for (const m of text.matchAll(SLIDER_SYNTAX)) {
+            const at = from + m.index;
+            if (m[2] !== undefined) {
+              const start = at + m[1]!.length;
+              const colons = m[2].length + m[3]!.length;
+              const kind = m[2].length >= 3 || m[3] ? "container" : "leaf";
+              mark(start, start + colons, "cm-sl-directive");
+              mark(start + colons, start + colons + m[4]!.length, `cm-sl-directive${category(m[4]!, kind)}`);
+            } else if (m[5] !== undefined) {
+              mark(at, at + 1 + m[6]!.length, `cm-sl-text-directive${category(m[6]!, "text")}`);
+            } else if (m[7] !== undefined) mark(at, at + m[7].length, "cm-sl-attrs");
+            else mark(at, at + m[8]!.length, "cm-sl-var");
+          }
+        }
+        return b.finish();
+      }
+    },
+    { decorations: (v) => v.decorations },
+  );
+}
 
 /** Slide breaks (`---` outside the frontmatter) get a full-width rule. */
 const slideBreaks = ViewPlugin.fromClass(
@@ -259,7 +295,7 @@ export function editorExtensions(hooks: EditorHooks, lang: "markdown" | "plain")
     lintGutter(),
     tooltipTheme,
     syntaxHighlighting(highlight),
-    lang === "markdown" ? [markdown({ base: markdownLanguage, extensions: [Frontmatter] }), sliderSyntaxPlugin, slideBreaks] : [],
+    lang === "markdown" ? [markdown({ base: markdownLanguage, extensions: [Frontmatter] }), sliderSyntaxPlugin(hooks.completion), slideBreaks] : [],
     lang === "markdown" ? [autocompletion({ override: [sliderCompletions(hooks.completion)], icons: false }), sliderHover(hooks.completion)] : [],
     keymap.of([
       { key: "Mod-s", preventDefault: true, run: () => (hooks.save(), true) },

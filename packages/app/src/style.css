@@ -115,6 +115,14 @@ button:disabled { opacity: 0.4; cursor: default; }
 .cm-selectionMatch { background: rgba(139, 92, 246, 0.18); }
 .cm-sl-directive { color: var(--hl-mark); font-weight: 600; }
 .cm-sl-text-directive { color: var(--hl-mark); }
+/* directive names by what they resolve to (design §9) */
+.cm-sl-cat-structure { color: #ff7b72; }
+.cm-sl-cat-engine { color: #d2a8ff; }
+.cm-sl-cat-slot { color: #79c0ff; }
+.cm-sl-cat-component { color: #56d4bc; }
+.cm-sl-cat-plugin { color: #e3b341; }
+.cm-sl-cat-char-style { color: #f2a8d6; font-weight: 400; }
+.cm-sl-cat-unknown { color: var(--hl-meta); text-decoration: underline wavy rgba(210, 69, 59, 0.8); text-underline-offset: 3px; }
 .cm-sl-attrs { color: #7ee787; }
 .cm-sl-var { color: var(--hl-code); }
 .cm-sl-break { background: rgba(139, 92, 246, 0.12); color: var(--accent); }

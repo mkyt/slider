@@ -139,6 +139,29 @@ export const RESERVED_DIRECTIVES = new Set([
   "step",
 ]);
 
+/**
+ * The kinds each engine directive is written as (slot names are containers). A reserved name
+ * written as another kind is not that directive; it gets a `directive-kind` warning that says
+ * how to write it (design §2.2).
+ */
+export const ENGINE_DIRECTIVE_KINDS: Record<string, readonly ("leaf" | "container")[]> = {
+  slide: ["leaf"],
+  include: ["leaf"],
+  notes: ["leaf", "container"],
+  box: ["container"],
+  block: ["container"],
+  cols: ["container"],
+  grid: ["container"],
+  swap: ["container"],
+  steps: ["container"],
+  step: ["container"],
+};
+
+/** How to write an engine directive or slot `name` of the given kinds (for messages). */
+export function directiveForm(name: string, kinds: readonly ("leaf" | "container")[]): string {
+  return kinds.includes("leaf") ? `::${name}{…}` : `:::${name} … :::/${name}`;
+}
+
 export interface ActivePlugin {
   plugin: SliderPlugin;
   options: unknown;

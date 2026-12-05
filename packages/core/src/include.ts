@@ -5,17 +5,16 @@
  * - `src` is relative to the including file; relative image URLs inside are rebased
  * - frontmatter in an included file is an error (deck settings live in the root only)
  * - cycles are detected; included files become watch dependencies
- * - other attributes are parameters: `{{name}}` in the included text is replaced (names
- *   that are not parameters are left for the normal template pass)
+ * - `src` is the only attribute: other attributes warn (`include-attr`) and are ignored. A reusable
+ *   part with parameters is a component (design §4.2). `{{name}}` in the included text is an
+ *   ordinary template variable (deck context)
  */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import type { Root, RootContent } from "mdast";
 import type { LeafDirective } from "mdast-util-directive";
-import { visit } from "unist-util-visit";
 import type { Diagnostic } from "./types.js";
 import { fileOf, rebaseUrls, stampFile } from "./source-map.js";
-import { stringify } from "./template.js";
 
 export interface IncludeEnv {
   /** Parse Markdown with the deck's processor (plugins' syntax, block attrs). */
@@ -51,8 +50,17 @@ async function loadInclude(node: LeafDirective, env: IncludeEnv, stack: string[]
     env.diagnostics.push({ severity: "error", code, message, source: at });
     return [];
   };
-  const { src, ...params } = node.attributes ?? {};
+  const { src, ...rest } = node.attributes ?? {};
   if (!src) return fail("include", "`::include` needs `src=path`");
+  const extra = Object.keys(rest);
+  if (extra.length) {
+    env.diagnostics.push({
+      severity: "warning",
+      code: "include-attr",
+      message: `::include takes only src; ${extra.map((k) => `"${k}"`).join(", ")} ignored (include has no parameters: for a reusable part with parameters, write a component, components/<name>.md)`,
+      source: at,
+    });
+  }
 
   const abs = path.resolve(path.dirname(from), src);
   env.files.add(abs);
@@ -82,18 +90,6 @@ async function loadInclude(node: LeafDirective, env: IncludeEnv, stack: string[]
   }
   const holder: Root = { type: "root", children };
   rebaseUrls(holder, path.dirname(abs), env.deckDir);
-
-  const names = Object.keys(params);
-  if (names.length) {
-    const re = new RegExp(String.raw`\{\{\s*(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\-]/g, "\\$&")).join("|")})\s*\}\}`, "g");
-    const sub = (s: string) => s.replace(re, (_, k: string) => stringify(params[k] ?? ""));
-    visit(holder, (n) => {
-      if (n.type === "text") n.value = sub(n.value);
-      else if (n.type === "containerDirective" || n.type === "leafDirective" || n.type === "textDirective") {
-        for (const [k, v] of Object.entries(n.attributes ?? {})) if (typeof v === "string") n.attributes![k] = sub(v);
-      }
-    });
-  }
 
   await expandIncludes(holder, env, [...stack, abs]);
   return holder.children;

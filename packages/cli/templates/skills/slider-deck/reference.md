@@ -212,7 +212,7 @@ Source: … {.caption}
 - Text in a fixed-size box: `h=300 fit=shrink`
 - `![](fig.png){w=50%}` (no placement attribute) only sizes the image in the flow
 - Inside `:::step` (`:::step` … `:::box{…}` … `:::/box` … `:::/step`) the box appears at that step
-- A framed block in the flow is `:::block{style=callout}` (`w` / `h` / `style` / `fit` only; placement attributes warn). `minimal` has `callout`, `card`, `stamp`, `caption`. A `:::box` without placement attributes still works but gives the info `box-in-flow`
+- A framed block in the flow is `:::block{style=callout}` (`w` / `h` / `style` / `fit` only; placement attributes warn). `minimal` has `callout`, `card`, `stamp`, `caption`. A `:::box` without placement attributes gives the warning `box-in-flow` (it is rendered as a block; write `:::block`)
 
 ## Flow containers (inside a slot)
 
@@ -251,14 +251,17 @@ Two blocks, so wrapped in :::block
 
 `{{title}}`, `{{author}}` (any frontmatter key), `{{slide.number}}` / `{{slide.total}}`, `{{section.title}}` / `{{section.number}}`. Undefined → empty string + warning.
 
+- Replaced in text only: not in attribute values (`::slide{bg="{{x}}"}`), link / image URLs or code (`template-attr` warns, except in code)
+- In the deck text only `{{var}}` works; `{{#each}}` / `{{#if}}` are for component templates (`template-block` warns)
+
 ## Includes and components
 
 ```markdown
 ::include{src=sections/02-method.md}
-::include{src=parts/note.md who="Alice"}   # attributes other than src are parameters (replace {{who}})
 ```
 
 - Included files may contain `---` (they become several slides). They cannot have frontmatter
+- `src` is the only attribute: include has no parameters (`include-attr` warns). For a reusable part with parameters, write a component (below)
 
 Components are `components/<name>.md` (looked up in the deck, then the theme, then the built-ins):
 
@@ -273,7 +276,9 @@ params:
 > — {{by}}{{#if role}} ({{role}}){{/if}} {.caption}
 ```
 
-Calls: `:::quote{by="Alan Kay"}` … `:::/quote` (block), `::name{...}` (no content), `:name[label]{...}` (inline).
+Calls: `:::quote{by="Alan Kay"}` … `:::/quote` (block), `::name[label]{...}` (the label is `{{children}}`), `:name[label]{...}` (inline). A container call takes no label (`:::name[x]` warns `component-label`).
+
+- A declared param hides a frontmatter key of the same name even when unset (use `{{meta.title}}` for the deck's)
 The template syntax is only `{{var}}`, `{{#each list}}…{{/each}}` (`this` / `@index` / `@number` / `@first` / `@last`), `{{#if x}}…{{else}}…{{/if}}` and `{{children}}` (no computation).
 
 Built-in component: `::agenda` (table of contents; `title` param, default "Contents"; e.g. `::agenda{title=目次}` for another language).
@@ -302,3 +307,5 @@ Built-in component: `::agenda` (table of contents; `title` param, default "Conte
 ## Reserved names (not usable for components or plugins)
 
 `slide`, `notes`, `include`, `box`, `block`, `cols`, `grid`, `swap`, `steps`, `step`, and the slot names.
+
+Each is written as one kind: `::slide` / `::include` (leaf), `::notes` / `:::notes`, and `:::name` for the rest (slots too: `:::title`, not `::title`). Another kind gives `directive-kind`.

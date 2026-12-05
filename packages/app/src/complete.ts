@@ -122,6 +122,30 @@ const STEP_DOCS = {
   until: "Step number from which the content is hidden again.",
 };
 
+/**
+ * What a directive name resolves to (design §2.2), for coloring it in the editor. Follows the
+ * compiler's order: engine directives and slots (only as their own kind), components, plugin
+ * directives, then (text only) char styles. `undefined` until the first build brings a vocabulary.
+ */
+export type DirectiveCategory = "structure" | "engine" | "slot" | "component" | "plugin" | "char-style" | "unknown";
+
+const STRUCTURE_KINDS: Record<string, Kind[]> = { slide: ["leaf"], include: ["leaf"], notes: ["leaf", "container"] };
+const ENGINE_NAMES = new Set(["box", "block", "cols", "grid", "swap", "steps", "step"]);
+
+export function directiveCategory(data: CompletionData, name: string, kind: Kind): DirectiveCategory | undefined {
+  const v = data.vocabulary;
+  if (!v) return undefined;
+  const slots = new Set(Object.values(v.layouts ?? {}).flatMap((l) => l.slots));
+  if (STRUCTURE_KINDS[name]) return STRUCTURE_KINDS[name]!.includes(kind) ? "structure" : "unknown";
+  if (ENGINE_NAMES.has(name)) return kind === "container" ? "engine" : "unknown";
+  if (slots.has(name)) return kind === "container" ? "slot" : kind === "text" && v.charStyles?.includes(name) ? "char-style" : "unknown";
+  if (v.components?.some((c) => c.name === name)) return "component";
+  const plugin = v.directives?.find((d) => d.name === name);
+  if (plugin) return plugin.kind === kind ? "plugin" : "unknown";
+  if (kind === "text" && v.charStyles?.includes(name)) return "char-style";
+  return "unknown";
+}
+
 function directives(data: CompletionData, layout: string): DirectiveInfo[] {
   const v = data.vocabulary;
   const layouts = v?.layouts ?? {};
@@ -150,7 +174,7 @@ function directives(data: CompletionData, layout: string): DirectiveInfo[] {
   const out: DirectiveInfo[] = [
     { name: "slide", kinds: ["leaf"], detail: "slide settings", doc: "Settings of the current slide; put it first in the slide.", attributes: slideAttrs },
     { name: "notes", kinds: ["leaf", "container"], detail: "speaker notes", doc: "Speaker notes (`[step]` at the start of a paragraph begins the part for the next step).", attributes: {} },
-    { name: "include", kinds: ["leaf"], detail: "include a file", doc: "Insert another Markdown file here.", attributes: { src: attr("Path of the Markdown file, relative to this file.", data.markdownFiles ?? []) } },
+    { name: "include", kinds: ["leaf"], detail: "include a file", doc: "Insert another Markdown file here (no parameters: for a reusable part with parameters, write a component).", attributes: { src: attr("Path of the Markdown file, relative to this file.", data.markdownFiles ?? []) } },
     {
       name: "steps",
       kinds: ["container"],

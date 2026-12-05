@@ -62,9 +62,11 @@ describe(":::block (design §2.4)", () => {
     expect(body(d)).not.toContain("box-placed");
     expect(codes(d)).toContain("block");
   });
-  it("a :::box without placement attributes gives the info box-in-flow", async () => {
-    const d = await compile("# T\n\n:::box{style=callout}\ntext\n:::/box\n");
-    expect(d.diagnostics.find((x) => x.code === "box-in-flow")?.severity).toBe("info");
+  it("a :::box without placement attributes warns (box-in-flow) and is rendered as a block", async () => {
+    const d = await compile("# T\n\n:::box{style=callout z=2}\ntext\n:::/box\n");
+    expect(d.diagnostics.find((x) => x.code === "box-in-flow")?.severity).toBe("warning");
+    expect(body(d)).toContain('class="box bs-callout block"');
+    expect(codes(d)).toContain("block"); // z only means something for a placed box
     const ok = await compile("# T\n\n:::box{x=10 y=10}\ntext\n:::/box\n\n![](a.png){w=50%}\n");
     expect(codes(ok)).not.toContain("box-in-flow");
   });

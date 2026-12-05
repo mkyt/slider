@@ -12,7 +12,7 @@ import type { DeckGrid, Diagnostic } from "./types.js";
  *
  * - `:::block` becomes an in-flow box (`name: "box"`, `data.sliderBlock`); attributes that only
  *   mean something for a placed box warn (`block`) and are dropped. A `:::box` without placement
- *   attributes still works and gives the info `box-in-flow`.
+ *   attributes gives the warning `box-in-flow` and is treated as a block.
  * - `:::cols` / `:::grid` / `:::swap` get their cells: the items of a single list, else the blocks
  *   (a `:::block` / `:::box` / `:::step` child is the cell itself). Cells carry `data.sliderCell`
  *   (the class names to add); plain cells are `sliderCell` nodes rendered as `div.cell`. The
@@ -54,8 +54,15 @@ export function prepareFlow(root: Root, env: Env): void {
     for (const n of parent.children) {
       if (n.type === "containerDirective") {
         if (n.name === "block") toBlock(n, diag);
-        else if (n.name === "box" && !hasPlacement(n.attributes) && !(n.data as { sliderBlock?: boolean } | undefined)?.sliderBlock)
-          diag("info", "box-in-flow", "a :::box without placement attributes stays in the flow; write :::block for an in-flow container", n);
+        else if (n.name === "box" && !hasPlacement(n.attributes) && !(n.data as { sliderBlock?: boolean } | undefined)?.sliderBlock) {
+          diag(
+            "warning",
+            "box-in-flow",
+            ":::box needs placement attributes (x y anchor frame col row reserve wrap); rendered as a :::block — write :::block for a container in the flow",
+            n,
+          );
+          toBlock(n, diag);
+        }
         else if (FLOW_KINDS.has(n.name)) toFlow(n, env, diag);
       }
       if ("children" in n && Array.isArray(n.children)) walk(n as { children: RootContent[] });

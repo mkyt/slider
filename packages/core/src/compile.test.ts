@@ -235,6 +235,44 @@ describe("unread attribute blocks", () => {
   it("leaves template variables and read attributes alone", async () => {
     expect(await codes("# T\n\n{{title}}\n\ntext {.lead}\n\n`{.x}`\n")).toEqual([]);
   });
+  it("does not warn about the attributes of a text directive at the end of a paragraph", async () => {
+    expect(await codes("# T\n\nsome :accent[text]{.x}\n\n:accent[only]{data-k=v}\n")).toEqual([]);
+  });
+});
+
+describe("directive kinds (design §2.2)", () => {
+  const kinds = async (src: string) => (await compile(src)).diagnostics.filter((x) => x.code === "directive-kind" || x.code === "unknown-directive" || x.code === "unknown-char-style");
+  it("an engine directive or slot written as the wrong kind says how to write it", async () => {
+    const ds = await kinds("# T\n\n::title[x]\n\n:::slide{layout=title}\nx\n:::/slide\n\n::box{x=10}\n\n::steps\n\nsee :box[y]{x=1}\n");
+    expect(ds.map((d) => d.code)).toEqual(["directive-kind", "directive-kind", "directive-kind", "directive-kind", "directive-kind"]);
+    const m = ds.map((d) => d.message);
+    expect(m[0]).toContain('"::title" is not the slot "title"');
+    expect(m[0]).toContain(":::title … :::/title");
+    expect(m[1]).toContain('"::slide{…}"');
+    expect(m[4]).toContain('":box" is not "box"');
+  });
+  it("other unknown names keep their warnings", async () => {
+    expect((await kinds("# T\n\n::nope\n\nsee :nostyle[y]\n")).map((d) => d.code)).toEqual(["unknown-directive", "unknown-char-style"]);
+  });
+});
+
+describe("template variables outside text (design §4.1)", () => {
+  const warns = async (src: string) => (await compile(src)).diagnostics.filter((x) => x.code === "template-attr" || x.code === "template-block").map((x) => `${x.code}: ${x.message}`);
+  it("warns about {{…}} in attribute values and URLs, and block tags in the deck text", async () => {
+    const ms = await warns(
+      '---\ntitle: X\n---\n::slide{bg="{{img}}" section="S {{title}}"}\n\n# T\n\n:::block{style=\"{{s}}\"}\nx\n:::/block\n\ntext {data-k=\"{{title}}\"}\n\n[a]({{title}})\n\n{{#each outline.sections}}y{{/each}}\n',
+    );
+    expect(ms).toHaveLength(5);
+    expect(ms[0]).toContain('bg="{{img}}"');
+    expect(ms[0]).not.toContain('section="S');
+    expect(ms.some((m) => m.includes('":::block" attributes'))).toBe(true);
+    expect(ms.some((m) => m.includes("data-k"))).toBe(true);
+    expect(ms.some((m) => m.includes("in URLs"))).toBe(true);
+    expect(ms.some((m) => m.startsWith("template-block") && m.includes("{{#each outline.sections}}"))).toBe(true);
+  });
+  it("leaves code alone", async () => {
+    expect(await warns("# T\n\n`{{title}}` and `{{#if x}}`\n\n```\n{{#each a}}\n```\n")).toEqual([]);
+  });
 });
 
 describe("image paths", () => {
