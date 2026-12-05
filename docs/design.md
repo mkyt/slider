@@ -381,6 +381,7 @@ params:
 
 ### 4.3 Insert rules (language §9.3)
 
+- **`::agenda{depth=n}`**: a chapters-only table of contents took theme CSS hiding level 2. Templates cannot compare numbers, so each item carries `data-depth` and engine CSS hides items deeper than it (depths 1 to 3, enough for chapter / section / subsection)
 - The table of contents before every section is a rule, not a feature: `before: { layout: section }` + `body: "::agenda"`
 - Inserted slides are not targets of other rules (no chains), and diagnostics point at the `insert:` line of the frontmatter
 

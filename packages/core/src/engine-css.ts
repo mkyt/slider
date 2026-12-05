@@ -300,6 +300,10 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
   th:not([align]), td:not([align]) { text-align: left; }
   blockquote { margin: 0 0 0.6em; padding-left: 0.8em; border-left: 0.15em solid var(--color-accent); }
   .notes { display: none; }
+  /* ::agenda{depth=n}: sections deeper than n are left out (0: all levels) */
+  li[data-depth="1"]:not([data-level="1"]),
+  li[data-depth="2"]:not([data-level="1"], [data-level="2"]),
+  li[data-depth="3"]:not([data-level="1"], [data-level="2"], [data-level="3"]) { display: none; }
 
   /* steps (design §2.6): not-yet-revealed elements keep their box, so fit does not change per step.
      The renderer sets .step-future / .step-past / .step-current / .step-gone (until=); themes

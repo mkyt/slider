@@ -24,6 +24,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Added
 
+- **`::agenda{depth=1}`** lists only the chapters (`depth` 1 to 3; default: every level)
 - **Titled boxes**: the label of a `:::block` or `:::box` is its title, `:::block[Definition 1 (*MDP*)]{style=callout}`, rendered as `div.box-title` (bold; accent-colored on minimal's callout) instead of a plain first paragraph. The box DOM is in the themes.md DOM contract
 - **Chapter and section titles together**: `{{section.chapter.title}}` is the level-1 section around the current one, and `section.ancestors` lists the enclosing sections for `{{#each}}` (a breadcrumb in a component or the master)
 - **Images in the theme's master**: `master.elements` takes `{ type: image, src: logo.svg, anchor: top-right, h: 56 }` for a logo on every slide (`src` relative to theme.yaml). A missing file gives `master-image`

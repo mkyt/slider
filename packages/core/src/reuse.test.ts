@@ -106,7 +106,7 @@ describe("deck context", () => {
       ["section-3", "Three", "3", 4],
       ["section-4", "", "", 5],
     ]);
-    expect(body(0)).toContain('<li data-state="current" data-level="1">Chapter 1</li>');
+    expect(body(0)).toContain('<li data-state="current" data-level="1" data-depth="0">Chapter 1</li>');
     expect(d.slides[1]!.slots[0]!.html).toContain("a Chapter 1");
     expect(d.slides[3]!.slots[0]!.html).toContain("b Chapter 2");
     expect(codes).toContain("section-title");
@@ -185,6 +185,14 @@ describe("components", () => {
   });
 });
 
+describe("agenda depth", () => {
+  it("::agenda{depth=1} marks items so CSS leaves out deeper sections", async () => {
+    const d = await compileDeck({ file: path.join(root, "examples/test.md"), builtinThemes, source: "# C\n\n::agenda{depth=1}\n\n---\n\n::slide{section=A}\n\n# a\n\n---\n\n::slide{section=A1 level=2}\n\n# b\n" });
+    expect(d.html).toContain('<li data-state="upcoming" data-level="2" data-depth="1">A1</li>');
+    expect(d.css).toContain('li[data-depth="1"]:not([data-level="1"])');
+  });
+});
+
 describe("insert rules and agenda", () => {
   const src = [
     "---",
@@ -219,8 +227,8 @@ describe("insert rules and agenda", () => {
     const { d, codes, body } = await deck({ "deck.md": src });
     expect(d.slides.map((s) => s.layout)).toEqual(["content", "agenda", "section", "agenda", "section"]);
     expect(d.slides[1]!.slots[0]!.html).toBe("<h1>Contents</h1>");
-    expect(body(1)).toBe('<ul>\n<li data-state="current" data-level="1">One</li>\n<li data-state="upcoming" data-level="1">Second</li>\n</ul>');
-    expect(body(3)).toContain('<li data-state="done" data-level="1">One</li>\n<li data-state="current" data-level="1">Second</li>');
+    expect(body(1)).toBe('<ul>\n<li data-state="current" data-level="1" data-depth="0">One</li>\n<li data-state="upcoming" data-level="1" data-depth="0">Second</li>\n</ul>');
+    expect(body(3)).toContain('<li data-state="done" data-level="1" data-depth="0">One</li>\n<li data-state="current" data-level="1" data-depth="0">Second</li>');
     expect(d.slides[1]!.source.line).toBe(2);
     expect(codes).not.toContain("template-missing");
   });
@@ -291,10 +299,10 @@ describe("section levels", () => {
       ["C", 1, 3, ""],
     ]);
     const agenda = d.slides[3]!.slots.find((x) => x.name === "body")!.html;
-    expect(agenda).toContain('data-state="done" data-level="1">A');
-    expect(agenda).toContain('data-state="ancestor" data-level="1">B');
-    expect(agenda).toContain('data-state="done" data-level="2">B1');
-    expect(agenda).toContain('data-state="current" data-level="2">B2');
+    expect(agenda).toContain('data-state="done" data-level="1" data-depth="0">A');
+    expect(agenda).toContain('data-state="ancestor" data-level="1" data-depth="0">B');
+    expect(agenda).toContain('data-state="done" data-level="2" data-depth="0">B1');
+    expect(agenda).toContain('data-state="current" data-level="2" data-depth="0">B2');
     expect(d.diagnostics.map((x) => x.code)).toContain("section-level");
   });
 });

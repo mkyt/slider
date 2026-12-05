@@ -330,7 +330,7 @@ params:
 - Calls: `:::quote{by="Alan Kay"}` … `:::/quote` (block; no label: `component-label`), `::name[label]{…}` (the label is `{{children}}`), `:name[label]{…}` (inline)
 - Template syntax: `{{var}}`, `{{#each list}}…{{/each}}` (`this`, `@index`, `@number`, `@first`, `@last`), `{{#if x}}…{{else}}…{{/if}}`, `{{children}}`. No computation
 - A declared param hides a frontmatter key of the same name even when unset (use `{{meta.title}}`)
-- Built-in: `::agenda` (table of contents; `title` param, default "Contents": `::agenda{title=目次}`)
+- Built-in: `::agenda` (table of contents; `title` param, default "Contents": `::agenda{title=目次}`; `depth=1` for chapters only)
 
 ### Insert rules
 

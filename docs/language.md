@@ -580,7 +580,7 @@ Calls: `:::callout{title=Note} … :::/callout` (container), `::callout[…]{tit
 - **Embedding**: values are escaped in text; in `key={{x}}` attribute positions they are quoted, and an unset or empty value removes `key=` entirely
 - A text call whose expansion is block content gives `component-inline` (only the first paragraph is kept)
 - Components are expanded per slide at P8 and may call other components; a cycle is `component-cycle` (error)
-- Built-in: `agenda` (parameter `title`, default "Contents"): a list of the sections with `data-state` and `data-level`
+- Built-in: `agenda` (parameters `title`, default "Contents", and `depth`, default `0` = every level): a list of the sections with `data-state`, `data-level` and `data-depth`. `::agenda{depth=1}` lists the chapters only (`depth` 1 to 3; the engine hides the deeper items)
 
 ### 9.2 Deck context
 
