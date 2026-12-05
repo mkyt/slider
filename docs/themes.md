@@ -177,6 +177,7 @@ Slot specification (`SlotSpecSchema`):
 | `min-scale` | lower bound of shrinking (default 0.5); an `overflow` warning below it |
 | `fit-group` | `true` aligns the same slot of the same layout across the deck to the smallest scale (e.g. equal title sizes) |
 | `valign` | `top` / `center` / `bottom` |
+| `bleed` | `true` extends the slot through the margins to the slide's edge on each side where its cells meet the grid's edge (a photo to the paper's edge). A lone image in it covers the slot (`fit=contain` on the image: whole); it is drawn under the other slots and dimmed by the `bg-dim` token. Grid slots only. Layout parameters are on the slide as `data-param-<name>` (minimal widens the gap beside the photo with `.layout-media[data-param-side="right"]`) |
 | `content` | template used when the slot is empty (`"{{author}}"` etc.) |
 | `x` / `y` / `w` / `h` | place the slot in logical px instead of by cells alone (see below) |
 | `anchor` | reference point that `x y` offset from (same names as boxes and master elements; default `top-left`) |

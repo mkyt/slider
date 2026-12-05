@@ -80,6 +80,26 @@ layouts:
       title: { col: 1..12, row: 2..4, style: title, valign: bottom, fit: shrink, min-scale: 0.6 }
       subtitle: { col: 1..12, row: 5, style: subtitle }
     css: { --size-base: 48px }
+  compare:
+    params: { ratio: { default: "1:1" } }
+    slots:
+      title: { col: 1..12, row: 1, style: title, valign: center, fit: shrink, min-scale: 0.6, fit-group: true }
+      left-head: { row: 2, style: subtitle, valign: bottom, fit: shrink, min-scale: 0.6 }
+      left: { row: 3..6, style: body, fit: shrink, min-scale: 0.5 }
+      right-head: { row: 2, style: subtitle, valign: bottom, fit: shrink, min-scale: 0.6 }
+      right: { row: 3..6, style: body, fit: shrink, min-scale: 0.5 }
+  # media: the photo takes one half to the paper's edges (side=left|right) or the whole slide
+  # (side=full: title and body over it; add style=on-photo for light text on a dimmed photo)
+  media:
+    params: { side: { default: right } }
+    slots:
+      media: { row: 1..6, bleed: true }
+      title: { row: 1, style: title, valign: center, fit: shrink, min-scale: 0.6, fit-group: true }
+      body: { row: 2..5, style: body, fit: shrink, min-scale: 0.5 }
+      caption: { row: 6, style: caption, valign: bottom }
+  statement:
+    slots:
+      body: { col: 1..12, row: 1..6, style: statement, valign: center, fit: shrink, min-scale: 0.5 }
   agenda:
     slots:
       title: { col: 1..12, row: 1, style: title, valign: center, fit: shrink, min-scale: 0.6, fit-group: true }

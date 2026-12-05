@@ -23,6 +23,11 @@ export const SlotSpecSchema = z
     "min-scale": z.number().min(0.1).max(1).optional(),
     "fit-group": z.boolean().optional(),
     valign: z.enum(["top", "center", "bottom"]).optional(),
+    /**
+     * Extend the slot through the slide margins on every side where its grid area touches the
+     * grid's edge (design §3.3): a photo to the paper's edge. A lone image in it covers the slot
+     */
+    bleed: z.boolean().optional(),
     /** Template used when the slot has no content, e.g. "{{author}}" */
     content: z.string().optional(),
     /**

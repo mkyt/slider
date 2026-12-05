@@ -459,6 +459,8 @@ The layouts and their slots are **fixed by the engine**. A theme decides how eac
 
 "Master" is whether the master elements (page number, footer; §7.3) are shown by default (`::slide{footer}` overrides it).
 
+`media`: the media slot takes one half (`side=right`, the default, or `left`); the slots in the same rows take the other half, the others span the slide. `side=full`: every slot spans the slide, so the title and body sit over the media. In `minimal` the media slot runs the full height and **bleeds** to the paper's edges (a theme's `bleed: true`, themes.md): a lone image in it covers the slot, cropped at the edges; `![](page.png){fit=contain}` shows it whole. Over a photo (`side=full`) add `style=on-photo` (§7.1) for light text on the dimmed photo. An invalid `side` gives `layout-param` and uses `right`.
+
 ### 6.2 Slot assignment (P12)
 
 1. The first heading of the slide → `title`, unless the slide has a `:::title`

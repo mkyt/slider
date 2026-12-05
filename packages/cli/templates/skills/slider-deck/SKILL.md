@@ -59,7 +59,7 @@ Text that does not fit its slot is shrunk automatically (fit, down to `min-scale
 | ordinary body (the default; no need to write it) | `content` |
 | text and a figure, two topics | `two-col` (`ratio=1:1\|2:1\|1:2`) |
 | comparing A and B (with headings) | `compare` |
-| the image is the point | `media` (`side=left\|right\|full`) |
+| the image is the point | `media` (`side=left\|right\|full`; minimal: photo to the edges; `{fit=contain}` for a page or screenshot) |
 | a single statement | `statement` |
 | nothing | `blank` |
 

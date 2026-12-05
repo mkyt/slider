@@ -418,7 +418,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     const themeLayout = theme?.layouts[d.layout];
     const specOf = (slotName: string): SlotSpec => ({ ...DEFAULT_SLOT_SPECS[d.layout]?.[slotName], ...themeLayout?.slots[slotName] });
     const areaOf = (slotName: string) =>
-      slotArea(d.layout, slotName, specOf(slotName), d.params, grid, (m) =>
+      slotArea(d.layout, slotName, specOf(slotName), d.params, grid, specOf("media").row, (m) =>
         diagnostics.push({ severity: "warning", code: "layout-param", message: m, slide: index, source: d.source }),
       );
 
@@ -474,9 +474,10 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
             dataMinScale: String(minScale),
             dataFitGroup: fitGroup ? `${d.layout}/${slotName}` : undefined,
             dataValign: valign,
+            dataBleed: spec.bleed && !isPlacedSlot(spec) ? "" : undefined,
             style: isPlacedSlot(spec)
               ? placedSlotCss(spec, area).join(";")
-              : `grid-column:${area.col[0]} / ${area.col[1] + 1};grid-row:${area.row[0]} / ${area.row[1] + 1}`,
+              : `grid-column:${area.col[0]} / ${area.col[1] + 1};grid-row:${area.row[0]} / ${area.row[1] + 1}` + (spec.bleed ? bleedCss(area, grid) : ""),
           },
           [h("div", { className: ["slot-inner", `ps-${styleName}`] }, hast.children as ElementContent[])],
         ),
@@ -842,12 +843,23 @@ const DEFAULT_SLOT_SPECS: Record<string, Record<string, SlotSpec>> = {
   },
 };
 
+/** Negative margins that take a bleeding slot to the slide's edge on the sides where it meets the grid's edge. */
+function bleedCss(area: GridArea, grid: DeckGrid): string {
+  const out: string[] = [];
+  if (area.row[0] === 1) out.push("margin-top:calc(-1 * var(--margin-top))");
+  if (area.col[1] === grid.cols) out.push("margin-right:calc(-1 * var(--margin-right))");
+  if (area.row[1] === grid.rows) out.push("margin-bottom:calc(-1 * var(--margin-bottom))");
+  if (area.col[0] === 1) out.push("margin-left:calc(-1 * var(--margin-left))");
+  return out.map((d) => `;${d}`).join("");
+}
+
 function slotArea(
   layout: string,
   slot: string,
   spec: SlotSpec,
   params: Record<string, string>,
   grid: DeckGrid,
+  mediaRow: SlotSpec["row"],
   warn: (m: string) => void,
 ): GridArea {
   const full: [number, number] = [1, grid.cols];
@@ -867,12 +879,18 @@ function slotArea(
       const [l, r] = splitColumns(grid.cols, ratioOf());
       col = slot.startsWith("left") ? l : r;
     }
-  } else if (layout === "media" && slot !== "title") {
+  } else if (layout === "media") {
+    // media takes one half; the slots beside it in its rows take the other (the title too when the
+    // media slot reaches the top), the rest span the slide. side=full: every slot spans the slide
     const side = params.side ?? "right";
+    if (slot === "media" && side !== "left" && side !== "right" && side !== "full") warn(`invalid side "${side}", using right`);
     const [l, r] = splitColumns(grid.cols, [1, 1]);
+    const [mediaCol, otherCol] = side === "left" ? [l, r] : [r, l];
+    const m = parseRange(mediaRow, [1, grid.rows]);
     if (side === "full") col = full;
-    else if (slot === "body") col = side === "right" ? l : r;
-    else col = side === "right" ? r : l;
+    else if (slot === "media") col = mediaCol;
+    else if (row[0] <= m[1] && m[0] <= row[1]) col = otherCol;
+    else if (slot !== "title") col = mediaCol;
   }
   const clamp = (v: [number, number], max: number): [number, number] => {
     const a = Math.min(Math.max(1, v[0]), max);

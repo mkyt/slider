@@ -43,3 +43,7 @@
 .slot-inner .dg-process > .dg-node { --dg-node-color: var(--dg-color); box-shadow: 0 0.08em 0.2em rgb(0 0 0 / 0.12); }
 .slot-inner .dg-process .dg-body { opacity: 0.92; }
 .slot-inner .dg-cards > .dg-node { box-shadow: 0 0.05em 0.15em rgb(0 0 0 / 0.08); }
+
+/* media layout: the text beside a bleeding photo keeps a wider gap than the grid's */
+.layout-media[data-param-side="right"] .slot:not(.slot-media) { margin-right: var(--space-l); }
+.layout-media[data-param-side="left"] .slot:not(.slot-media) { margin-left: var(--space-l); }

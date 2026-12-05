@@ -469,3 +469,34 @@ describe("theme extends (design §3.3)", () => {
     expect(c.diagnostics.find((x) => x.code === "theme-extends")?.message).toContain("cycle");
   });
 });
+
+describe("media layout and bleeding slots (design §3.3)", () => {
+  const src = (side: string) => `::slide{layout=media side=${side}}\n\n# T\n\n- a\n\n:::media\n![](p.png)\n:::/media\n\n:::caption\nc\n:::/caption\n`;
+  const slot = (html: string, name: string) => html.match(new RegExp(`<div class="slot slot-${name}"[^>]*>`))![0];
+  it("minimal: the media slot bleeds on the three outer sides; title, body and caption take the other half", async () => {
+    const d = await compile(src("right"));
+    const media = slot(d.html, "media");
+    expect(media).toContain("data-bleed");
+    expect(media).toContain("grid-column:7 / 13;grid-row:1 / 7");
+    expect(media).toMatch(/margin-top:[^;]*;margin-right:[^;]*;margin-bottom:/);
+    expect(media).not.toContain("margin-left");
+    for (const s of ["title", "body", "caption"]) expect(slot(d.html, s)).toContain("grid-column:1 / 7");
+    const left = await compile(src("left"));
+    expect(slot(left.html, "media")).toContain("grid-column:1 / 7");
+    expect(slot(left.html, "media")).toContain("margin-left");
+    expect(slot(left.html, "title")).toContain("grid-column:7 / 13");
+  });
+  it("side=full: every slot spans the slide; an invalid side warns once", async () => {
+    const d = await compile(src("full"));
+    for (const s of ["media", "title", "body"]) expect(slot(d.html, s)).toContain("grid-column:1 / 13");
+    const bad = await compile(src("top"));
+    expect(bad.diagnostics.filter((x) => x.code === "layout-param")).toHaveLength(1);
+  });
+  it("without a theme layout, the engine default keeps the title across and the caption under the media", async () => {
+    const d = await compileDeck({ file, source: src("right") });
+    expect(slot(d.html, "media")).not.toContain("data-bleed");
+    expect(slot(d.html, "title")).toContain("grid-column:1 / 13");
+    expect(slot(d.html, "body")).toContain("grid-column:1 / 7");
+    expect(slot(d.html, "caption")).toContain("grid-column:7 / 13");
+  });
+});

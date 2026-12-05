@@ -230,6 +230,7 @@ Appears with the first, gone at step 3
 | `agenda` | title, **body** | — |
 | `blank` | none | — |
 
+- `media` in minimal: the media slot is one half, edge to edge (`side=full`: the whole slide, title and body over it; add `style=on-photo`). A lone photo covers it (cropped); a page or screenshot: `![](page.png){fit=contain}`
 - The first heading → `title` (unless the slide has `:::title`)
 - `:::<slot>` … `:::/<slot>` at the top level → that slot (not in the layout: `unknown-slot`, default slot)
 - Everything else → the default slot

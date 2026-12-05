@@ -183,6 +183,22 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
   .slot-inner .figure-measure { flex: none !important; min-height: 0 !important; }
   :where([data-figure] > figcaption) { flex: none; }
 
+  /* a bleeding slot (slot spec bleed: true, design §3.3) reaches the slide's edge through negative
+     margins (set inline); painted first, so slots over it stay on top (side=full), and dimmed with
+     bg-dim like the background. A lone image in it covers the slot (fit=contain on the image: shown whole) */
+  .slot[data-bleed] { order: -1; }
+  .slot[data-bleed]::after { content: ""; position: absolute; inset: 0; background: var(--bg-dim); pointer-events: none; }
+  .slot[data-bleed] > .slot-inner:has(> :is([data-figure], .box[data-media]):only-child) { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .slot[data-bleed] > .slot-inner > :is([data-figure], .box[data-media]):only-child,
+  .slot[data-bleed] > .slot-inner > .box[data-media]:only-child > .box-inner,
+  .slot[data-bleed] > .slot-inner > .box[data-media]:only-child > .box-inner > [data-figure]:only-child {
+    flex: 1 1 0; min-height: 0; margin: 0; display: flex; flex-direction: column;
+  }
+  .slot[data-bleed] > .slot-inner > :is([data-figure], .box[data-media]):only-child img {
+    flex: 1 1 0; min-height: 0; width: 100%; max-width: none; align-self: stretch;
+    object-fit: var(--box-object-fit, cover); object-position: center;
+  }
+
   /* a figure with a caption (language §5.9): numbered with the counter "figure" across the deck;
      themes show it with figcaption::before { content: "Fig. " counter(figure) ". " } */
   figure { margin: 0 0 0.6em; }
