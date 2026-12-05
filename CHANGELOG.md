@@ -24,6 +24,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Added
 
+- **Titled boxes**: the label of a `:::block` or `:::box` is its title, `:::block[Definition 1 (*MDP*)]{style=callout}`, rendered as `div.box-title` (bold; accent-colored on minimal's callout) instead of a plain first paragraph. The box DOM is in the themes.md DOM contract
 - **Chapter and section titles together**: `{{section.chapter.title}}` is the level-1 section around the current one, and `section.ancestors` lists the enclosing sections for `{{#each}}` (a breadcrumb in a component or the master)
 - **Images in the theme's master**: `master.elements` takes `{ type: image, src: logo.svg, anchor: top-right, h: 56 }` for a logo on every slide (`src` relative to theme.yaml). A missing file gives `master-image`
 - **Footer text**: frontmatter `footer: "JSAP 2026 · 3B-04"` shows on every slide in `minimal` (bottom left, where the section title was); without it the section title stays. Master element `content` in themes now takes `{{#if}}` / `{{#each}}` like components

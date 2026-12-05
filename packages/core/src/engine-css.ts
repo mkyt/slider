@@ -249,6 +249,8 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
   .box-frame { position: absolute; pointer-events: none; }
   .box-frame > .box { pointer-events: auto; }
   .box-inner { display: flow-root; min-width: 0; }
+  /* a box's label (:::block[Title]): its title; themes style .bs-<name> .box-title */
+  .box-title { font-weight: 700; margin: 0 0 0.3em; }
   .box-inner > :first-child { margin-top: 0; }
   .box-inner > :last-child { margin-bottom: 0; }
   .box[data-fit="shrink"] { --fit-scale: 1; overflow: hidden; }

@@ -114,6 +114,10 @@ describe(":::box in a deck", () => {
     expect(slide(0)).toContain('<p id="fig" data-figure="">');
     expect(codes).toEqual(["box"]);
   });
+  it("the label of a block or box is its title", async () => {
+    const { d } = await deck("# T\n\n:::block[Definition *1*]{style=callout}\nBody\n:::/block\n");
+    expect(d.slides[0]!.slots[1]!.html).toBe('<div class="box bs-callout block"><div class="box-inner"><div class="box-title">Definition <em>1</em></div><p>Body</p></div></div>');
+  });
   it("a block is a styled container in the flow", async () => {
     const { d, codes } = await deck("# T\n\n:::block{style=callout}\nNote\n:::\n");
     expect(d.slides[0]!.slots[1]!.html).toBe('<div class="box bs-callout block"><div class="box-inner"><p>Note</p></div></div>');

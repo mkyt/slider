@@ -61,3 +61,6 @@
 
 /* statement: a list is centered like the text, without bullets */
 .layout-statement .slot-body :is(ul, ol) { list-style: none; padding-left: 0; }
+
+/* box titles (:::block[Definition 1]{style=callout}): in the accent color on callouts */
+.bs-callout > .box-inner > .box-title { color: var(--color-accent); }

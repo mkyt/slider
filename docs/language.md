@@ -302,7 +302,7 @@ Any other attribute gives `unknown-slide-attr` and is ignored.
 
 ### 5.4 Flow: `block`, `cols`, `grid`, `swap`
 
-**`:::block`** is a container in the flow (`div.box.block`): it groups blocks, frames them with a box style, or forms a cell.
+**`:::block`** is a container in the flow (`div.box.block`): it groups blocks, frames them with a box style, or forms a cell. A label is its title: `:::block[Definition 1 (MDP)]{style=callout}` puts `div.box-title` (bold by default; themes style it per box style) above the content. The same holds for `:::box[…]`.
 
 | Attribute | Meaning |
 |---|---|

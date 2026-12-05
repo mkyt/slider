@@ -1091,6 +1091,10 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
       const extra = [...(isBlockBox(node) ? ["block"] : []), ...(cellClassesOf(node) ?? [])];
       if (extra.length) props.className = [...((props.className as string[] | undefined) ?? []), ...extra];
       node.data = { ...node.data, hName: "div", hProperties: props };
+      // the label (`:::block[Definition 1]{style=definition}`) is the box's title (language §5.4)
+      for (const c of node.children) {
+        if ((c.data as { directiveLabel?: boolean } | undefined)?.directiveLabel) c.data = { ...c.data, hName: "div", hProperties: { className: ["box-title"] } };
+      }
       node.children = [{ type: BOX_INNER, data: { hProperties: { className: ["box-inner"] } }, children: node.children } as never];
       return;
     }

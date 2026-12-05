@@ -157,6 +157,7 @@ Two blocks, so wrapped in :::block
 :::/swap
 ```
 
+- A titled frame (definition, theorem): `:::block[Definition 1]{style=callout}` — the label is the box's title
 - `:::block` stays in the flow: groups blocks, frames them (`style=callout`; `minimal`: `callout`, `card`, `card-accent`, `stamp`, `caption`), forms a cell. Takes `w` / `h` / `style` / `fit` / `align` only (placement attributes warn `block`)
 - One panel of a figure: `![](fig2.png){crop=0,50,50,0}` (percent cut from top, right, bottom, left, as in CSS; the top-left quarter here). No need to make cut image files; step through panels with a `:::swap` of the same image with different crops
 - Centering figures: `![](f.svg){align=center}` (one figure), `align=center` on a block or a `cols` / `grid` (the figures inside), `::slide{figure-align=center}` or frontmatter `tokens: { figure-align: center }` (all figures)

@@ -265,6 +265,12 @@ A later layer wins regardless of specificity, so a theme can override plugin sty
       <div class="slot-inner ps-body">
         <p class="ps-lead">…</p> <span class="cs-accent">…</span>
         <li data-step="1" class="step-future|step-current|step-past|step-gone">…</li>
+        <div class="box bs-callout block">               <!-- :::block[Definition 1]{style=callout} -->
+          <div class="box-inner">
+            <div class="box-title">Definition 1</div>     <!-- the label, when there is one -->
+            <p>…</p>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -273,6 +279,7 @@ A later layer wins regardless of specificity, so a theme can override plugin sty
 ```
 
 - Shrinking sets `--fit-scale` on `.slot` → `font-size: calc(var(--size-base) * var(--fit-scale))`. **Write sizes and spacing inside slots in em** (anything in px does not shrink; see [Sizes that shrink and sizes that stay](#sizes-that-shrink-and-sizes-that-stay))
+- Boxes: a box style's declarations go on `.box.bs-<name>`; style its title and content with `.bs-<name> > .box-inner > .box-title` and `.bs-<name> > .box-inner > p`. A placed box adds `.box-placed`, an image box `[data-media]`
 - Do not touch `.slot`'s `overflow: hidden`, the grid placement or the size of `.slide` (measurement would break)
 - Steps: the default is `.step-future, .step-gone { visibility: hidden }`. Never set `visibility: visible` (it would show through hidden slides). Style past and current steps with `step-styles` in theme.yaml (`dim: { past: { opacity: 0.35 } }` → `.ss-dim`), which decks pick with `:::steps{style=dim}` or `step-style: dim`. They apply only while presenting (and in `--steps=all` export), not to the one-page-per-slide view
 - Table of contents: `::agenda` emits `<li data-state="done|current|ancestor|upcoming" data-level="1|2|…">` (`ancestor` = the chapter that encloses the current section; `data-level` from `::slide{level=2}`). Highlight the current section and indent the levels in the theme CSS; CSS counters can number the chapters:
