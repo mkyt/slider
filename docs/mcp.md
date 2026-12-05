@@ -16,16 +16,18 @@ slider mcp [deck] [--root <dir>] [--browser <channel>]
 
 | Option | Meaning |
 |---|---|
-| `deck` | the deck used when a tool call does not name one (convenient for a project with one deck) |
+| `deck` | optional: the deck used when a tool call does not name one. Leave it out when the folder holds several decks |
 | `--root <dir>` | the directory deck paths are resolved against. The server reads only decks inside it. Default: the working directory |
 | `--browser <channel>` | use an installed browser for rendering, e.g. `chrome` |
 
 Register it with your agent. Run the agent in the deck project, or pass `--root` (clients such as Claude Desktop start servers in an unrelated directory).
 
+The registration names no deck: the server serves every deck under its root, and the agent names one in each tool call (`list_decks` lists them). One registration therefore covers a folder with several decks, such as versions of a lecture (`lecture.md`, `lecture-short.md`, `2025/lecture.md`). In a project with a single deck you may add its path (`slider mcp slides.md`) so that calls can leave `deck` out.
+
 **Claude Code** (in the deck project):
 
 ```sh
-claude mcp add slider -- slider mcp slides.md
+claude mcp add slider -- slider mcp
 ```
 
 or commit a `.mcp.json` to the project:
@@ -33,7 +35,7 @@ or commit a `.mcp.json` to the project:
 ```json
 {
   "mcpServers": {
-    "slider": { "command": "slider", "args": ["mcp", "slides.md"] }
+    "slider": { "command": "slider", "args": ["mcp"] }
   }
 }
 ```
@@ -43,7 +45,7 @@ or commit a `.mcp.json` to the project:
 ```json
 {
   "mcpServers": {
-    "slider": { "command": "slider", "args": ["mcp", "--root", "/path/to/my-talk", "slides.md"] }
+    "slider": { "command": "slider", "args": ["mcp", "--root", "/path/to/my-talks"] }
   }
 }
 ```
@@ -53,7 +55,7 @@ or commit a `.mcp.json` to the project:
 ```toml
 [mcp_servers.slider]
 command = "slider"
-args = ["mcp", "--root", "/path/to/my-talk", "slides.md"]
+args = ["mcp", "--root", "/path/to/my-talks"]
 ```
 
 Without a global install, use `npx`: `"command": "npx", "args": ["-y", "slider-cli", "mcp", …]`, or the project's `node_modules/.bin/slider`.
@@ -64,6 +66,7 @@ Slides are numbered from **1 in source order, hidden slides and slides made by i
 
 | Tool | What it does |
 |---|---|
+| `list_decks` | the decks under the root and two folder levels below it: path (the `deck` to pass) and frontmatter title; `default` marks the deck given to `slider mcp` |
 | `get_guide` | the writing guide: `topic: "workflow"` (how to plan, write and check; layouts; common mistakes), `"reference"` (the whole language) or `"themes"` (writing a theme: [themes.md](themes.md)) |
 | `deck_outline` | every slide: number, page, title, layout, steps, the file lines it is written in, problem count; the theme, size and sections |
 | `deck_vocabulary` | the names this deck can use: layouts with their slots and parameters (`themed`: whether the theme places the layout; otherwise the engine's default placement is used), components, character / paragraph / box / step / slide styles with their declarations, plugin directives, tokens with their values for this deck (engine default → theme → frontmatter) |
@@ -76,7 +79,7 @@ Slides are numbered from **1 in source order, hidden slides and slides made by i
 
 Render problems (text still overflowing after shrinking, fonts) appear only when rendering: call `render_slide` after an edit, `render_overview` to review many slides at once, and `check_deck` before finishing.
 
-Arguments are checked against each tool's schema: an unknown argument (`render_slide{range: …}`) or a value of the wrong type is an error that names the accepted ones, never silently ignored. Without a `deck` (and no deck given to `slider mcp`), the error lists the decks found under the root.
+Arguments are checked against each tool's schema: an unknown argument (`render_slide{range: …}`) or a value of the wrong type is an error that names the accepted ones, never silently ignored. Without a `deck` (and no deck given to `slider mcp`), the error lists the decks found under the root, as `list_decks` does.
 
 A typical session: `get_guide` (once) → `deck_outline` → edit the files → `render_slide` → … → `check_deck`.
 

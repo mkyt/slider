@@ -166,8 +166,10 @@ make help                  # ほかのターゲット
 `slider mcp` は、スライド単位で働くツールをエージェントに渡す: デッキの目次、スライドを画像に描画して見せる、step の一覧、`slider doctor` の点検。サーバはファイルを変更しない。デッキの編集はエージェント自身の機能で行う。スキルのファイルがないエージェント向けに、本文も配る。Claude Code なら:
 
 ```sh
-claude mcp add slider -- slider mcp slides.md
+claude mcp add slider -- slider mcp
 ```
+
+サーバはフォルダ内のすべてのデッキを扱う(`list_decks`)ので、講義の別バージョンなど複数のデッキがあっても登録は 1 つでよい。
 
 ほかのクライアントの設定とツールの一覧は [docs/mcp.md](docs/mcp.md)(英語)。
 

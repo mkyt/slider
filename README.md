@@ -167,8 +167,10 @@ The agent reads the skill, writes the deck, and checks it with `slider doctor` a
 `slider mcp` gives agents tools that work slide by slide: an outline of the deck, rendering a slide to an image the agent can look at, listing steps, and the checks of `slider doctor`. The server changes no files: agents edit the deck with their own tools. It also serves the skill's text, for agents without the skill files. For Claude Code:
 
 ```sh
-claude mcp add slider -- slider mcp slides.md
+claude mcp add slider -- slider mcp
 ```
+
+The server serves every deck in the folder (`list_decks`), so one registration covers several decks, such as versions of a lecture.
 
 Other clients and the tools: [docs/mcp.md](docs/mcp.md).
 

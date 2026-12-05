@@ -24,7 +24,7 @@ The language is in [reference.md](reference.md), ordered by who defines each nam
 
 ### With the slider MCP server
 
-**Edit deck files with your own file tools**: a deck is plain text, and the server changes nothing. If the tools of the `slider` MCP server are available, use them for what the files alone do not tell you, in place of the commands: `deck_outline` (slide numbers and the file lines of each slide) and `deck_vocabulary` for step 1, `render_slide` to look at each slide you changed, `render_overview` to look at many slides in one image (`slides: "1-16"`), `list_images` for the images and their pixel sizes, `list_steps` for steps, and `check_deck` (as `slider doctor`; `fit_below: 0.9`) before finishing. For a theme, read `get_guide{topic: "themes"}`; `deck_vocabulary` shows token values and style declarations. Slides are numbered in source order, hidden slides included.
+**Edit deck files with your own file tools**: a deck is plain text, and the server changes nothing. If the tools of the `slider` MCP server are available, use them for what the files alone do not tell you, in place of the commands: `list_decks` when the folder may hold several decks (pass `deck` to each tool), `deck_outline` (slide numbers and the file lines of each slide) and `deck_vocabulary` for step 1, `render_slide` to look at each slide you changed, `render_overview` to look at many slides in one image (`slides: "1-16"`), `list_images` for the images and their pixel sizes, `list_steps` for steps, and `check_deck` (as `slider doctor`; `fit_below: 0.9`) before finishing. For a theme, read `get_guide{topic: "themes"}`; `deck_vocabulary` shows token values and style declarations. Slides are numbered in source order, hidden slides included.
 
 ## How to write
 

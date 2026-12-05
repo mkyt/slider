@@ -38,7 +38,7 @@ describe("slider mcp", () => {
     expect(await server.handle({ jsonrpc: "2.0", method: "notifications/initialized" })).toBeUndefined();
     const tools = (await server.handle({ jsonrpc: "2.0", id: 2, method: "tools/list" })) as { result: { tools: { name: string }[] } };
     expect(tools.result.tools.map((t) => t.name)).toEqual(
-      expect.arrayContaining(["deck_outline", "read_slide", "check_deck", "list_steps", "render_slide", "deck_vocabulary", "get_guide"]),
+      expect.arrayContaining(["list_decks", "deck_outline", "read_slide", "check_deck", "list_steps", "render_slide", "deck_vocabulary", "get_guide"]),
     );
     const guide = (await server.handle({ jsonrpc: "2.0", id: 3, method: "resources/read", params: { uri: "slider://guide/reference" } })) as { result: { contents: { text: string }[] } };
     expect(guide.result.contents[0]!.text).toContain("::slide");
@@ -115,6 +115,22 @@ describe("slider mcp", () => {
     expect(r.isError).toBe(true);
     expect(r.content[0]!.text).toMatch(/Decks under the root: slides\.md, talks\/b\.md$/);
     expect((await call(server, "deck_outline", { deck: "nope.md" })).content[0]!.text).toMatch(/does not exist\. Decks under the root/);
+  });
+
+  it("lists the decks under the root with their titles", async () => {
+    const { root } = setup();
+    mkdirSync(path.join(root, "v2"));
+    writeFileSync(path.join(root, "v2", "slides.md"), '---\ntitle: "Lecture (v2)"\n---\n\n# A\n');
+    writeFileSync(path.join(root, "notes.md"), "# Notes\n\ntext\n");
+    const l = parse(await call(new SliderMcp({ root, deck: "slides.md" }), "list_decks"));
+    expect(l.decks).toEqual([
+      { deck: "slides.md", title: "T", default: true },
+      { deck: "v2/slides.md", title: "Lecture (v2)" },
+    ]);
+    const server = new SliderMcp({ root });
+    expect(parse(await call(server, "list_decks")).decks.some((d: { default?: boolean }) => d.default)).toBe(false);
+    expect(parse(await call(server, "deck_outline", { deck: "v2/slides.md" })).title).toBe("Lecture (v2)");
+    expect((await call(server, "deck_outline")).content[0]!.text).toMatch(/list_decks/);
   });
 
   it("folds repeated notes and filters findings by severity and slides", async () => {

@@ -41,6 +41,7 @@ export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "202
 const INSTRUCTIONS = `slider decks are Markdown files with directives (layouts, slots, styles named by the theme).
 Before writing, read the guide (get_guide, or the resources slider://guide/workflow and slider://guide/reference) once.
 The server does not change files: edit the deck with your own file tools (deck_outline gives the lines of each slide).
+A root may hold several decks: list_decks names them; pass \`deck\` to each tool unless the server was started with one.
 Typical loop: deck_outline → edit → render_slide to look at the result → check_deck before finishing (aim for zero warnings).
 render_overview shows many slides in one image (to review a whole deck); list_images gives the images next to the deck with their pixel sizes.
 Slides are numbered from 1 in source order, hidden slides included. Render problems (overflow, fonts) need render_slide, render_overview or check_deck.
@@ -90,6 +91,7 @@ const IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".a
 const SKIP_DIRS = new Set(["node_modules", "dist", "release"]);
 const OVERVIEW_MAX = 48;
 const LIST_IMAGES_MAX = 500;
+const LIST_DECKS_MAX = 200;
 const SEVERITY_ORDER = { error: 0, warning: 1, info: 2 } as const;
 type Severity = keyof typeof SEVERITY_ORDER;
 
@@ -183,7 +185,7 @@ export class SliderMcp {
 
   private deckFile(args: Record<string, unknown>): string {
     const given = typeof args.deck === "string" && args.deck ? args.deck : this.opts.deck;
-    if (!given) throw new ToolError(`no deck: pass \`deck\` (the server was started without one). ${this.deckCandidates()}`);
+    if (!given) throw new ToolError(`no deck: pass \`deck\` (the server was started without one; list_decks lists them). ${this.deckCandidates()}`);
     const file = path.resolve(this.opts.root, given);
     if (!inside(this.opts.root, file)) throw new ToolError(`${given} is outside the server's root (${this.opts.root})`);
     if (!/\.(md|markdown)$/i.test(file)) throw new ToolError(`${given}: a deck is a .md file. ${this.deckCandidates()}`);
@@ -191,9 +193,10 @@ export class SliderMcp {
     return file;
   }
 
-  /** Markdown files with frontmatter in the root and the folders below it (two levels), for error messages. */
-  private deckCandidates(): string {
-    const found: string[] = [];
+  /** Markdown files that look like decks in the root and the folders below it (two levels), sorted. */
+  private findDecks(limit: number): { files: string[]; truncated: boolean } {
+    const files: string[] = [];
+    let truncated = false;
     const walk = (dir: string, depth: number) => {
       let names: string[];
       try {
@@ -202,7 +205,7 @@ export class SliderMcp {
         return;
       }
       for (const n of names) {
-        if (n.startsWith(".") || SKIP_DIRS.has(n) || found.length >= 20) continue;
+        if (n.startsWith(".") || SKIP_DIRS.has(n) || truncated) continue;
         const f = path.join(dir, n);
         let st;
         try {
@@ -212,10 +215,19 @@ export class SliderMcp {
         }
         if (st.isDirectory()) {
           if (depth < 2 && n !== "components" && n !== "themes") walk(f, depth + 1);
-        } else if (/\.(md|markdown)$/i.test(n) && looksLikeDeck(f)) found.push(this.rel(f));
+        } else if (/\.(md|markdown)$/i.test(n) && looksLikeDeck(f)) {
+          if (files.length >= limit) truncated = true;
+          else files.push(f);
+        }
       }
     };
     walk(this.opts.root, 0);
+    return { files, truncated };
+  }
+
+  /** The decks under the root, for error messages. */
+  private deckCandidates(): string {
+    const found = this.findDecks(20).files.map((f) => this.rel(f));
     return found.length ? `Decks under the root: ${found.join(", ")}` : `No deck (a .md file with frontmatter or --- slide breaks) under the root ${this.opts.root}`;
   }
 
@@ -272,6 +284,25 @@ export class SliderMcp {
         inputSchema: { type: "object", properties: { topic: { type: "string", enum: Object.keys(GUIDES), default: "workflow" } } },
         annotations: RO,
         run: async (a) => text(guideText(typeof a.topic === "string" ? a.topic : "workflow")),
+      },
+      {
+        name: "list_decks",
+        title: "List decks",
+        description: "The decks under the server's root and the folders below it (two levels): path (pass it as `deck` to the other tools) and title. `default` marks the deck used when a call names none. A folder may hold several decks, e.g. versions of a talk.",
+        inputSchema: { type: "object", properties: {} },
+        annotations: RO,
+        run: async () => {
+          const { files, truncated } = this.findDecks(LIST_DECKS_MAX);
+          const def = this.opts.deck ? path.resolve(this.opts.root, this.opts.deck) : undefined;
+          return json({
+            root: this.opts.root,
+            decks: files.map((f) => {
+              const title = frontmatterTitle(f);
+              return { deck: this.rel(f), ...(title ? { title } : {}), ...(f === def ? { default: true } : {}) };
+            }),
+            ...(truncated ? { truncated: `only the first ${LIST_DECKS_MAX}` } : {}),
+          });
+        },
       },
       {
         name: "deck_outline",
@@ -706,6 +737,18 @@ function titleOf(s: SlideOutput): string {
 }
 
 /** A Markdown file that starts with frontmatter or has a `---` slide break (READMEs and notes usually do not). */
+/** `title:` of a file's YAML frontmatter, read without a YAML parser (for listing many files cheaply). */
+function frontmatterTitle(file: string): string | undefined {
+  try {
+    const fm = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(\r?\n|$)/.exec(readFileSync(file, "utf8").slice(0, 64 * 1024))?.[1];
+    const v = fm && /^title:[ \t]*(.+?)[ \t]*$/m.exec(fm)?.[1];
+    if (!v) return undefined;
+    return v.replace(/^(["'])(.*)\1$/, "$2") || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function looksLikeDeck(file: string): boolean {
   try {
     const text = readFileSync(file, "utf8").slice(0, 64 * 1024);
