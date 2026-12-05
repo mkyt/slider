@@ -21,7 +21,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
-import type { MarkdownConfig } from "@lezer/markdown";
+import { Subscript, Superscript, type MarkdownConfig } from "@lezer/markdown";
 import { directiveCategory, sliderCompletions, sliderHover, type CompletionData } from "./complete.js";
 
 /** YAML frontmatter at the top of the file (lezer-markdown would read it as hr + setext heading). */
@@ -295,7 +295,7 @@ export function editorExtensions(hooks: EditorHooks, lang: "markdown" | "plain")
     lintGutter(),
     tooltipTheme,
     syntaxHighlighting(highlight),
-    lang === "markdown" ? [markdown({ base: markdownLanguage, extensions: [Frontmatter] }), sliderSyntaxPlugin(hooks.completion), slideBreaks] : [],
+    lang === "markdown" ? [markdown({ base: markdownLanguage, extensions: [Frontmatter, Subscript, Superscript] }), sliderSyntaxPlugin(hooks.completion), slideBreaks] : [],
     lang === "markdown" ? [autocompletion({ override: [sliderCompletions(hooks.completion)], icons: false }), sliderHover(hooks.completion)] : [],
     keymap.of([
       { key: "Mod-s", preventDefault: true, run: () => (hooks.save(), true) },

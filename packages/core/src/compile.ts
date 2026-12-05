@@ -7,6 +7,7 @@ import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkDirective from "remark-directive";
+import { remarkSubSup } from "./subsup.js";
 import { toHast } from "mdast-util-to-hast";
 import { toHtml } from "hast-util-to-html";
 import { visit, SKIP } from "unist-util-visit";
@@ -133,13 +134,14 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   });
 
   // ---- parse + include -----------------------------------------------------
-  const processor = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).use(remarkGfm).use(remarkDirective);
+  // `~x~` is subscript (subsup.ts), so GFM strikethrough needs two tildes (design §2.1)
+  const processor = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).use(remarkGfm, { singleTilde: false }).use(remarkSubSup).use(remarkDirective);
   for (const a of registry.active) for (const r of a.plugin.remark ?? []) processor.use(r as never);
   processor.use(remarkBlockAttrs);
   // line breaks inside paragraphs are kept unless the deck says `breaks: false` (design §2.1)
   if (meta.breaks !== false) processor.use(remarkHardBreaks);
   // the same syntax without directives, to find code / math / HTML blocks before pairing fences
-  const flowOnly = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).use(remarkGfm);
+  const flowOnly = unified().use(remarkParse).use(remarkFrontmatter, ["yaml"]).use(remarkGfm, { singleTilde: false });
   for (const a of registry.active) for (const r of a.plugin.remark ?? []) flowOnly.use(r as never);
   const sources = new Map<string, string>([[file, source]]);
   // fences are paired with a stack first (`:::/name`, fences.ts); `srcFile` gets the diagnostics,

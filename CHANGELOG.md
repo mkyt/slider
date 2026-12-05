@@ -8,6 +8,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Changed
 
+- **`~x~` is subscript, not strikethrough.** Strikethrough needs two tildes (`~~x~~`), as GFM's spec writes it. A deck that used a single tilde for strikethrough changes
 - **minimal: `*italic*` is slanted** in Latin and Greek text (Source Sans 3 Italic, the design Noto Sans JP's Latin letters come from; code in JetBrains Mono Italic). It used to stay upright without a warning. Japanese text stays upright
 - **A paragraph of only `$$…$$` on one line is display math** (centered, full size), as on GitHub and in Marp. It used to render as small inline math without a warning
 - **`slider init` Makefile: `make dev` opens the GUI editor, `make show` the slideshow.** Before, `make dev` was the slideshow and `make edit` the editor; `edit` is gone. Existing deck projects keep their Makefile
@@ -19,6 +20,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Added
 
+- **Subscript `~x~` and superscript `^x^`** (as in Pandoc): `H~2~O`, `10^-3^ S/cm`, `Author^1,2^`. No spaces inside; a lone `~` or `^` stays text
 - **`unicode-range` for font files in a theme** (`fonts: - { family, src, style, unicode-range }`): the face is used only for those characters, so a theme can add italics (or other glyphs) to a family that lacks them
 - **`slider mcp`: an MCP server for AI agents** (stdio). Tools: `deck_outline` (every slide with its title, layout, steps and file lines), `read_slide` (one slide's Markdown, lines and problems), `render_slide` (a PNG of a slide or of each step, with its overflow and font warnings), `list_steps`, `check_deck` (`slider doctor`), `deck_vocabulary` (the layouts, slots, styles, components and directives the deck can use) and `get_guide` (the AI writing skill, also as resources). The server changes no files: agents edit the deck with their own tools. Paths stay inside `--root`. Setup for Claude Code, Claude Desktop, Cursor and Codex in [docs/mcp.md](docs/mcp.md)
 - **`SlideOutput.span`**: the source lines each slide is written in (file, first and last line), in the compile result

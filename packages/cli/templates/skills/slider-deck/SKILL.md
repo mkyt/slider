@@ -67,6 +67,7 @@ Text that does not fit its slot is shrunk automatically (fit, down to `min-scale
 - Steps: `:::steps` (list items one at a time), `:::step` (any block), `until=n` to hide again, `style=dim` / `step-style: dim` to dim past steps, `[step]` markers in notes. Up to about 5 steps per slide
 - Diagrams: `:::diagram{type=process|cards|matrix|cycle|hierarchy}` + a bullet list (first line = label, following lines = description). Flowcharts and sequence diagrams: ` ```mermaid `
 - Math `$...$` / `$$...$$` (KaTeX), code ` ```ts ` (Shiki)
+- Subscript / superscript in text: `H~2~O`, `10^-3^`, `Author^1,2^` (no spaces inside; not Unicode ₂ ⁻³, which most fonts lack). Strikethrough is `~~…~~`
 - Shapes that repeat become components (`components/<name>.md`). Look for an existing component first
 - Split long decks per section with `::include{src=sections/02-method.md}` (no parameters; a reusable part with parameters is a component)
 - Figures in a specific spot: `![](fig.png){x=… y=… w=…}` (shorthand for `:::box{x y w}` around one image). When text shares the slide: `reserve=right` narrows the whole slot (a tall figure beside the text), `wrap=right` lets the text flow around it and use the full width below it (a small figure in a corner). Check for `box-overlap` warnings. Prefer the `media` / `two-col` layouts when a plain side-by-side is enough

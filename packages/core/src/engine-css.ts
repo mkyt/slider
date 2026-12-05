@@ -40,6 +40,10 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
     text-size-adjust: none;
   }
   *, *::before, *::after { box-sizing: border-box; }
+  /* sub / superscripts (H~2~O, 10^-3^) must not push lines apart */
+  sub, sup { font-size: 0.7em; line-height: 0; position: relative; vertical-align: baseline; }
+  sup { top: -0.5em; }
+  sub { top: 0.25em; }
 
   .slider-stage {
     position: absolute;

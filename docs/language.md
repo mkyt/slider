@@ -52,6 +52,18 @@ The principle behind the layers: *structure in the text, looks in the theme*. A 
 
 CommonMark + GFM (tables, task lists, strikethrough, autolinks, footnotes), parsed with remark. Plugins may add syntax (plugin-math adds `$…$` and `$$…$$`, §8.2). Raw HTML, including `<style>`, is allowed as an escape hatch.
 
+Subscript and superscript, as in Pandoc:
+
+```ebnf
+subscript   = "~" script-text "~" ;      (* H~2~O  → H<sub>2</sub>O  *)
+superscript = "^" script-text "^" ;      (* 10^-3^ → 10<sup>-3</sup> *)
+script-text = char { char } ;            (* no space or line break, no markup; "\" escapes punctuation and space *)
+```
+
+- Strikethrough takes two tildes only (`~~gone~~`); a single `~x~` is subscript
+- A marker without a closing one on the same word is text (`~10 min`, `x^2`, `a ~b c~`). Write `\~` / `\^` for a literal marker before a word that would close it
+- Not read inside code, math and footnote references (`[^1]`)
+
 ### 2.2 Document structure and reinterpreted Markdown
 
 ```ebnf

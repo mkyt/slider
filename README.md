@@ -130,6 +130,7 @@ make help                  # other targets
 | code line highlight | ` ```ts {2-3\|5\|all} ` (one step per `\|`), ` ```ts {2,4 lines=true start=10} ` |
 | diagram | `:::diagram{type=process\|cards\|matrix\|cycle\|hierarchy}` + a list, ` ```mermaid ` |
 | math | `$...$` / `$$...$$` |
+| sub / superscript | `H~2~O`, `10^-3^` (strikethrough is `~~…~~`) |
 | variables | `{{title}}`, `{{slide.number}}`, `{{section.title}}` |
 | start a chapter at any slide | `::slide{section="Chapter 2"}` (later slides inherit `{{section.title}}`) |
 | a section inside a chapter | `::slide{section="2.1 Method" level=2}` (indented in `::agenda`) |

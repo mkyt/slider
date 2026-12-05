@@ -50,6 +50,11 @@ The deck language is specified in [language.md](language.md): the syntax, name r
   - Attribute blocks on the line after a paragraph (`text` ⏎ `{.lead}`) still work (attributes are read before the conversion). Diagram list items keep "first line = label" (the diagram plugin splits at a soft or hard break)
   - Rejected: keeping CommonMark as the default (every converted deck needs `\` on most lines, and wrapping prose by hand in a slide is rare); removing only soft breaks between CJK characters (still joins lines the author broke on purpose)
 - Only `---` in the source separates slides (not `***`), so a thematic break can still be drawn
+- **Subscript `~x~` and superscript `^x^`** (Pandoc's syntax; core's micromark extension `subsup.ts`)
+  - Why: science decks need them on nearly every slide (H₂O, 10⁻³ S/cm, author affiliations¹²). Unicode super/subscript characters are missing from most fonts (`font-glyph-missing`, drawn in another font), `$10^{-3}$` sets the text in the math font, and `<sub>` HTML is long. It meets the bar for new syntax (principle 4): frequent, and every existing form is clearly longer
+  - GFM's single-tilde strikethrough is turned off (`singleTilde: false`): `~x~` silently became strikethrough when decks were written with subscripts (seen in 4 decks of real slides). `~~x~~` still strikes through; decks that relied on `~x~` for strikethrough change (rare: GFM's own spec writes two)
+  - The content is plain text without spaces, as in Pandoc, so `~10 min` and `x^2` stay text. Markup inside (`~*x*~`) is not read (rare; write HTML)
+  - Rejected: `:sub[…]` / `:sup[…]` char styles (longer, and unfamiliar to Pandoc / Quarto writers); only turning off single-tilde strikethrough (`H~2~O` would show the tildes)
 
 ### 2.2 Slides and directive kinds (language §4.1, §5.2)
 

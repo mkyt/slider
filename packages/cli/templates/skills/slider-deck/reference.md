@@ -33,6 +33,8 @@ Other names: layouts (engine, §4), paragraph / character / box / step styles an
 
 ## 2. Syntax
 
+CommonMark + GFM, plus subscript `H~2~O` and superscript `10^-3^` (as in Pandoc: no spaces inside, `\ ` for one; strikethrough needs two tildes `~~x~~`).
+
 ### Frontmatter
 
 ```yaml
