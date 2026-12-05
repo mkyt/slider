@@ -83,6 +83,9 @@ const copyFiles = (from, to, files) => {
 };
 
 copyFiles(cli.dir, out, cli.pkg.files);
+// guides the MCP server serves from the repository's docs/ (get_guide{topic:"themes"})
+mkdirSync(path.join(out, "templates", "docs"), { recursive: true });
+for (const f of ["themes.md"]) cpSync(path.join(root, "docs", f), path.join(out, "templates", "docs", f));
 for (const n of internal) {
   const { dir, pkg } = workspace.get(n);
   if (!pkg.files) fail(`${n} has no "files" in package.json`);

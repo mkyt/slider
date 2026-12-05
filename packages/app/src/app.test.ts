@@ -30,7 +30,7 @@ describe("source mapping", () => {
 });
 
 const vocabulary: Vocabulary = {
-  layouts: { content: { slots: ["title", "body"], params: [] }, "two-col": { slots: ["title", "left", "right"], params: ["ratio"] } },
+  layouts: { content: { slots: ["title", "body"], params: [], themed: true }, "two-col": { slots: ["title", "left", "right"], params: ["ratio"], themed: false } },
   directives: [{ name: "diagram", kind: "container", plugin: "diagram", attributes: { type: ["process", "cycle"], dir: ["row", "column"] } }],
   components: [{ name: "quote", origin: "deck", params: ["by"], used: true }],
   charStyles: ["accent", "mark"],
@@ -39,6 +39,8 @@ const vocabulary: Vocabulary = {
   stepStyles: ["dim"],
   slideStyles: ["inverse"],
   tokens: ["color-accent"],
+  tokenValues: { "color-accent": "#2563eb" },
+  styleRules: { char: {}, paragraph: {}, box: {}, step: {}, slide: {} },
 };
 
 function complete(doc: string, explicit = false) {

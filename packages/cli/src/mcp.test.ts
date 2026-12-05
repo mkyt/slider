@@ -1,6 +1,6 @@
 import os from "node:os";
 import path from "node:path";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { SliderMcp } from "./mcp.js";
 
@@ -88,8 +88,90 @@ describe("slider mcp", () => {
     expect(st.slides[0].events.map((e: { kind: string }) => e.kind)).toEqual(["show", "show"]);
     const v = parse(await call(server, "deck_vocabulary"));
     expect(Object.keys(v.layouts)).toContain("two-col");
-    expect(v.charStyles).toContain("accent");
+    expect(Object.keys(v.charStyles)).toContain("accent");
     const c = parse(await call(server, "check_deck", { render: false }));
     expect(c.summary).toMatch(/^0 errors, 0 warnings/);
   });
+
+  it("rejects unknown and mistyped arguments", async () => {
+    const { server } = setup();
+    const r = await call(server, "render_slide", { slide: 1, range: "1-4" });
+    expect(r.isError).toBe(true);
+    expect(r.content[0]!.text).toMatch(/no argument `range`.*render_overview/s);
+    const t = await call(server, "read_slide", { slide: "2" });
+    expect(t.isError).toBe(true);
+    expect(t.content[0]!.text).toMatch(/`slide` must be an integer/);
+    expect((await call(server, "check_deck", { render: false, severity: "loud" })).content[0]!.text).toMatch(/one of/);
+    expect((await call(server, "read_slide", {})).content[0]!.text).toMatch(/needs `slide`/);
+  });
+
+  it("names the decks under the root when none is given", async () => {
+    const { root } = setup();
+    mkdirSync(path.join(root, "talks"));
+    writeFileSync(path.join(root, "talks", "b.md"), "# B\n\n---\n\n# C\n");
+    writeFileSync(path.join(root, "README.md"), "# Readme\n\ntext\n");
+    const server = new SliderMcp({ root });
+    const r = await call(server, "deck_outline");
+    expect(r.isError).toBe(true);
+    expect(r.content[0]!.text).toMatch(/Decks under the root: slides\.md, talks\/b\.md$/);
+    expect((await call(server, "deck_outline", { deck: "nope.md" })).content[0]!.text).toMatch(/does not exist\. Decks under the root/);
+  });
+
+  it("folds repeated notes and filters findings by severity and slides", async () => {
+    const { root, server } = setup("![](img/a.png)\n\n---\n\n# Two\n\n:nope[x]\n");
+    mkdirSync(path.join(root, "img"));
+    for (const n of ["a", "b", "c", "d", "e"]) writeFileSync(path.join(root, "img", `${n}.png`), PNG_1x1);
+    const c = parse(await call(server, "check_deck", { render: false }));
+    const unused = c.findings.find((f: { code: string }) => f.code === "unused-file");
+    expect(unused).toMatchObject({ count: 4, examples: expect.any(Array) });
+    const each = parse(await call(server, "check_deck", { render: false, group: false }));
+    expect(each.findings.filter((f: { code: string }) => f.code === "unused-file")).toHaveLength(4);
+    const warn = parse(await call(server, "check_deck", { render: false, severity: "warning" }));
+    expect(warn.findings.every((f: { severity: string }) => f.severity !== "info")).toBe(true);
+    expect(warn.filtered).toMatch(/severity warning/);
+    const one = parse(await call(server, "check_deck", { render: false, slides: "2" }));
+    expect(one.findings.length).toBeGreaterThan(0);
+    expect(one.findings.every((f: { slide?: number }) => f.slide === 2)).toBe(true);
+  });
+
+  it("lists images with their pixel sizes", async () => {
+    const { root, server } = setup("![](img/a.png)\n");
+    mkdirSync(path.join(root, "img"));
+    writeFileSync(path.join(root, "img", "a.png"), PNG_1x1);
+    writeFileSync(path.join(root, "img", "b.svg"), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100"></svg>');
+    mkdirSync(path.join(root, "node_modules"));
+    writeFileSync(path.join(root, "node_modules", "x.png"), PNG_1x1);
+    const r = parse(await call(server, "list_images"));
+    expect(r.images).toEqual([
+      { path: "img/a.png", width: 1, height: 1, bytes: PNG_1x1.length, used: true },
+      { path: "img/b.svg", width: 200, height: 100, bytes: expect.any(Number), used: false },
+    ]);
+    expect(parse(await call(server, "list_images", { unused: true })).images.map((i: { path: string }) => i.path)).toEqual(["img/b.svg"]);
+  });
+
+  it("gives token values, style declarations and the layouts the theme places", async () => {
+    const { server } = setup("---\ntokens:\n  color-accent: \"#ff0000\"\n---\n\n# A\n");
+    const v = parse(await call(server, "deck_vocabulary"));
+    expect(v.tokens["color-accent"]).toBe("#ff0000");
+    expect(v.tokens["figure-min-height"]).toBe("4em");
+    expect(v.layouts.content.themed).toBe(true);
+    expect(v.layouts.blank.themed).toBe(false);
+    expect(v.charStyles.accent).toHaveProperty("color");
+    expect(parse(await call(server, "deck_vocabulary")).tokens).not.toHaveProperty("nope");
+  });
+
+  it("serves the themes guide", async () => {
+    const { server } = setup();
+    expect((await call(server, "get_guide", { topic: "themes" })).content[0]!.text).toMatch(/^# Writing themes/);
+  });
+
+  it("reads a line break in a title as a space", async () => {
+    const { server } = setup("# fMRI Analysis<br>with emphasis\n\n---\n\n::slide{layout=section}\n\n# Part<br/>One\n");
+    const o = parse(await call(server, "deck_outline"));
+    expect(o.slides.map((s: { title: string }) => s.title)).toEqual(["fMRI Analysis with emphasis", "Part One"]);
+    expect(o.sections.map((s: { title: string }) => s.title)).toEqual(["Part One"]);
+  });
 });
+
+// a 1×1 transparent PNG
+const PNG_1x1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");

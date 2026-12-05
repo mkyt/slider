@@ -37,6 +37,17 @@ try {
   run("node", ["api-check.mjs"], deck);
   console.log(run(slider, ["doctor", "slides.md", ...(render ? [] : ["--no-render"])], deck).trim());
   run(slider, ["build", "slides.md", "-o", "dist"], deck);
+  // the MCP server answers over stdio, and its guides (one copied from docs/) are in the package
+  const rpc = [
+    { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "smoke", version: "1" } } },
+    { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_guide", arguments: { topic: "themes" } } },
+    { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "deck_outline", arguments: { deck: "slides.md" } } },
+  ];
+  const mcpOut = execFileSync(slider, ["mcp"], { cwd: deck, encoding: "utf8", input: rpc.map((m) => JSON.stringify(m)).join("\n") + "\n" });
+  const replies = mcpOut.trim().split("\n").map((l) => JSON.parse(l));
+  const textOf = (id) => replies.find((r) => r.id === id)?.result?.content?.[0]?.text ?? "";
+  if (!textOf(2).startsWith("# Writing themes")) throw new Error(`mcp: get_guide themes failed: ${mcpOut.slice(0, 300)}`);
+  if (!JSON.parse(textOf(3) || "{}").slides?.length) throw new Error(`mcp: deck_outline failed: ${mcpOut.slice(0, 300)}`);
   if (render) {
     run(slider, ["export", "slides.md", "--png", "--pdf", "-o", "out"], deck);
     const pngs = readdirSync(path.join(deck, "out/slides-png"));

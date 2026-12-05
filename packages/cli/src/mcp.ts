@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import type { Browser } from "playwright";
@@ -6,8 +6,10 @@ import { compileDeck, type CompiledDeck, type Diagnostic, type SlideOutput } fro
 import { launchBrowser } from "./browser.js";
 import { doctorDeck } from "./doctor.js";
 import { openDeckPage } from "./export.js";
+import { imageSize } from "./image-size.js";
 import { htmlText } from "./notes-text.js";
 import { packageInfo, templatesDir } from "./paths.js";
+import { parseRange } from "./range.js";
 import { baseCompileOptions } from "./server.js";
 import { STEP_CODES } from "./steps.js";
 
@@ -40,7 +42,9 @@ const INSTRUCTIONS = `slider decks are Markdown files with directives (layouts, 
 Before writing, read the guide (get_guide, or the resources slider://guide/workflow and slider://guide/reference) once.
 The server does not change files: edit the deck with your own file tools (deck_outline gives the lines of each slide).
 Typical loop: deck_outline → edit → render_slide to look at the result → check_deck before finishing (aim for zero warnings).
-Slides are numbered from 1 in source order, hidden slides included. Render problems (overflow, fonts) need render_slide or check_deck.`;
+render_overview shows many slides in one image (to review a whole deck); list_images gives the images next to the deck with their pixel sizes.
+Slides are numbered from 1 in source order, hidden slides included. Render problems (overflow, fonts) need render_slide, render_overview or check_deck.
+Making or changing a theme: get_guide{topic:"themes"}; deck_vocabulary shows token values, style declarations and which layouts the theme places.`;
 
 interface ToolResult {
   content: ({ type: "text"; text: string } | { type: "image"; data: string; mimeType: string })[];
@@ -53,6 +57,8 @@ interface Tool {
   description: string;
   inputSchema: Record<string, unknown>;
   annotations?: Record<string, boolean>;
+  /** Advice for an unknown argument a model is likely to try, by its name */
+  hints?: Record<string, string>;
   run(args: Record<string, unknown>): Promise<ToolResult>;
 }
 
@@ -60,16 +66,32 @@ class ToolError extends Error {}
 
 const deckProp = { deck: { type: "string", description: "Deck Markdown file, relative to the server's root (optional when the server was started with a deck)" } };
 const slideProp = { slide: { type: "integer", minimum: 1, description: "Slide number: 1-based, in source order, hidden slides included (see deck_outline)" } };
+const slidesProp = { slides: { type: "string", description: 'Slide numbers and ranges in source order, e.g. "1-16", "3,5,9-12", "20-" (see deck_outline)' } };
+/** `file`: relative to the AI writing skill, or `docs/<name>` (copied into templates/docs/ when packed) */
 const GUIDES: Record<string, { file: string; title: string; description: string }> = {
   workflow: { file: "SKILL.md", title: "Writing slider decks", description: "Workflow, writing guidelines, choosing layouts, common mistakes" },
   reference: { file: "reference.md", title: "slider language reference", description: "Syntax and vocabulary by layer: directives, slots, layouts, styles, steps, components, diagnostics" },
+  themes: { file: "docs/themes.md", title: "Writing themes", description: "theme.yaml (extends, tokens, styles, layouts and slots, master elements), the CSS layers and DOM contract, fonts" },
 };
 
 function guideText(name: string): string {
   const g = GUIDES[name];
   if (!g) throw new ToolError(`unknown guide "${name}" (${Object.keys(GUIDES).join(", ")})`);
+  if (g.file.startsWith("docs/")) {
+    // the published package carries a copy in templates/docs/; a checkout reads the repository's docs/
+    const packed = path.join(templatesDir(), g.file);
+    return readFileSync(existsSync(packed) ? packed : path.join(templatesDir(), "../../..", g.file), "utf8");
+  }
   return readFileSync(path.join(templatesDir(), "skills/slider-deck", g.file), "utf8");
 }
+
+const IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif"]);
+/** Directories never searched for decks or images */
+const SKIP_DIRS = new Set(["node_modules", "dist", "release"]);
+const OVERVIEW_MAX = 48;
+const LIST_IMAGES_MAX = 500;
+const SEVERITY_ORDER = { error: 0, warning: 1, info: 2 } as const;
+type Severity = keyof typeof SEVERITY_ORDER;
 
 export class SliderMcp {
   readonly tools: Tool[];
@@ -120,7 +142,9 @@ export class SliderMcp {
       case "tools/call": {
         const tool = this.tools.find((t) => t.name === params.name);
         if (!tool) throw new RpcError(-32602, `unknown tool: ${String(params.name)}`);
-        const args = (params.arguments ?? {}) as Record<string, unknown>;
+        const given = params.arguments ?? {};
+        if (typeof given !== "object" || Array.isArray(given)) throw new RpcError(-32602, "tool arguments must be an object");
+        const args = given as Record<string, unknown>;
         // one call at a time: they share the browser and compile the same files
         const run = this.queue.then(() => this.call(tool, args));
         this.queue = run.catch(() => {});
@@ -146,6 +170,7 @@ export class SliderMcp {
 
   private async call(tool: Tool, args: Record<string, unknown>): Promise<ToolResult> {
     try {
+      checkArgs(tool, args);
       return await tool.run(args);
     } catch (e) {
       // expected problems (bad arguments) are tool errors the model can act on
@@ -158,12 +183,40 @@ export class SliderMcp {
 
   private deckFile(args: Record<string, unknown>): string {
     const given = typeof args.deck === "string" && args.deck ? args.deck : this.opts.deck;
-    if (!given) throw new ToolError("no deck: pass `deck` (the server was started without one)");
+    if (!given) throw new ToolError(`no deck: pass \`deck\` (the server was started without one). ${this.deckCandidates()}`);
     const file = path.resolve(this.opts.root, given);
     if (!inside(this.opts.root, file)) throw new ToolError(`${given} is outside the server's root (${this.opts.root})`);
-    if (!/\.(md|markdown)$/i.test(file)) throw new ToolError(`${given}: a deck is a .md file`);
-    if (!existsSync(file)) throw new ToolError(`${given} does not exist`);
+    if (!/\.(md|markdown)$/i.test(file)) throw new ToolError(`${given}: a deck is a .md file. ${this.deckCandidates()}`);
+    if (!existsSync(file)) throw new ToolError(`${given} does not exist. ${this.deckCandidates()}`);
     return file;
+  }
+
+  /** Markdown files with frontmatter in the root and the folders below it (two levels), for error messages. */
+  private deckCandidates(): string {
+    const found: string[] = [];
+    const walk = (dir: string, depth: number) => {
+      let names: string[];
+      try {
+        names = readdirSync(dir).sort();
+      } catch {
+        return;
+      }
+      for (const n of names) {
+        if (n.startsWith(".") || SKIP_DIRS.has(n) || found.length >= 20) continue;
+        const f = path.join(dir, n);
+        let st;
+        try {
+          st = statSync(f);
+        } catch {
+          continue;
+        }
+        if (st.isDirectory()) {
+          if (depth < 2 && n !== "components" && n !== "themes") walk(f, depth + 1);
+        } else if (/\.(md|markdown)$/i.test(n) && looksLikeDeck(f)) found.push(this.rel(f));
+      }
+    };
+    walk(this.opts.root, 0);
+    return found.length ? `Decks under the root: ${found.join(", ")}` : `No deck (a .md file with frontmatter or --- slide breaks) under the root ${this.opts.root}`;
   }
 
   private rel(file: string): string {
@@ -289,15 +342,19 @@ export class SliderMcp {
       {
         name: "check_deck",
         title: "Check the deck",
-        description: "Run `slider doctor`: compile problems, and (with render, the default) the problems of rendering in headless Chromium — text that still overflows after shrinking, fonts, missing glyphs — plus remote images and unused files. Aim for zero warnings before finishing.",
+        description: "Run `slider doctor`: compile problems, and (with render, the default) the problems of rendering in headless Chromium — text that still overflows after shrinking, fonts, missing glyphs — plus remote images and unused files. Errors and warnings come first; notes repeated with the same code (e.g. many unused-file) are folded into one entry. Aim for zero warnings before finishing.",
         inputSchema: {
           type: "object",
           properties: {
             ...deckProp,
             render: { type: "boolean", default: true, description: "Render in Chromium (slower; needed for overflow and font checks)" },
             fit_below: { type: "number", exclusiveMinimum: 0, maximum: 1, description: "Also list every slot that fit shrank below this scale, e.g. 0.9 (to keep text sizes even)" },
+            severity: { type: "string", enum: ["error", "warning", "info"], default: "info", description: '"warning": errors and warnings only; "error": errors only; "info": everything (default)' },
+            ...slidesProp,
+            group: { type: "boolean", default: true, description: "Fold notes (info) that repeat a code 3 or more times into one entry; false lists each one" },
           },
         },
+        hints: { slide: 'use `slides: "N"` for one slide' },
         annotations: RO,
         run: async (a) => {
           const file = this.deckFile(a);
@@ -307,17 +364,22 @@ export class SliderMcp {
           const res = await doctorDeck({ file, render, fitBelow, shared: render ? await this.getBrowser() : undefined, browser: this.opts.browser, log: this.opts.log });
           // doctor numbers slides as presented (hidden slides left out): map them to source order
           const shown = full.slides.map((s, i) => ({ s, n: i + 1 })).filter(({ s }) => !s.hidden);
-          const order = { error: 0, warning: 1, info: 2 } as const;
           const compileFindings = full.diagnostics.map((d) => this.problem(d, d.slide !== undefined ? d.slide + 1 : undefined));
           const other = res.findings
             .filter((f) => f.origin !== "compile")
             .map((f) => ({ ...this.problem(f, f.slide !== undefined ? shown[f.slide]?.n : undefined), origin: f.origin }));
-          const findings = [...compileFindings, ...other].sort((x, y) => order[x.severity] - order[y.severity]);
-          const count = (sev: string) => findings.filter((f) => f.severity === sev).length;
+          const all = [...compileFindings, ...other].sort((x, y) => SEVERITY_ORDER[x.severity] - SEVERITY_ORDER[y.severity]);
+          const count = (sev: string) => all.filter((f) => f.severity === sev).length;
+          const minSeverity = (typeof a.severity === "string" ? a.severity : "info") as Severity;
+          const pick = typeof a.slides === "string" ? new Set(slideIndices(a.slides, full.slides.length).map((i) => i + 1)) : undefined;
+          const kept = all.filter((f) => SEVERITY_ORDER[f.severity] <= SEVERITY_ORDER[minSeverity] && (!pick || (f.slide !== undefined && pick.has(f.slide))));
+          const findings = a.group === false ? kept : groupNotes(kept);
           const shrunk = res.fitScales.filter((f) => f.scale < 1 && !f.overflow);
+          const left = all.length - kept.length;
           return json({
             ok: res.ok && !count("error"),
             summary: `${count("error")} errors, ${count("warning")} warnings, ${count("info")} notes${render ? "" : " (not rendered: overflow and font checks skipped)"}`,
+            ...(left ? { filtered: `${kept.length} of ${all.length} findings shown (${[minSeverity !== "info" ? `severity ${minSeverity}` : "", pick ? `slides ${a.slides}; findings without a slide left out` : ""].filter(Boolean).join(", ")})` } : {}),
             findings,
             ...(shrunk.length && fitBelow === undefined
               ? { fit: `${shrunk.length} slot(s) were shrunk to fit (smallest ${Math.round(Math.min(...shrunk.map((f) => f.scale)) * 100)}%); pass fit_below: 0.9 to list them` }
@@ -366,6 +428,10 @@ export class SliderMcp {
           required: ["slide"],
         },
         annotations: RO,
+        hints: {
+          range: "for several slides in one image use render_overview{slides: \"1-16\"}",
+          slides: "for several slides in one image use render_overview{slides: \"1-16\"}",
+        },
         run: async (a) => {
           const file = this.deckFile(a);
           const full = await this.compile(file);
@@ -406,9 +472,133 @@ export class SliderMcp {
         },
       },
       {
+        name: "render_overview",
+        title: "Render an overview",
+        description: `Render several slides (each with every step shown) as one image: a grid of thumbnails labelled with their slide numbers, slides with text that still overflows framed in red. For reviewing a deck or a range at a glance; use render_slide to look closely at one. At most ${OVERVIEW_MAX} slides per call; hidden slides are left out.`,
+        inputSchema: {
+          type: "object",
+          properties: {
+            ...deckProp,
+            ...slidesProp,
+            cols: { type: "integer", minimum: 1, maximum: 8, default: 4, description: "Thumbnails per row" },
+            width: { type: "integer", minimum: 640, maximum: 3840, default: 1600, description: "Image width in pixels" },
+          },
+        },
+        annotations: RO,
+        hints: { range: "use `slides`", slide: "use `slides`, or render_slide for one slide" },
+        run: async (a) => {
+          const file = this.deckFile(a);
+          const full = await this.compile(file);
+          const wanted = typeof a.slides === "string" ? slideIndices(a.slides, full.slides.length) : full.slides.map((_, i) => i);
+          const hidden = wanted.filter((i) => full.slides[i]!.hidden).map((i) => i + 1);
+          let pick = wanted.filter((i) => !full.slides[i]!.hidden);
+          if (!pick.length) throw new ToolError(`no slide to render (${hidden.length ? `slide ${hidden.join(", ")} hidden` : "the deck has no slides"})`);
+          const more = pick.slice(OVERVIEW_MAX);
+          pick = pick.slice(0, OVERVIEW_MAX);
+          const cols = Math.min(typeof a.cols === "number" ? Math.max(1, Math.min(8, a.cols)) : 4, pick.length);
+          const width = typeof a.width === "number" ? Math.min(3840, Math.max(640, a.width)) : 1600;
+          const gap = 12;
+          const thumb = Math.floor((width - gap * (cols + 1)) / cols);
+          // navigable index (as presented) of each source slide
+          const nav = new Map(full.slides.map((x, i) => ({ x, i })).filter(({ x }) => !x.hidden).map(({ i }, k) => [i, k]));
+          const browser = await this.getBrowser();
+          const dp = await openDeckPage({ file, shared: browser, scale: (size) => thumb / size.width, log: this.opts.log });
+          const cells: { n: number; png: string; overflow: boolean }[] = [];
+          const info: unknown[] = [];
+          try {
+            const { page, deck, ready } = dp;
+            for (const i of pick) {
+              const k = nav.get(i)!;
+              const steps = await page.evaluate((x) => window.slider!.steps(x), k);
+              await page.evaluate(([x, st]) => window.slider!.goto(x, st, { summary: true }), [k, steps] as const);
+              const png = await page.screenshot({ clip: { x: 0, y: 0, ...deck.size } });
+              const overflow =
+                ready.warnings.some((w) => w.slide === k && (w.code === "overflow" || w.code === "box-overflow")) ||
+                ready.fitScales.some((f) => f.slide === k && f.overflow);
+              cells.push({ n: i + 1, png: png.toString("base64"), overflow });
+              info.push({ slide: i + 1, page: k + 1, title: titleOf(full.slides[i]!), ...(overflow ? { overflow: true } : {}) });
+            }
+          } finally {
+            await dp.close();
+          }
+          const context = await browser.newContext({ viewport: { width, height: 100 }, deviceScaleFactor: 1 });
+          let image: Buffer;
+          try {
+            const page = await context.newPage();
+            await page.setContent(overviewHtml(cells, { cols, thumb, gap }), { waitUntil: "load" });
+            image = await page.screenshot({ fullPage: true });
+          } finally {
+            await context.close();
+          }
+          const meta = {
+            slides: info,
+            ...(hidden.length ? { hidden: `slide ${hidden.join(", ")} not rendered (hidden)` } : {}),
+            ...(more.length ? { more: `${more.length} more slide(s) not shown: call again with slides: "${more[0]! + 1}-"` } : {}),
+          };
+          return { content: [{ type: "text", text: JSON.stringify(meta, null, 2) }, { type: "image", data: image.toString("base64"), mimeType: "image/png" }] };
+        },
+      },
+      {
+        name: "list_images",
+        title: "List images",
+        description: "Image files in the deck's directory and the folders below it, with their size in pixels and bytes, and whether the deck uses them. Paths are relative to the deck's directory (as written in `![](…)`). Folders named node_modules, dist and release, and hidden ones, are skipped.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            ...deckProp,
+            dir: { type: "string", description: "Only this folder, relative to the deck's directory (e.g. \"images\")" },
+            unused: { type: "boolean", default: false, description: "Only images the deck does not use" },
+          },
+        },
+        annotations: RO,
+        run: async (a) => {
+          const file = this.deckFile(a);
+          const deck = await this.compile(file);
+          const deckDir = path.dirname(file);
+          const base = typeof a.dir === "string" && a.dir ? path.resolve(deckDir, a.dir) : deckDir;
+          if (!inside(this.opts.root, base)) throw new ToolError(`${String(a.dir)} is outside the server's root (${this.opts.root})`);
+          if (!existsSync(base) || !statSync(base).isDirectory()) throw new ToolError(`${String(a.dir)} is not a folder`);
+          const used = new Set(deck.files);
+          const images: { path: string; width?: number; height?: number; bytes: number; used: boolean }[] = [];
+          let truncated = false;
+          const walk = (dir: string, depth: number) => {
+            for (const n of readdirSync(dir).sort()) {
+              if (n.startsWith(".") || SKIP_DIRS.has(n)) continue;
+              const f = path.join(dir, n);
+              const st = statSync(f, { throwIfNoEntry: false });
+              if (!st) continue;
+              if (st.isDirectory()) {
+                if (depth < 6) walk(f, depth + 1);
+              } else if (IMAGE_EXT.has(path.extname(n).toLowerCase())) {
+                const isUsed = used.has(f);
+                if (a.unused === true && isUsed) continue;
+                if (images.length >= LIST_IMAGES_MAX) {
+                  truncated = true;
+                  return;
+                }
+                const size = imageSize(f);
+                images.push({
+                  path: path.relative(deckDir, f).split(path.sep).join("/"),
+                  ...(size ? { width: Math.round(size.width), height: Math.round(size.height) } : {}),
+                  bytes: st.size,
+                  used: isUsed,
+                });
+              }
+            }
+          };
+          walk(base, 0);
+          return json({
+            note: "paths are relative to the deck's directory; width / height are the image's own pixels (an SVG's width / height or viewBox)",
+            slideSize: `${deck.size.width}x${deck.size.height}`,
+            images,
+            ...(truncated ? { truncated: `only the first ${LIST_IMAGES_MAX}: pass \`dir\` to look in one folder` } : {}),
+          });
+        },
+      },
+      {
         name: "deck_vocabulary",
         title: "Names the deck can use",
-        description: "The names this deck can use with its theme and plugins: layouts (with their slots and parameters), components (with parameters), character / paragraph / box / step styles, plugin directives and tokens. Use only these names.",
+        description: "The names this deck can use with its theme and plugins: layouts (with their slots and parameters, and `themed`: whether the theme places the layout or the engine's default placement is used), components (with parameters), character / paragraph / box / step / slide styles with their CSS declarations, plugin directives, and tokens with their values for this deck. Use only these names.",
         inputSchema: { type: "object", properties: { ...deckProp } },
         annotations: RO,
         run: async (a) => {
@@ -420,13 +610,14 @@ export class SliderMcp {
             plugins: deck.plugins.map((p) => p.name),
             layouts: v.layouts,
             components: v.components.map((c) => ({ name: c.name, origin: c.origin, params: c.params })),
-            charStyles: v.charStyles,
-            paragraphStyles: v.paragraphStyles,
-            boxStyles: v.boxStyles,
-            stepStyles: v.stepStyles,
-            slideStyles: v.slideStyles,
+            // name → declarations (a style without declarations of its own may be drawn by the theme's CSS)
+            charStyles: Object.fromEntries(v.charStyles.map((n) => [n, v.styleRules.char[n] ?? {}])),
+            paragraphStyles: Object.fromEntries(v.paragraphStyles.map((n) => [n, v.styleRules.paragraph[n] ?? {}])),
+            boxStyles: Object.fromEntries(v.boxStyles.map((n) => [n, v.styleRules.box[n] ?? {}])),
+            stepStyles: Object.fromEntries(v.stepStyles.map((n) => [n, v.styleRules.step[n] ?? {}])),
+            slideStyles: Object.fromEntries(v.slideStyles.map((n) => [n, v.styleRules.slide[n] ?? {}])),
             directives: v.directives,
-            tokens: v.tokens,
+            tokens: Object.fromEntries(v.tokens.map((n) => [n, v.tokenValues[n] ?? null])),
           });
         },
       },
@@ -447,6 +638,55 @@ function rpcError(id: string | number | null, code: number, message: string) {
   return { jsonrpc: "2.0", id, error: { code, message } };
 }
 
+type Finding = { severity: Severity; code: string; message: string; slide?: number; at?: string; origin?: string };
+
+/** Notes (info) with a code seen 3 or more times → one entry with the count, the slides and a few examples. */
+function groupNotes(findings: Finding[]): unknown[] {
+  const byCode = new Map<string, Finding[]>();
+  for (const f of findings) if (f.severity === "info") byCode.set(f.code, [...(byCode.get(f.code) ?? []), f]);
+  const out: unknown[] = [];
+  const done = new Set<string>();
+  for (const f of findings) {
+    const same = f.severity === "info" ? byCode.get(f.code)! : [];
+    if (same.length < 3) {
+      out.push(f);
+      continue;
+    }
+    if (done.has(f.code)) continue;
+    done.add(f.code);
+    const slides = [...new Set(same.flatMap((x) => (x.slide !== undefined ? [x.slide] : [])))];
+    out.push({
+      severity: "info",
+      code: f.code,
+      count: same.length,
+      ...(slides.length ? { slides } : {}),
+      examples: same.slice(0, 3).map((x) => x.message),
+      note: "folded: pass group: false to list each one",
+    });
+  }
+  return out;
+}
+
+/** The page render_overview screenshots: numbered thumbnails in a grid, overflowing slides framed in red. */
+function overviewHtml(cells: { n: number; png: string; overflow: boolean }[], o: { cols: number; thumb: number; gap: number }): string {
+  const items = cells
+    .map(
+      (c) =>
+        `<div class="c"><img src="data:image/png;base64,${c.png}">${c.overflow ? '<div class="o"></div><span class="t">overflow</span>' : ""}<span class="n">${c.n}</span></div>`,
+    )
+    .join("");
+  return `<!doctype html><html><head><style>
+html, body { margin: 0; background: #d4d4d8; }
+.g { display: grid; grid-template-columns: repeat(${o.cols}, ${o.thumb}px); gap: ${o.gap}px; padding: ${o.gap}px; }
+.c { position: relative; width: ${o.thumb}px; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); }
+.c img { display: block; width: 100%; }
+.o { position: absolute; inset: 0; border: 4px solid #dc2626; }
+.n, .t { position: absolute; top: 0; font: 700 16px/1 sans-serif; color: #fff; padding: 4px 7px; }
+.n { left: 0; background: rgb(0 0 0 / 0.75); border-bottom-right-radius: 6px; }
+.t { right: 0; background: #dc2626; border-bottom-left-radius: 6px; }
+</style></head><body><div class="g">${items}</div></body></html>`;
+}
+
 function text(t: string): ToolResult {
   return { content: [{ type: "text", text: t }] };
 }
@@ -463,6 +703,54 @@ function sliceLines(text: string, span: { start: number; end: number }): string 
 function titleOf(s: SlideOutput): string {
   const t = s.slots.find((x) => x.name === "title");
   return t ? htmlText(t.html) : "";
+}
+
+/** A Markdown file that starts with frontmatter or has a `---` slide break (READMEs and notes usually do not). */
+function looksLikeDeck(file: string): boolean {
+  try {
+    const text = readFileSync(file, "utf8").slice(0, 64 * 1024);
+    return /^---\r?\n/.test(text) || /\n---[ \t]*\r?\n/.test(text);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Check a call's arguments against the tool's input schema (names, required, simple types and
+ * enums), so a misspelt or unsupported argument is an error instead of being ignored.
+ */
+function checkArgs(tool: Tool, args: Record<string, unknown>): void {
+  const props = (tool.inputSchema.properties ?? {}) as Record<string, { type?: string; enum?: unknown[] }>;
+  const names = Object.keys(props);
+  for (const k of Object.keys(args)) {
+    if (k in props) continue;
+    const hint = tool.hints?.[k];
+    throw new ToolError(`${tool.name} has no argument \`${k}\` (it takes ${names.map((n) => `\`${n}\``).join(", ") || "none"})${hint ? `. ${hint}` : ""}`);
+  }
+  for (const k of (tool.inputSchema.required ?? []) as string[]) {
+    if (args[k] === undefined) throw new ToolError(`${tool.name} needs \`${k}\``);
+  }
+  for (const [k, v] of Object.entries(args)) {
+    if (v === undefined || v === null) continue;
+    const p = props[k]!;
+    const ok =
+      p.type === "string" ? typeof v === "string"
+      : p.type === "integer" ? typeof v === "number" && Number.isInteger(v)
+      : p.type === "number" ? typeof v === "number" && Number.isFinite(v)
+      : p.type === "boolean" ? typeof v === "boolean"
+      : true;
+    if (!ok) throw new ToolError(`\`${k}\` must be ${p.type === "integer" ? "an integer" : `a ${p.type}`} (got ${JSON.stringify(v)})`);
+    if (p.enum && !p.enum.includes(v)) throw new ToolError(`\`${k}\` must be one of ${p.enum.map((e) => JSON.stringify(e)).join(", ")} (got ${JSON.stringify(v)})`);
+  }
+}
+
+/** `"1-4,7"` in source order → 0-based indices (errors without the CLI's `--range:` prefix). */
+function slideIndices(spec: string, count: number): number[] {
+  try {
+    return parseRange(spec, count);
+  } catch (e) {
+    throw new ToolError(`slides: ${(e as Error).message.replace(/^--range: /, "")}`);
+  }
 }
 
 function inside(root: string, file: string): boolean {

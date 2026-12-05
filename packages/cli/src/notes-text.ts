@@ -13,6 +13,7 @@ function classes(el: Element): string[] {
 
 function textOf(n: Node): string {
   if (n.type === "text") return n.value;
+  if (n.type === "element" && n.tagName === "br") return " ";
   return "children" in n ? n.children.map((c) => textOf(c as RootContent)).join("") : "";
 }
 

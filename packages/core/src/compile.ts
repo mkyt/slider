@@ -24,6 +24,7 @@ import {
   loadTheme,
   resolveThemeDir,
   ENGINE_TOKENS,
+  ENGINE_TOKEN_DEFAULTS,
   themeToCss,
   tokensToCss,
   parseRange,
@@ -653,7 +654,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     plugins: registry.active.map((a) => ({ name: a.plugin.name, client: a.plugin.client })),
     systemFonts: themeCss.systemFonts,
     vocabulary: {
-      layouts: Object.fromEntries(Object.entries(LAYOUTS).map(([k, v]) => [k, { slots: v.slots, params: v.params }])),
+      layouts: Object.fromEntries(Object.entries(LAYOUTS).map(([k, v]) => [k, { slots: v.slots, params: v.params, themed: !!theme?.layouts[k] }])),
       directives: [...registry.directives].map(([name, r]) => ({
         name,
         kind: r.kind,
@@ -667,6 +668,14 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
       stepStyles: Object.keys(theme?.["step-styles"] ?? {}),
       slideStyles: Object.keys(theme?.["slide-styles"] ?? {}),
       tokens: [...knownTokens].sort(),
+      tokenValues: { ...ENGINE_TOKEN_DEFAULTS, ...(theme?.tokens ?? {}), ...Object.fromEntries(Object.entries(deckTokens).filter(([k]) => knownTokens.has(k))) },
+      styleRules: {
+        char: theme?.["char-styles"] ?? {},
+        paragraph: theme?.["paragraph-styles"] ?? {},
+        box: theme?.["box-styles"] ?? {},
+        step: theme?.["step-styles"] ?? {},
+        slide: theme?.["slide-styles"] ?? {},
+      },
     },
     files: [...files].filter((f) => !f.split(path.sep).includes("node_modules")).sort(),
     diagnostics,
@@ -1706,9 +1715,15 @@ function isSetextDash(node: Heading, source: string): boolean {
   return lines.length > 1 && /^\s*-{3,}\s*$/.test(lines.at(-1)!);
 }
 
-function plainText(node: { children?: unknown[]; value?: unknown }): string {
-  if (typeof node.value === "string") return node.value;
-  return (node.children ?? []).map((c) => plainText(c as { children?: unknown[] })).join("");
+/** Text of a node for titles: a line break (`<br>`, a hard break) is a space, other raw HTML is dropped. */
+function plainText(node: { children?: unknown[] }): string {
+  const walk = (n: { type?: string; children?: unknown[]; value?: unknown }): string => {
+    if (n.type === "break") return " ";
+    if (n.type === "html") return /^<br\s*\/?>$/i.test(String(n.value).trim()) ? " " : "";
+    if (typeof n.value === "string") return n.value;
+    return (n.children ?? []).map((c) => walk(c as { children?: unknown[] })).join("");
+  };
+  return walk(node).replace(/\s+/g, " ").trim();
 }
 
 function pos(file: string, node: RootContent | PhrasingContent | undefined): { file: string; line?: number; column?: number } {

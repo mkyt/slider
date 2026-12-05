@@ -8,7 +8,7 @@ The MCP server and the [AI writing skill](../packages/cli/templates/skills/slide
 
 ## Setup
 
-The server is part of the `slider` command (npm package `slider-cli`); nothing else to install. Rendering (`render_slide`, `check_deck`) needs the Chromium that `slider setup` downloads, or an installed Chrome with `--browser chrome`.
+The server is part of the `slider` command (npm package `slider-cli`); nothing else to install. Rendering (`render_slide`, `render_overview`, `check_deck`) needs the Chromium that `slider setup` downloads, or an installed Chrome with `--browser chrome`.
 
 ```sh
 slider mcp [deck] [--root <dir>] [--browser <channel>]
@@ -64,15 +64,19 @@ Slides are numbered from **1 in source order, hidden slides and slides made by i
 
 | Tool | What it does |
 |---|---|
-| `get_guide` | the writing guide: `topic: "workflow"` (how to plan, write and check; layouts; common mistakes) or `"reference"` (the whole language) |
+| `get_guide` | the writing guide: `topic: "workflow"` (how to plan, write and check; layouts; common mistakes), `"reference"` (the whole language) or `"themes"` (writing a theme: [themes.md](themes.md)) |
 | `deck_outline` | every slide: number, page, title, layout, steps, the file lines it is written in, problem count; the theme, size and sections |
-| `deck_vocabulary` | the names this deck can use: layouts with their slots and parameters, components, character / paragraph / box / step / slide styles, plugin directives, tokens |
+| `deck_vocabulary` | the names this deck can use: layouts with their slots and parameters (`themed`: whether the theme places the layout; otherwise the engine's default placement is used), components, character / paragraph / box / step / slide styles with their declarations, plugin directives, tokens with their values for this deck (engine default → theme → frontmatter) |
 | `read_slide` | one slide's Markdown, its file and lines, and its compile problems |
 | `render_slide` | render one slide in headless Chromium and return the PNG, with its render warnings (overflow, fonts) and the slots fit shrank. `step`: `"final"` (default, every step shown), a step number, or `"all"`; `width` (default 1280) |
+| `render_overview` | several slides (each with every step shown) as one PNG: a grid of thumbnails numbered in source order, slides with text still overflowing framed in red. `slides` (e.g. `"1-16"`, default all, at most 48 per call), `cols` (default 4), `width` (default 1600). Hidden slides are left out |
+| `list_images` | image files in the deck's directory and below, with their size in pixels and bytes and whether the deck uses them; paths relative to the deck. `dir` limits the search to one folder, `unused: true` lists only unused images |
 | `list_steps` | what appears, hides, swaps or moves at each step, with source lines and step problems (as `slider steps`) |
-| `check_deck` | `slider doctor`: compile and render problems, missing glyphs, remote images, unused files. `render: false` skips Chromium; `fit_below: 0.9` lists slots shrunk below 90% |
+| `check_deck` | `slider doctor`: compile and render problems, missing glyphs, remote images, unused files. `render: false` skips Chromium; `fit_below: 0.9` lists slots shrunk below 90%. Errors and warnings come first; notes repeated with the same code 3 or more times (such as many `unused-file`) are folded into one entry with a count and examples (`group: false` lists each). `severity: "warning"` leaves out notes (`"error"`: errors only); `slides: "3-5"` keeps findings of those slides |
 
-Render problems (text still overflowing after shrinking, fonts) appear only when rendering: call `render_slide` after an edit, and `check_deck` before finishing.
+Render problems (text still overflowing after shrinking, fonts) appear only when rendering: call `render_slide` after an edit, `render_overview` to review many slides at once, and `check_deck` before finishing.
+
+Arguments are checked against each tool's schema: an unknown argument (`render_slide{range: …}`) or a value of the wrong type is an error that names the accepted ones, never silently ignored. Without a `deck` (and no deck given to `slider mcp`), the error lists the decks found under the root.
 
 A typical session: `get_guide` (once) → `deck_outline` → edit the files → `render_slide` → … → `check_deck`.
 
@@ -81,6 +85,6 @@ A slide's lines are the text between the `---` breaks around it (`SlideOutput.sp
 ## Protocol notes
 
 - JSON-RPC 2.0, newline-delimited, over stdio; stdout carries only protocol messages (logs go to stderr)
-- Capabilities: `tools`, `resources` (the two guides). Protocol versions `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05` (the client's version is used when it is one of these)
+- Capabilities: `tools`, `resources` (the guides). Protocol versions `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05` (the client's version is used when it is one of these)
 - All tools are annotated as read-only (`readOnlyHint`)
 - The browser is started on the first render and kept until the client disconnects (a render takes about half a second after that)

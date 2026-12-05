@@ -175,9 +175,9 @@ program
 
 program
   .command("mcp")
-  .description("Model Context Protocol server on stdio, for AI agents: read, edit, check and render slides")
+  .description("Model Context Protocol server on stdio, for AI agents: outline, read, check and render slides")
   .argument("[deck]", "deck used when a tool call names none")
-  .option("--root <dir>", "directory deck paths are resolved against; the server reads and writes only inside it (default: the working directory)")
+  .option("--root <dir>", "directory deck paths are resolved against; the server reads only inside it (default: the working directory)")
   .option("--browser <channel>", 'use an installed browser channel for rendering, e.g. "chrome"')
   .action(async (deck: string | undefined, o: { root?: string; browser?: string }) => {
     const root = path.resolve(o.root ?? process.cwd());

@@ -727,7 +727,12 @@ Published to npm as **one package, `slider-cli`** (command `slider`, MIT). Every
 - **Scope**: paths resolve against `--root` (default: the working directory) and must stay inside it
 - **No SDK**: JSON-RPC over newline-delimited stdio is written by hand (initialize, ping, tools, resources). Rejected: `@modelcontextprotocol/sdk` — about a dozen runtime dependencies for the published package, for a server that needs a small part of the protocol
 - **Browser**: launched on the first render and reused (`openDeckPage({ shared })` opens a new context per call), so a render costs about half a second
-- **Guides**: `get_guide` and the resources `slider://guide/*` serve the skill's `SKILL.md` / `reference.md` from the package's templates, so the server and the skill never disagree
+- **Guides**: `get_guide` and the resources `slider://guide/*` serve the skill's `SKILL.md` / `reference.md` from the package's templates, so the server and the skill never disagree. `themes` serves docs/themes.md itself (copied into `templates/docs/` when packed) rather than a second, shorter theme guide that would drift
+- **Looking at many slides**: `render_overview` composes thumbnails of several slides into one image (a page of `<img>` in the same browser, screenshotted), numbered and framed in red where text still overflows. Reviewing a deck slide by slide costs one call and one image per slide. Rejected: a `range` on `render_slide` (one full-size image per slide is still too much to look at), composing the image in Node (an image library as a dependency)
+- **Images**: `list_images` gives the images next to the deck with their pixel size, read from the file header (`cli/src/image-size.ts`: PNG, JPEG, GIF, WebP, AVIF, SVG), so an agent can pick a layout or `crop=` without opening the files
+- **Short results**: `check_deck` folds notes that repeat a code (3 or more) into one entry with a count; a deck with many unused images otherwise returned thousands of characters of `unused-file`. Errors and warnings are never folded. `severity` and `slides` narrow the result
+- **Arguments are checked** against each tool's input schema (unknown names, required, simple types, enums). An unknown argument was silently ignored before, so `render_slide{range: "1-4"}` returned one slide without saying why
+- **Vocabulary with values**: `deck_vocabulary` gives token values (engine default → theme → frontmatter), the declarations of each style and `themed` per layout (core's `Vocabulary.tokenValues` / `styleRules` / `layouts[].themed`), so an agent can tell what a style looks like and that a layout the theme does not place falls back to the engine's placement and colors
 
 ---
 

@@ -130,22 +130,23 @@ export const ThemeSchema = z
 
 export type Theme = z.infer<typeof ThemeSchema>;
 
-/** Tokens every theme has (defaults in the engine CSS); a deck may override them like theme tokens */
-export const ENGINE_TOKENS = [
-  "font-sans",
-  "font-mono",
-  "color-fg",
-  "color-bg",
-  "color-accent",
-  "color-muted",
-  "size-base",
-  "space-s",
-  "space-m",
-  "space-l",
-  "figure-min-height",
-  "figure-align",
-  "bg-dim",
-];
+/** Tokens every theme has, with their engine defaults; a deck may override them like theme tokens */
+export const ENGINE_TOKEN_DEFAULTS: Record<string, string> = {
+  "font-sans": "sans-serif",
+  "font-mono": "monospace",
+  "color-fg": "#111",
+  "color-bg": "#fff",
+  "color-accent": "#2563eb",
+  "color-muted": "#666",
+  "size-base": "40px",
+  "space-s": "12px",
+  "space-m": "24px",
+  "space-l": "48px",
+  "figure-min-height": "4em",
+  "figure-align": "left",
+  "bg-dim": "transparent",
+};
+export const ENGINE_TOKENS = Object.keys(ENGINE_TOKEN_DEFAULTS);
 export type SlotSpec = z.infer<typeof SlotSpecSchema>;
 export type LayoutSpec = z.infer<typeof LayoutSpecSchema>;
 export type MasterElement = z.infer<typeof MasterElementSchema>;

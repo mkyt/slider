@@ -138,7 +138,8 @@ export interface CompiledDeck {
 }
 
 export interface Vocabulary {
-  layouts: Record<string, { slots: string[]; params: string[] }>;
+  /** Layouts of the engine; `themed`: the theme (or a theme it extends) places them, else the engine's default placement */
+  layouts: Record<string, { slots: string[]; params: string[]; themed: boolean }>;
   /** Directives owned by enabled plugins */
   directives: { name: string; kind: "container" | "leaf" | "text"; plugin: string; attributes?: Record<string, string[]> }[];
   /** Components found in the deck / theme / built-in component directories (first one wins) */
@@ -153,6 +154,16 @@ export interface Vocabulary {
   slideStyles: string[];
   /** Theme and engine tokens (usable as `::slide` attributes and in `tokens:`) */
   tokens: string[];
+  /** Value of each token for this deck: the engine default, the theme's, then the frontmatter `tokens:` */
+  tokenValues: Record<string, string | number>;
+  /** Declarations of the theme's styles, by kind and name (what each style looks like) */
+  styleRules: {
+    char: Record<string, Record<string, string | number>>;
+    paragraph: Record<string, Record<string, string | number>>;
+    box: Record<string, Record<string, string | number>>;
+    step: Record<string, { past?: Record<string, string | number>; current?: Record<string, string | number> }>;
+    slide: Record<string, Record<string, string | number>>;
+  };
 }
 
 /** Data handed to the browser renderer as JSON. */

@@ -1,3 +1,5 @@
+import { ENGINE_TOKEN_DEFAULTS } from "./theme.js";
+
 /**
  * Engine defaults (lowest cascade layer). Themes override everything here.
  * Structural rules the renderer relies on (stage, slide box, slot overflow)
@@ -15,20 +17,7 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
     --margin-right: 96px;
     --margin-bottom: 80px;
     --margin-left: 96px;
-    --font-sans: sans-serif;
-    --font-mono: monospace;
-    --color-fg: #111;
-    --color-bg: #fff;
-    --color-accent: #2563eb;
-    --color-muted: #666;
-    --size-base: 40px;
-    --space-s: 12px;
-    --space-m: 24px;
-    --space-l: 48px;
-    --figure-min-height: 4em;
-    --figure-align: left;
-    --bg-dim: transparent;
-  }
+${Object.entries(ENGINE_TOKEN_DEFAULTS).map(([k, v]) => `    --${k}: ${v};\n`).join("")}  }
   html, body {
     margin: 0;
     padding: 0;
