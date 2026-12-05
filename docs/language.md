@@ -327,6 +327,7 @@ Placement attributes and other box-only attributes on a block give `block` and a
 
 - **Cells**: if the content is a single list, each top-level item is a cell; otherwise each block is a cell. A cell of several blocks is a `:::block`, which is the cell itself
 - Several images on consecutive lines are one paragraph and so one cell (`flow-images`); write them as a list
+- A figure in a cell shrinks to the height left in the slot, as in a slot (§5.9)
 - **Width**: the container takes the full width of where it is; `ratio` divides the width after the gaps. A `ratio` with a different number of parts than cells gives `cols-count`. Other invalid values give `flow-attr`; unknown attributes give `flow-attr` and pass through as `data-*`
 - A `swap` with fewer than two layers gives `swap-layers`
 
@@ -408,6 +409,15 @@ Tokens of A1 / A2 (§2.4):
 | `style=name` | (image shorthand only) a box style |
 | any other `key=value` | an HTML attribute (`data-state=done`) |
 
+### 5.9 Figures in the flow
+
+A paragraph that is one image (with or without an in-flow `w` from the image shorthand) is a **figure**. Its width comes from the image (`w`, or the image's own width up to the width of where it is); its height is at most **the height left in the slot** after the other blocks, so a large figure gets smaller and the text around it keeps its size. The figure keeps its aspect ratio (`object-fit: contain`, aligned top-left).
+
+- Only when the rest no longer fits does fit shrink the text (§10, renderer). The figure does not get smaller than the token `figure-min-height` (default `4em`, so it shrinks with the text), or its own height if that is smaller
+- A figure may sit directly in a slot, in an in-flow `:::block` or box, or in a cell of `cols` / `grid` / `swap` (at any depth of those). An image inside a list item or a table keeps its size
+- Not in a slot that holds a `wrap` box (the text flows around floats there): figures keep their size
+- A placed box (`x` / `y` …) and a box with `h` keep their size; use them for an image that must not change
+
 ---
 
 ## 6. Layout contract (layer 2)
@@ -457,7 +467,7 @@ A step style sets the look of the step states `past` and `current` (§10.1). The
 
 ### 7.2 Tokens
 
-Tokens are named values (`color-accent`, `size-base`, `space-m`, `font-sans`), emitted as CSS custom properties (`--color-accent`). A deck overrides a token deck-wide with frontmatter `tokens:` and per slide with `::slide{color-accent="#e11d48"}`. Only names the theme defines can be overridden.
+Tokens are named values (`color-accent`, `size-base`, `space-m`, `font-sans`), emitted as CSS custom properties (`--color-accent`). The engine defines `figure-min-height` (`4em`, §5.9) in every theme. A deck overrides a token deck-wide with frontmatter `tokens:` and per slide with `::slide{color-accent="#e11d48"}`. Only names the theme defines can be overridden.
 
 Cascade, low to high: engine defaults → theme tokens → theme styles → theme master and layouts → deck → slide → element. It is implemented with CSS layers (`@layer engine, plugin, theme, deck, slide`).
 

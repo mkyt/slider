@@ -15,7 +15,7 @@ describe("flow containers (design §2.4)", () => {
     const html = body(d);
     expect(html).toContain('<div class="flow flow-cols" style="grid-template-columns:minmax(0, 2fr) minmax(0, 1fr);--flow-gap:var(--space-l)">');
     expect(html).toMatch(/<div class="box bs-callout block cell"[^>]*><div class="box-inner"><h3>H<\/h3>/);
-    expect(html).toContain('<div class="cell"><p><img src=');
+    expect(html).toContain('<div class="cell"><p data-figure=""><img src=');
     expect(codes(d)).not.toContain("unknown-directive");
     expect(codes(d)).not.toContain("cols-count");
   });
@@ -102,5 +102,23 @@ describe(":::swap (design §2.6)", () => {
   it("one layer warns (swap-layers)", async () => {
     const d = await compile("# T\n\n:::swap\nonly\n:::/swap\n");
     expect(codes(d)).toContain("swap-layers");
+  });
+});
+
+describe("figures in the flow (design §2.4)", () => {
+  it("marks a paragraph of one image, not an image inside text", async () => {
+    const path = await import("node:path");
+    const { compileDeck } = await import("./compile.js");
+    const root = path.resolve(import.meta.dirname, "../../..");
+    const d = await compileDeck({
+      file: path.join(root, "examples/test.md"),
+      source: "# T\n\n![](a.png)\n\ntext ![](b.png) here\n\n- ![](c.png)\n",
+      builtinThemes: { minimal: path.join(root, "themes/minimal") },
+    });
+    const body = d.slides[0]!.slots[1]!.html;
+    expect(body).toContain('<p data-figure=""><img src="/@deck/a.png"');
+    expect(body).toContain("<p>text <img");
+    expect(body).toContain('<li><img src="/@deck/c.png"');
+    expect(d.css).toContain("--figure-min-height");
   });
 });

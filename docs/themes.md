@@ -287,7 +287,7 @@ Notes:
 
 - `em` on `.slot` itself is already the scaled size (the slot sets its own font size), so padding on `.slot` shrinks too. If a band must keep the same height at every scale, give it a fixed height in px, or draw it as a background on `.slide` instead of on the slot
 - An image that should keep its size whatever the text does (a logo, a photo with a fixed spot) does not belong in a shrinking slot: put it in a placed box (`![](logo.png){x=… y=… w=…}`, sized in logical px) or in the master
-- `max-width: 100%` (the engine default for images) only limits width. A wide image limited by it does not shrink with fit, because its width comes from the slot, not the font. Give it an em width if it should shrink
+- A figure (a paragraph of one image, also in blocks and flow cells) takes the height left in the slot before the text shrinks, down to the token `figure-min-height` (engine default `4em`; set it in `tokens:` to keep figures larger). Its width otherwise comes from the image or the slot, not from the font
 - In a box with `fit=shrink` the scale is on `.box-inner`, so a box style's own `padding` / `border` (on `.box`) stays; lengths inside the box content shrink
 - Check the result with `slider doctor --fit-below 1`, which lists every slot that shrank and by how much; a px length that should have been em usually shows up as a slot that shrinks more than its text suggests
 

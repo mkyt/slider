@@ -8,6 +8,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Changed
 
+- **A figure takes the height left in the slot, and the text keeps its size.** A paragraph of one image (directly in a slot, in a `:::block`, or in a `cols` / `grid` / `swap` cell) shrinks to fit under and beside the other blocks, keeping its aspect ratio, down to the new token `figure-min-height` (default `4em`). Before, a large figure made fit shrink the whole slot, often to 0.5 with unreadable captions, or overflow. Figures in list items, slots with a `wrap` box, placed boxes and boxes with `h` keep their size
 - **`~x~` is subscript, not strikethrough.** Strikethrough needs two tildes (`~~x~~`), as GFM's spec writes it. A deck that used a single tilde for strikethrough changes
 - **minimal: `*italic*` is slanted** in Latin and Greek text (Source Sans 3 Italic, the design Noto Sans JP's Latin letters come from; code in JetBrains Mono Italic). It used to stay upright without a warning. Japanese text stays upright
 - **A paragraph of only `$$…$$` on one line is display math** (centered, full size), as on GitHub and in Marp. It used to render as small inline math without a warning

@@ -12,7 +12,7 @@ import { toHast } from "mdast-util-to-hast";
 import { toHtml } from "hast-util-to-html";
 import { visit, SKIP } from "unist-util-visit";
 import { parse as parseYaml } from "yaml";
-import type { Root, RootContent, Heading, Text, PhrasingContent, Definition, Nodes as MdastNodes } from "mdast";
+import type { Root, RootContent, Heading, Paragraph, Text, PhrasingContent, Definition, Nodes as MdastNodes } from "mdast";
 import type { ContainerDirective, LeafDirective, TextDirective } from "mdast-util-directive";
 import type { Element, ElementContent, Root as HastRoot, Properties } from "hast";
 
@@ -804,6 +804,7 @@ const ENGINE_TOKENS = [
   "space-s",
   "space-m",
   "space-l",
+  "figure-min-height",
 ];
 
 /** Engine fallback geometry. Theme slot specs are merged on top. */
@@ -1099,6 +1100,8 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
         });
         node.data = { ...node.data, hProperties: { ...attrs.attrs, id: attrs.id, className: classes.length ? classes : undefined } };
       }
+      // a paragraph of one image is a figure: it takes the height left in the slot (design §2.4)
+      if (node.type === "paragraph" && isLoneImage(node)) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, dataFigure: "" } };
       const own = node.data?.hProperties?.className as string[] | undefined;
       const sp = stepProps(node, own ?? []);
       if (sp) {
@@ -1362,6 +1365,12 @@ function extractBoxes(root: Root, grid: DeckGrid, warn: (m: string, n: RootConte
   };
   walk(root, undefined, undefined, true);
   return out;
+}
+
+/** A paragraph whose only content is one image (whitespace and line breaks aside). */
+function isLoneImage(n: Paragraph): boolean {
+  const inl = n.children.filter((c) => !((c.type === "text" && !c.value.trim()) || c.type === "break"));
+  return inl.length === 1 && (inl[0]!.type === "image" || inl[0]!.type === "imageReference");
 }
 
 function expandImageBoxes(parent: { children: RootContent[] }): void {

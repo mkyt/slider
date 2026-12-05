@@ -42,6 +42,7 @@ Text that does not fit its slot is shrunk automatically (fit, down to `min-scale
 
 - If `fit-report.json` shows scale < 0.8, or there is an `overflow` warning (still overflowing at the lower bound), fix it by **cutting text, splitting the slide, or switching to `two-col`**
 - Uneven text sizes across slides of the same kind are also caused by shrinking. To make them even, make the amounts even
+- A figure (a paragraph of one image, also inside `:::block` and `:::cols` / `:::grid` cells) shrinks to the height left under the text first, so the text keeps its size. A figure that comes out too small means too much text on the slide. Images inside list items do not shrink: put a figure in its own paragraph
 
 ### Looks by name
 

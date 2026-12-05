@@ -102,6 +102,15 @@ Principle: **text flows, figures are placed**. Flow (slots, flow containers, `::
 - **Image shorthand**: most placed boxes hold one image, so `![](f.png){x=… w=…}` is the common form. Rejected: a dedicated directive (`::figure{src=…}`) — the image syntax is already what people write, and the trailing-attribute syntax already exists (and is what a future `pdf-figure` uses: `{page=4 clip=…}`)
 - **`anchor` aliases**: spelled-out centers (`bottom-center`, `center-left`) and either order are accepted, an unknown value warns. Rejected: only the nine names — `bottom-center` silently became `bottom-left` (`center` was dropped) and was hard to trace
 - `reserve`: several boxes reserving the same side take the furthest reach, not the sum — the boxes overlap the same strip of text
+
+#### Figures in the flow (language §5.9)
+
+- **A figure takes the height left in the slot; the text keeps its size.** Before, an image was sized by its width only, and fit shrank the image and the text by the same factor, so a large figure took the caption and body down to 0.5 (in two rounds of reproduced decks the most common failure: 10 of 114 slides overflowed even at 0.5, every one because of an image). Authors expect the PowerPoint placeholder behavior: the figure fits the space, the text stays
+- Implementation: CSS only, no new syntax. A paragraph of one image gets `data-figure` (core); the slot content and every in-flow container on the way to a figure (box, block, cell, flow) become flex columns that can shrink (`min-height: 0`), the other blocks are `flex: none`, and the image shrinks inside its paragraph with `object-fit: contain`. Selectors are in `:where()` so themes override them easily
+- Floor: `min(var(--figure-min-height), <own height>)`. Without a floor, text that does not fit takes the figure down to nothing instead of shrinking. CSS cannot say "the smaller of 4em and my content height" (`max-content` is not allowed in `min()`), so the renderer measures each figure's unshrunk height once before fit (`--figure-natural`). `4em` follows the fit scale, so after the floor is reached text and figure shrink together
+- Fit: the slot content no longer grows past the slot (it shrinks), so overflow is also checked as content taller than its box on the path to a figure (`figureOverflows`)
+- Limits: list items and tables are not on the path (making `li` a flex container drops its marker); slots with a `wrap` box keep the old behavior (floats do not work in a flex container)
+- Rejected: `{fill}` / `{h=rest}` on each image (the common case would need an attribute; the opposite, keeping the natural size, is rare and already has `h=` or a placed box); shrinking images in JS to the measured space (a second layout pass in the renderer, and the result would differ from what CSS gives in the editor before ready)
 - `wrap` is left or right only: wrapping on both sides of a centered figure is impossible (Chromium does not implement CSS Exclusions); use three `cols`
 - `target` for `wrap` is decided at compile time, before anything is measured, so it cannot follow the box's position
 - Unknown attributes pass through as `data-*` and invalid values fall back: rendering never stops on a box
@@ -381,7 +390,7 @@ params:
 
 ### 6.1 Shrinking (fit)
 
-1. Render at the natural size; `scrollHeight > clientHeight` (with 1–2px tolerance) means overflow
+1. Render at the natural size; `scrollHeight > clientHeight` (with 1–2px tolerance) means overflow. Figures in the flow have already taken the height left (§2.4), so this counts only what does not fit with each figure at its floor
 2. Binary search the scale variable (down to `min-scale`)
 3. The scale is **quantized to 0.05** (absorbing measurement noise)
 4. `fit-group`: the same slot of the same layout gets the smallest scale in the deck

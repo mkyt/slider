@@ -128,8 +128,20 @@ function overflows(slot: HTMLElement, inner: HTMLElement): boolean {
   const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
   return (
     inner.offsetHeight > slot.clientHeight - pad + OVERFLOW_TOLERANCE ||
-    inner.scrollWidth > inner.clientWidth + OVERFLOW_TOLERANCE
+    inner.scrollWidth > inner.clientWidth + OVERFLOW_TOLERANCE ||
+    figureOverflows(inner)
   );
+}
+
+/**
+ * With a figure (§2.4) the inner and the containers on the way to the figure are flex columns
+ * that shrink to the slot, so their own heights no longer show an overflow (a figure at its
+ * minimum height, or text below it): compare each one's content with its height.
+ */
+function figureOverflows(inner: HTMLElement): boolean {
+  if (!inner.querySelector("p[data-figure]")) return false;
+  const path = [inner, ...inner.querySelectorAll<HTMLElement>(":is(.box, .box-inner, .cell, .flow):has(p[data-figure])")];
+  return path.some((el) => el.scrollHeight > el.clientHeight + OVERFLOW_TOLERANCE);
 }
 
 function setScale(slot: HTMLElement, scale: number) {
@@ -162,6 +174,20 @@ function fitSlot(slot: HTMLElement, inner: HTMLElement, minScale: number): { sca
   }
   setScale(slot, c[hi]!);
   return { scale: c[hi]!, overflow: false };
+}
+
+/**
+ * Figures in the flow shrink to the height left in the slot (design §2.4), but not below
+ * `--figure-min-height` — or their own height, when that is smaller (CSS cannot say "the smaller
+ * of 4em and my content"). Record each figure's unshrunk height for that floor.
+ */
+const FIGURE_SELECTOR = ".slot-inner p[data-figure]";
+function measureFigures(root: ParentNode) {
+  for (const fig of root.querySelectorAll<HTMLElement>(FIGURE_SELECTOR)) {
+    fig.classList.add("figure-measure");
+    fig.style.setProperty("--figure-natural", `${fig.offsetHeight}px`);
+    fig.classList.remove("figure-measure");
+  }
 }
 
 function runFit(root: ParentNode, warnings: RenderWarning[], baked?: Record<string, number>): FitResult[] {
@@ -773,6 +799,7 @@ function start(): SliderApi {
     await runClients("mount", await clients, stage, mode, warnings);
     reapplySteps();
     layoutBoxes(stage, warnings);
+    measureFigures(stage);
     const fitScales = runFit(stage, warnings, config.fit);
     sizeWrapSpacers(stage); // the box's caption may have shrunk with the slot
     await runClients("measure", await clients, stage, mode, warnings);

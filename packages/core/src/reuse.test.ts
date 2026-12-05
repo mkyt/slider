@@ -142,7 +142,7 @@ describe("components", () => {
     });
     // x is set, y is not: a placed box at (10, 0) in the content area
     expect(d.html).toContain(
-      '<div class="box box-placed bs-figure" data-frame="content" data-box="0" style="left:10px;top:0px"><div class="box-inner"><p><img src="/@deck/a.png" alt=""></p><p class="ps-caption">Caption</p></div></div>',
+      '<div class="box box-placed bs-figure" data-frame="content" data-box="0" style="left:10px;top:0px"><div class="box-inner"><p data-figure=""><img src="/@deck/a.png" alt=""></p><p class="ps-caption">Caption</p></div></div>',
     );
   });
   it("warns about params, cycles and shadowed plugin directives", async () => {
