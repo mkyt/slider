@@ -132,6 +132,7 @@ make help                  # other targets
 | diagram | `:::diagram{type=process\|cards\|matrix\|cycle\|hierarchy}` + a list, ` ```mermaid ` |
 | math | `$...$` / `$$...$$` |
 | figure with a caption | `![Caption text](fig.png)` on its own line (the alt text is the caption) |
+| footnote / citation | `text[^1]` + `[^1]: Smith 2020.` (the note goes to the bottom of the slide) |
 | part of an image | `![](fig.png){crop=0,50,50,0}` (% cut from top, right, bottom, left) |
 | sub / superscript | `H~2~O`, `10^-3^` (strikethrough is `~~…~~`) |
 | variables | `{{title}}`, `{{slide.number}}`, `{{section.title}}` |

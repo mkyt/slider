@@ -199,6 +199,12 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
     object-fit: var(--box-object-fit, cover); object-position: center;
   }
 
+  /* footnotes (language §2.1): the notes of the slide's references, in a reserving box at the
+     bottom of the content area. Themes restyle .slide-footnotes and sup.footnote-ref */
+  .slide-footnotes { font-size: calc(var(--size-base) * 0.55); line-height: 1.35; color: var(--color-muted); }
+  .slide-footnotes ol { margin: 0; padding-left: 1.8em; }
+  .slide-footnotes li, .slide-footnotes p { margin: 0; }
+
   /* a figure with a caption (language §5.9): numbered with the counter "figure" across the deck;
      themes show it with figcaption::before { content: "Fig. " counter(figure) ". " } */
   figure { margin: 0 0 0.6em; }

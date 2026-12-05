@@ -12,7 +12,7 @@ import { toHast } from "mdast-util-to-hast";
 import { toHtml } from "hast-util-to-html";
 import { visit, SKIP } from "unist-util-visit";
 import { parse as parseYaml } from "yaml";
-import type { Root, RootContent, Heading, Paragraph, Text, PhrasingContent, Definition, Nodes as MdastNodes } from "mdast";
+import type { Root, RootContent, Heading, Paragraph, Text, PhrasingContent, Definition, FootnoteDefinition, FootnoteReference, Nodes as MdastNodes } from "mdast";
 import type { ContainerDirective, LeafDirective, TextDirective } from "mdast-util-directive";
 import type { Element, ElementContent, Root as HastRoot, Properties } from "hast";
 
@@ -159,6 +159,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   await expandIncludes(top, { parse: parseMd, deckDir, file, diagnostics, files, sources });
   const sourceOf = (n: RootContent) => sources.get(fileOf(n, file)) ?? "";
   const definitions = collectDefinitions(top, { file, deckDir, deckUrlPrefix, diagnostics, refs });
+  const footnotes = collectFootnotes(top, file, diagnostics);
 
   // ---- split into slides ---------------------------------------------------
   // each chunk remembers the breaks around it, for its source span (`SlideOutput.span`)
@@ -379,6 +380,8 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     // flow containers and :::block (design §2.4): cells first, so steps can number them
     prepareFlow(expanded, { diagnostics, slide: index, file, grid });
     assignSteps(expanded, { diagnostics, slide: index, file });
+    // footnotes (design §2.5): numbered marks in the text, the notes in a box at the slide's bottom
+    footnoteBox(expanded, footnotes, (m, n) => diagnostics.push({ severity: "warning", code: "undefined-footnote", message: m, slide: index, source: pos(file, n) }));
     // placed boxes leave the flow before slot assignment (design §2.4)
     const placed = extractBoxes(expanded, grid, (m, n) => diagnostics.push({ severity: "warning", code: "box", message: m, slide: index, source: pos(file, n) }));
     const { slots: draftSlots, notes: draftNotes } = assignSlots(expanded.children, d.layout, diagnostics, file);
@@ -1482,6 +1485,87 @@ function collectDefinitions(
     }
   }
   return defs;
+}
+
+interface Footnote {
+  def: FootnoteDefinition;
+  /** deck-wide number, in the order of first reference */
+  n: number;
+}
+
+/**
+ * Footnote definitions (`[^id]: text`) are deck-wide, like reference definitions: take them out
+ * of the flow and number them in the order they are first referenced in the deck (design §2.5).
+ */
+function collectFootnotes(top: Root, file: string, diagnostics: Diagnostic[]): Map<string, Footnote> {
+  const defs = new Map<string, FootnoteDefinition>();
+  visit(top, "footnoteDefinition", (d: FootnoteDefinition, i, parent) => {
+    if (!defs.has(d.identifier)) defs.set(d.identifier, d);
+    else diagnostics.push({ severity: "warning", code: "duplicate-footnote", message: `footnote [^${d.label ?? d.identifier}] is defined more than once; the first is used`, source: pos(file, d) });
+    parent!.children.splice(i!, 1);
+    return [SKIP, i!];
+  });
+  const out = new Map<string, Footnote>();
+  visit(top, "footnoteReference", (r: FootnoteReference) => {
+    const def = defs.get(r.identifier);
+    if (def && !out.has(r.identifier)) out.set(r.identifier, { def, n: out.size + 1 });
+  });
+  for (const [id, d] of defs) {
+    if (!out.has(id)) diagnostics.push({ severity: "info", code: "unused-definition", message: `footnote [^${d.label ?? id}] is never referenced`, source: pos(file, d) });
+  }
+  return out;
+}
+
+/**
+ * Turn the slide's footnote references into numbered marks, and put the notes they refer to in a
+ * placed box at the bottom of the content area that reserves its height (`reserve=bottom`), so
+ * the slots above end before it. References in speaker notes get the mark only.
+ */
+function footnoteBox(root: Root, footnotes: Map<string, Footnote>, warn: (m: string, n: RootContent) => void): void {
+  const listed: Footnote[] = [];
+  const walk = (parent: { children: RootContent[] }, inNotes: boolean) => {
+    for (let i = 0; i < parent.children.length; i++) {
+      const n = parent.children[i]!;
+      if (n.type === "footnoteReference") {
+        const f = footnotes.get(n.identifier);
+        if (!f) {
+          warn(`footnote [^${n.label ?? n.identifier}] is not defined`, n);
+          parent.children[i] = { type: "text", value: `[^${n.label ?? n.identifier}]`, position: n.position } as RootContent;
+          continue;
+        }
+        if (!inNotes && !listed.includes(f)) listed.push(f);
+        // marks side by side read as one number ("21"): separate them with a comma
+        const prev = parent.children[i - 1] as { type: string } | undefined;
+        parent.children[i] = {
+          type: "footnoteMark",
+          data: { hName: "sup", hProperties: { className: ["footnote-ref"] } },
+          children: [{ type: "text", value: (prev?.type === "footnoteMark" ? "," : "") + String(f.n) }],
+          position: n.position,
+        } as never;
+        continue;
+      }
+      // GFM reads [^id] as a reference only when the file defines it: left as text otherwise
+      if (n.type === "text") {
+        for (const m of n.value.matchAll(/\[\^([^\]\s]+)\]/g)) warn(`footnote [^${m[1]}] is not defined`, n);
+        continue;
+      }
+      if ("children" in n && Array.isArray(n.children)) walk(n as { children: RootContent[] }, inNotes || (n.type === "containerDirective" || n.type === "leafDirective") && n.name === "notes");
+    }
+  };
+  walk(root, false);
+  if (!listed.length) return;
+  const items = listed.map((f) => ({
+    type: "listItem",
+    spread: false,
+    data: { hProperties: { value: f.n } },
+    children: structuredClone(f.def.children),
+  }));
+  root.children.push({
+    type: "containerDirective",
+    name: "box",
+    attributes: { anchor: "bottom-left", w: "100%", reserve: "bottom", gap: "s", class: "slide-footnotes" },
+    children: [{ type: "list", ordered: true, spread: false, children: items } as never],
+  } as ContainerDirective & RootContent);
 }
 
 /** Where referenced deck files are recorded: watch list + served asset map. */

@@ -298,7 +298,8 @@ function layoutBoxes(root: HTMLElement, warnings: RenderWarning[]) {
       const b = logicalRect(box, slide);
       const gap = parseFloat(getComputedStyle(box).getPropertyValue("--box-gap")) || 0;
       const targets = slotsOf(slide, box, b);
-      if (!targets.length) {
+      // footnotes reserve their height wherever they are; nothing to warn about when no slot reaches down
+      if (!targets.length && !box.classList.contains("slide-footnotes")) {
         warnings.push({ code: "box-reserve", message: `slide ${Number(slide.dataset.index) + 1}: ${boxLabel(box)} reserves space but overlaps no slot`, slide: Number(slide.dataset.index) });
       }
       for (const slot of targets) {

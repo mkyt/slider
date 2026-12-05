@@ -80,6 +80,7 @@ separator   = blank-line "---" EOL ;         (* a thematic break directly under 
 | the first heading of a slide | goes to the `title` slot unless `:::title` is given (§6.2) |
 | `[step]` / `[step:n]` at the start of a paragraph or list item inside `:::notes` | starts the notes part for that step (§10.1) |
 | link reference definitions | per deck; an undefined reference gives `undefined-reference`, an unused definition `unused-definition` (info) |
+| footnotes `text[^id]` + `[^id]: note` | the definition may be anywhere in the deck. A reference is a superscript number (`sup.footnote-ref`), numbered across the deck in the order of first reference (the same note keeps its number); adjacent marks are separated by a comma. Each slide lists the notes it refers to at the bottom of the content area (`.slide-footnotes`, a placed box with `reserve=bottom`: the slots above end before it). References in speaker notes get the number only. Undefined: `undefined-footnote` (the text stays); defined twice: `duplicate-footnote` (the first is used); never referenced: `unused-definition` (info). A definition must be in the same file as its first reference (GFM reads `[^id]` only when the file defines it) |
 
 ### 2.3 Directives (D)
 
@@ -703,7 +704,9 @@ Severity: **E** error, **W** warning, **I** info. Origin: **C** compile (`slider
 | `template-block` | W | C | `{{#each}}` / `{{#if}}` in the deck text | 2.5 |
 | `template-missing` | W | C | an undefined `{{name}}` | 2.5 |
 | `undefined-reference` | W | C | a link or image reference with no definition | 2.2 |
-| `unused-definition` | I | C | a link reference definition nobody uses | 2.2 |
+| `unused-definition` | I | C | a link reference or footnote definition nobody uses | 2.2 |
+| `undefined-footnote` | W | C | a footnote reference `[^id]` with no definition | 2.2 |
+| `duplicate-footnote` | W | C | a footnote defined twice (the first is used) | 2.2 |
 | `include-attr` | W | C | an `::include` attribute other than `src` | 5.3 |
 | `include-not-found` | E | C | the included file does not exist | 5.3 |
 | `include-cycle` | E | C | files include each other | 5.3 |

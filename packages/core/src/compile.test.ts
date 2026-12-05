@@ -516,3 +516,22 @@ describe("crop (language §5.9)", () => {
     expect(d.html).not.toContain('crop="');
   });
 });
+
+describe("footnotes (design §2.5)", () => {
+  it("numbers deck-wide by first reference; each slide lists its notes in a reserving box at the bottom", async () => {
+    const d = await compile("# A\n\nx[^b] y[^a][^b]\n\n[^a]: Note *A*.\n[^b]: Note B.\n\n---\n\n# B\n\nz[^a]\n\n:::notes\nn[^b]\n:::/notes\n");
+    const [s1, s2] = d.html.split('data-index="1"');
+    expect(s1).toContain('x<sup class="footnote-ref">1</sup> y<sup class="footnote-ref">2</sup><sup class="footnote-ref">,1</sup>');
+    expect(s1).toMatch(/class="box box-placed slide-footnotes"[^>]*data-reserve="bottom"/);
+    expect(s1).toMatch(/<li value="1">[\s\S]*Note B\.[\s\S]*<li value="2">[\s\S]*Note <em>A<\/em>/);
+    expect(s2).toContain('z<sup class="footnote-ref">2</sup>');
+    expect(s2).toContain('<li value="2">');
+    expect(s2).not.toContain('<li value="1">');
+    expect(d.html).not.toContain("data-footnotes");
+    expect(d.diagnostics).toEqual([]);
+  });
+  it("warns on undefined, duplicate and unused footnotes", async () => {
+    const d = await compile("# A\n\nx[^nope] y[^a]\n\n[^a]: one\n[^a]: two\n[^c]: unused\n");
+    expect(d.diagnostics.map((x) => x.code).sort()).toEqual(["duplicate-footnote", "undefined-footnote", "unused-definition"]);
+  });
+});

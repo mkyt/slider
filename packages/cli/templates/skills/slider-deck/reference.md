@@ -35,6 +35,8 @@ Other names: layouts (engine, §4), paragraph / character / box / step styles an
 
 CommonMark + GFM, plus subscript `H~2~O` and superscript `10^-3^` (as in Pandoc: no spaces inside, `\ ` for one; strikethrough needs two tildes `~~x~~`).
 
+Citations and footnotes: `text[^smith]` + `[^smith]: Smith J. *Nature* 2020.` (the definition anywhere in the same file) puts a superscript number in the text and the note at the bottom of the slide; the slots above make room. Numbers run across the deck, so a source keeps its number. Do not place citation boxes by hand.
+
 ### Frontmatter
 
 ```yaml
