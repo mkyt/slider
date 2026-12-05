@@ -382,7 +382,11 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
               ? "done"
               : "upcoming") as SectionState,
     }));
-    const section = cur ? { ...cur } : { id: "", title: "", tocTitle: "", index: -1, number: 0, level: 0, parent: "", slideIndex: -1, page: 0 };
+    const empty = { id: "", title: "", tocTitle: "", index: -1, number: 0, level: 0, parent: "", slideIndex: -1, page: 0 };
+    // the sections enclosing the current one, outermost first (design §4.1): chapter and section
+    // titles together (`{{section.chapter.title}}`, `{{#each section.ancestors}}`)
+    const enclosing = outline.filter((o) => ancestors.has(o.id)).sort((a, b) => a.level - b.level);
+    const section = cur ? { ...cur, ancestors: enclosing, chapter: enclosing[0] ?? cur } : { ...empty, ancestors: [], chapter: empty };
     const ctx: TemplateContext = {
       ...meta,
       meta,

@@ -309,7 +309,7 @@ Common: `steps`, `variant`, `#id`, `.class`.
 
 ### Variables (deck context)
 
-Any frontmatter key (`{{title}}`, `{{author}}`; also `{{meta.<key>}}`), `{{slide.number}}` / `{{slide.label}}` (the page label; `A1` … in the appendix) / `{{slide.total}}` (main slides only) / `{{slide.id}}`, `{{section.title}}` / `{{section.number}}` / `{{section.tocTitle}}`, and `outline.sections` (for components).
+Any frontmatter key (`{{title}}`, `{{author}}`; also `{{meta.<key>}}`), `{{slide.number}}` / `{{slide.label}}` (the page label; `A1` … in the appendix) / `{{slide.total}}` (main slides only) / `{{slide.id}}`, `{{section.title}}` / `{{section.number}}` / `{{section.tocTitle}}` / `{{section.chapter.title}}` (the level-1 section around it), and `outline.sections` (for components).
 
 ### Components
 

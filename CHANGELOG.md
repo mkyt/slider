@@ -24,6 +24,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Added
 
+- **Chapter and section titles together**: `{{section.chapter.title}}` is the level-1 section around the current one, and `section.ancestors` lists the enclosing sections for `{{#each}}` (a breadcrumb in a component or the master)
 - **Images in the theme's master**: `master.elements` takes `{ type: image, src: logo.svg, anchor: top-right, h: 56 }` for a logo on every slide (`src` relative to theme.yaml). A missing file gives `master-image`
 - **Footer text**: frontmatter `footer: "JSAP 2026 · 3B-04"` shows on every slide in `minimal` (bottom left, where the section title was); without it the section title stays. Master element `content` in themes now takes `{{#if}}` / `{{#each}}` like components
 - **Appendix**: `::slide{appendix}` starts the backup slides: they are numbered `A1`, `A2` … (`appendix=S` → `S1` …) and left out of `{{slide.total}}`, so the total is the length of the talk. New template variables `{{slide.label}}` (the default page number) and `{{slide.appendix}}`; `{{slide.number}}` keeps counting every shown slide

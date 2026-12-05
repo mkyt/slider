@@ -604,6 +604,8 @@ The data read by `{{…}}`, built per slide at P7:
 | `slide.appendix` | `true` on appendix slides |
 | `slide.id` | `::slide{#id}`, else `""` |
 | `section.*` | the current (deepest) section; before the first section `index` is -1 and strings are empty |
+| `section.chapter` | the level-1 section that contains the current one (the current one when it is level 1): `{{section.chapter.title}}` beside `{{section.title}}` |
+| `section.ancestors` | the sections enclosing the current one, outermost first (for `{{#each}}` in components and master elements: a breadcrumb) |
 | `outline.sections[].state` | `done` / `current` / `ancestor` (encloses the current one) / `upcoming` |
 
 - **Sections** start at a non-hidden slide with `layout=section` or a `section` attribute. The title is the `section=` value, else the slide's title as written (before component expansion; none: `section-title`). `id` is the slide id or `section-<n>`; `tocTitle` is `toc=` or the title

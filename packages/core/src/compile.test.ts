@@ -588,3 +588,23 @@ describe("tables", () => {
     expect(d.css).toContain("th:not([align]), td:not([align]) { text-align: left; }");
   });
 });
+
+describe("section ancestors (design §4.1)", () => {
+  it("gives the chapter and the enclosing sections of the current one", async () => {
+    const d = await compile("::slide{section=Ch1}\n\n# a\n\n---\n\n::slide{section=Sec11 level=2}\n\n# b {{section.chapter.title}} / {{section.title}}\n\n---\n\n::slide{section=Sub level=3}\n\n# c {{section.chapter.title}}\n\n---\n\n# d {{section.chapter.title}}\n");
+    expect(d.html).toContain("<h1>b Ch1 / Sec11</h1>");
+    expect(d.html).toContain("<h1>c Ch1</h1>");
+    expect(d.html).toContain("<h1>d Ch1</h1>");
+    const a = await compile("::slide{section=Only}\n\n# a {{section.chapter.title}}\n");
+    expect(a.html).toContain("<h1>a Only</h1>");
+  });
+  it("lists the enclosing sections for components ({{#each section.ancestors}})", async () => {
+    const { mkdtempSync, writeFileSync, mkdirSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(path.join(tmpdir(), "slider-anc-"));
+    mkdirSync(path.join(dir, "components"));
+    writeFileSync(path.join(dir, "components", "crumbs.md"), "{{#each section.ancestors}}{{title}} > {{/each}}{{section.title}}\n");
+    const d = await compileDeck({ file: path.join(dir, "deck.md"), builtinThemes, source: "::slide{section=Ch1}\n\n# a\n\n---\n\n::slide{section=Sec level=2}\n\n# b\n\n---\n\n::slide{section=Sub level=3}\n\n# c\n\n::crumbs\n" });
+    expect(d.html).toContain("<p>Ch1 > Sec > Sub</p>");
+  });
+});
