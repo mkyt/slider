@@ -220,7 +220,7 @@ program
   .option("-a, --author <name>", "author (default: git user.name)")
   .option("--theme <name>", "built-in theme, or a new local theme in themes/<name>/ that extends minimal", "minimal")
   .option("--plugin", "add an example deck-local plugin (plugins/badge.mjs)")
-  .option("--no-ai", "do not add the AI agent files (AGENTS.md, .agents/skills/slider-deck, CLAUDE.md)")
+  .option("--no-ai", "do not add the AI agent files (AGENTS.md, .agents/skills/slider-deck, CLAUDE.md, .mcp.json)")
   .option("-f, --force", "overwrite existing files")
   .action((dir: string, o: { deck: string; title?: string; author?: string; theme: string; plugin?: boolean; ai: boolean; force?: boolean }) => {
     const cwd = process.cwd();
@@ -236,7 +236,7 @@ program
     const rel = (f: string) => path.relative(root, f);
     console.log(`slider init: ${root}`);
     for (const f of res.created) console.log(`  create  ${rel(f)}`);
-    for (const f of res.updated) console.log(`  update  ${rel(f)} (slider section appended)`);
+    for (const f of res.updated) console.log(`  update  ${rel(f)} (slider's part added, the rest kept)`);
     for (const f of res.skipped) console.log(`  exists  ${rel(f)} (kept; --force to overwrite)`);
     const at = path.relative(cwd, root);
     console.log(`\nnext:\n${at ? `  cd ${at}\n` : ""}  make dev      # GUI editor (or: slider dev ${o.deck} --edit)\n  make show     # slideshow (or: slider dev ${o.deck} --open)\n  make pdf      # export to out/\n  make help     # all targets`);

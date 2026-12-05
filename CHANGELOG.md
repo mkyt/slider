@@ -24,6 +24,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Added
 
+- **`slider init` writes `.mcp.json`**, registering `slider mcp` (without a deck) for Claude Code and other clients that read it. An existing `.mcp.json` gets the `slider` server added and keeps its other servers. `--no-ai` leaves it out
 - **MCP: `list_decks`** lists the decks under the server's root with their titles, so one `slider mcp` registration (without a deck) serves a folder of several decks, such as versions of a lecture. The documented registrations no longer name a deck
 - **`::agenda{depth=1}`** lists only the chapters (`depth` 1 to 3; default: every level)
 - **Titled boxes**: the label of a `:::block` or `:::box` is its title, `:::block[Definition 1 (*MDP*)]{style=callout}`, rendered as `div.box-title` (bold; accent-colored on minimal's callout) instead of a plain first paragraph. The box DOM is in the themes.md DOM contract

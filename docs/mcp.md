@@ -24,6 +24,8 @@ Register it with your agent. Run the agent in the deck project, or pass `--root`
 
 The registration names no deck: the server serves every deck under its root, and the agent names one in each tool call (`list_decks` lists them). One registration therefore covers a folder with several decks, such as versions of a lecture (`lecture.md`, `lecture-short.md`, `2025/lecture.md`). In a project with a single deck you may add its path (`slider mcp slides.md`) so that calls can leave `deck` out.
 
+A project made with `slider init` already registers the server in `.mcp.json` (the `.mcp.json` below).
+
 **Claude Code** (in the deck project):
 
 ```sh

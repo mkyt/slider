@@ -16,6 +16,8 @@ import { builtinThemes, templatesDir } from "./paths.js";
  *     AGENTS.md                     points every agent at the skill (appended to an existing one)
  *     CLAUDE.md                     `@AGENTS.md` (Claude Code reads CLAUDE.md, not AGENTS.md)
  *     .claude/skills/slider-deck    symlink to .agents/skills/slider-deck (Claude Code skill discovery)
+ *     .mcp.json                     registers `slider mcp` (no deck: it serves every deck in the folder);
+ *                                   an existing file gets the `slider` server added
  *   themes/<name>/       a theme that extends minimal (when `theme` is not a built-in name)
  *   plugins/badge.mjs     example deck-local plugin (when `plugin`)
  *
@@ -40,7 +42,7 @@ export interface InitOptions {
 
 export interface InitResult {
   created: string[];
-  /** Existing files that got a section appended (AGENTS.md) */
+  /** Existing files that got slider's part added (AGENTS.md, .mcp.json) */
   updated: string[];
   /** Existing files left untouched */
   skipped: string[];
@@ -111,6 +113,7 @@ export function initProject(opts: InitOptions): InitResult {
     } else write("AGENTS.md", agents);
     write("CLAUDE.md", "@AGENTS.md\n");
     linkDir(path.join(dir, ".claude/skills/slider-deck"), path.join(dir, SKILLS_DIR, "slider-deck"), res);
+    addMcpServer(path.join(dir, ".mcp.json"), !!opts.force, res);
   }
   if (opts.plugin) copyTree(path.join(tpl, "plugin"), "plugins");
 
@@ -147,6 +150,40 @@ tokens:
 #       title: { col: 1..12, row: 1, style: title, valign: bottom, fit: shrink, min-scale: 0.6, fit-group: true }
 css: ./extra.css
 `;
+}
+
+/** The project's MCP server entry (Claude Code's `.mcp.json`; the same format as Cursor's and Claude Desktop's) */
+export const MCP_SERVER = { command: "slider", args: ["mcp"] };
+
+/**
+ * Register `slider mcp` in `.mcp.json`. An existing file keeps its other servers; an existing
+ * `slider` entry is kept unless `force`. A file that is not a JSON object is left alone.
+ */
+function addMcpServer(file: string, force: boolean, res: InitResult): void {
+  if (!existsSync(file)) {
+    writeFileSync(file, `${JSON.stringify({ mcpServers: { slider: MCP_SERVER } }, null, 2)}\n`);
+    res.created.push(file);
+    return;
+  }
+  let config: unknown;
+  try {
+    config = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    config = undefined;
+  }
+  const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+  if (!isObject(config) || (config.mcpServers !== undefined && !isObject(config.mcpServers))) {
+    res.skipped.push(file);
+    return;
+  }
+  const servers = (config.mcpServers ?? {}) as Record<string, unknown>;
+  if (servers.slider !== undefined && !force) {
+    res.skipped.push(file);
+    return;
+  }
+  config.mcpServers = { ...servers, slider: MCP_SERVER };
+  writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
+  res.updated.push(file);
 }
 
 /** Agent-neutral skill location (the Agent Skills layout, read by several agents) */

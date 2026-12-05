@@ -64,7 +64,7 @@ cd packages/cli && pnpm add -g "link:$PWD"  # `slider` を PATH に
 ## はじめる
 
 ```sh
-slider init my-talk        # slides.md, Makefile, .gitignore, components/, AGENTS.md + AI 用スキル
+slider init my-talk        # slides.md, Makefile, .gitignore, components/, AGENTS.md + AI 用スキル + .mcp.json
 cd my-talk
 make dev                   # GUI エディタ(エディタ + ライブプレビュー)
 make show                  # スライドショー(保存すると再描画。p で発表者ツール)
@@ -80,7 +80,7 @@ make help                  # ほかのターゲット
 | `--deck <file>` | デッキのファイル名(既定 `slides.md`) |
 | `--theme <name>` | 組み込みテーマ名、または新しいローカルテーマ名(`themes/<name>/` に `extends: minimal` で minimal を引き継ぐテーマを作る) |
 | `--plugin` | デッキローカルのプラグインの例(`plugins/badge.mjs`)を足す |
-| `--no-ai` | AI エージェント用のファイル(`AGENTS.md`・`.agents/skills/slider-deck/`・`CLAUDE.md`)を入れない |
+| `--no-ai` | AI エージェント用のファイル(`AGENTS.md`・`.agents/skills/slider-deck/`・`CLAUDE.md`・`.mcp.json`)を入れない |
 | `-f, --force` | 既存のファイルを上書きする(既定では残してスキップ) |
 
 ## コマンド
@@ -158,6 +158,7 @@ make help                  # ほかのターゲット
 | `AGENTS.md` | Codex・Cursor・GitHub Copilot・Gemini CLI など多くのエージェントが読む指示ファイル。スキルを読むよう指示し、要点を書く。既存の `AGENTS.md` には節を 1 回だけ追記する |
 | `CLAUDE.md` | `@AGENTS.md` だけ(Claude Code は AGENTS.md を直接は読まない)。既存なら触らない |
 | `.claude/skills/slider-deck` | `.agents/skills/slider-deck` へのシンボリックリンク(Claude Code のスキルとして自動で使われる。リンクを作れない環境ではコピー) |
+| `.mcp.json` | [MCP サーバ](#mcp-サーバ)(`slider mcp`、デッキ指定なし: フォルダ内のすべてのデッキを扱う)を Claude Code など、このファイルを読むクライアントに登録する。既存の `.mcp.json` には `slider` のサーバだけを足し、ほかのサーバは残す |
 
 エージェントはスキルを読んで本文を書き、`slider doctor` と `slider export --png` の画像で確かめる。スキルの原本は [packages/cli/templates/skills/slider-deck/](packages/cli/templates/skills/slider-deck/SKILL.md)。このリポジトリでも同じ構成(`AGENTS.md`、`.agents/skills/` → 原本、`CLAUDE.md` → `@AGENTS.md`)。
 
@@ -168,6 +169,8 @@ make help                  # ほかのターゲット
 ```sh
 claude mcp add slider -- slider mcp
 ```
+
+(`slider init` で作ったプロジェクトには `.mcp.json` として入っている。)
 
 サーバはフォルダ内のすべてのデッキを扱う(`list_decks`)ので、講義の別バージョンなど複数のデッキがあっても登録は 1 つでよい。
 

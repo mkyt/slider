@@ -65,7 +65,7 @@ With `--browser chrome`, export uses your installed Chrome instead of slider's C
 ## Getting started
 
 ```sh
-slider init my-talk        # slides.md, Makefile, .gitignore, components/, AGENTS.md + AI writing skill
+slider init my-talk        # slides.md, Makefile, .gitignore, components/, AGENTS.md + AI writing skill + .mcp.json
 cd my-talk
 make dev                   # GUI editor (editor + live preview)
 make show                  # slideshow (re-renders on save; press p for the presenter view)
@@ -81,7 +81,7 @@ make help                  # other targets
 | `--deck <file>` | deck file name (default `slides.md`) |
 | `--theme <name>` | a built-in theme, or a new local theme (`themes/<name>/`, built on minimal with `extends: minimal`) |
 | `--plugin` | add an example deck-local plugin (`plugins/badge.mjs`) |
-| `--no-ai` | skip the files for AI agents (`AGENTS.md`, `.agents/skills/slider-deck/`, `CLAUDE.md`) |
+| `--no-ai` | skip the files for AI agents (`AGENTS.md`, `.agents/skills/slider-deck/`, `CLAUDE.md`, `.mcp.json`) |
 | `-f, --force` | overwrite existing files (by default they are kept) |
 
 ## Commands
@@ -159,6 +159,7 @@ Layouts: `title` / `section` / `content` (default) / `two-col` / `compare` / `me
 | `AGENTS.md` | the instruction file read by Codex, Cursor, GitHub Copilot, Gemini CLI and others. It tells the agent to read the skill and summarizes the rules. An existing `AGENTS.md` gets one section appended, once |
 | `CLAUDE.md` | just `@AGENTS.md` (Claude Code does not read AGENTS.md by itself). Left alone if it exists |
 | `.claude/skills/slider-deck` | symlink to `.agents/skills/slider-deck` (picked up as a Claude Code skill; copied where symlinks are not available) |
+| `.mcp.json` | registers the [MCP server](#mcp-server) (`slider mcp`, no deck: it serves every deck in the folder) for Claude Code and other clients that read the file. An existing `.mcp.json` gets the `slider` server added; its other servers are kept |
 
 The agent reads the skill, writes the deck, and checks it with `slider doctor` and the images from `slider export --png`. The skill's source is [packages/cli/templates/skills/slider-deck/](packages/cli/templates/skills/slider-deck/SKILL.md); this repository uses the same layout.
 
@@ -170,7 +171,7 @@ The agent reads the skill, writes the deck, and checks it with `slider doctor` a
 claude mcp add slider -- slider mcp
 ```
 
-The server serves every deck in the folder (`list_decks`), so one registration covers several decks, such as versions of a lecture.
+(a project made with `slider init` already has it in `.mcp.json`). The server serves every deck in the folder (`list_decks`), so one registration covers several decks, such as versions of a lecture.
 
 Other clients and the tools: [docs/mcp.md](docs/mcp.md).
 
