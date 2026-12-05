@@ -543,3 +543,20 @@ describe("attribute blocks inside a paragraph", () => {
     expect(d.diagnostics[0]!.message).toContain('"{.lead}" was not read');
   });
 });
+
+describe("appendix (design §2.2)", () => {
+  it("labels appendix slides A1, A2 and leaves them out of the total", async () => {
+    const src = "# a\n\n---\n\n# b\n\n---\n\n::slide{appendix section=Appendix}\n\n# c\n\n---\n\n::slide{hidden}\n\n# h\n\n---\n\n# d {{slide.number}} {{slide.label}} {{slide.total}}\n";
+    const d = await compile(src);
+    const pages = [...d.html.matchAll(/master-page-number[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(pages).toEqual(["1", "2", "A1", "A2"]);
+    expect(d.html).toContain("<h1>d 4 A2 2</h1>");
+    expect(d.diagnostics).toEqual([]);
+  });
+  it("takes the prefix from the value; a second appendix warns", async () => {
+    const d = await compile("# a\n\n---\n\n::slide{appendix=S}\n\n# b\n\n---\n\n::slide{appendix}\n\n# c\n");
+    const pages = [...d.html.matchAll(/master-page-number[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(pages).toEqual(["1", "S1", "S2"]);
+    expect(d.diagnostics.map((x) => x.code)).toEqual(["appendix-again"]);
+  });
+});

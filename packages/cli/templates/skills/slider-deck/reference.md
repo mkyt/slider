@@ -110,6 +110,7 @@ Inside the step
 | `bg` | background: a token name (`color-accent`) or an image file. Text on a photo: add `style=on-photo`, or the token `bg-dim="rgb(0 0 0 / 0.5)"` |
 | `footer` / `footer=false` | show / hide the master elements (page number, footer). Hidden on `title` / `section` by default |
 | `hidden` | leave out of exports (hatched in dev) |
+| `appendix` | backup slides from here: numbered A1, A2 …, not in `{{slide.total}}` (`::slide{appendix section="Appendix"}`) |
 | `step-style` | the slide's step style (`none` turns the deck's off) |
 | layout parameters | `ratio` / `side` / `align` / `number` |
 | a token name | override for this slide only (`color-accent="#e11d48"`) |
@@ -307,7 +308,7 @@ Common: `steps`, `variant`, `#id`, `.class`.
 
 ### Variables (deck context)
 
-Any frontmatter key (`{{title}}`, `{{author}}`; also `{{meta.<key>}}`), `{{slide.number}}` / `{{slide.total}}` / `{{slide.id}}`, `{{section.title}}` / `{{section.number}}` / `{{section.tocTitle}}`, and `outline.sections` (for components).
+Any frontmatter key (`{{title}}`, `{{author}}`; also `{{meta.<key>}}`), `{{slide.number}}` / `{{slide.label}}` (the page label; `A1` … in the appendix) / `{{slide.total}}` (main slides only) / `{{slide.id}}`, `{{section.title}}` / `{{section.number}}` / `{{section.tocTitle}}`, and `outline.sections` (for components).
 
 ### Components
 

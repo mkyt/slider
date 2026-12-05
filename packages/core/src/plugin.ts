@@ -37,7 +37,7 @@ export interface TransformContext<Options = unknown, ThemeSection = unknown> {
   /** Deck context (design §4.1): frontmatter, current slide and section, outline */
   deck: {
     meta: Record<string, unknown>;
-    slide: { index: number; number: number; total: number; id: string };
+    slide: { index: number; number: number; label: string; total: number; appendix: boolean; id: string };
     /** Current section (`index` is -1 before the first section) */
     section: OutlineSection;
     /** Sections with their state relative to the current slide */

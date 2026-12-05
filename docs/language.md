@@ -279,6 +279,7 @@ Names outside directives have their own namespaces:
 | `bg` | a token name, an image file, or a CSS background | the slide background (an image covers the slide) |
 | `footer` | flag | show or hide the master elements. Default: hidden on `title` / `section`, shown elsewhere |
 | `hidden` | flag | leave the slide out of the output (dev shows it hatched). Page numbers skip it |
+| `appendix` | flag, or a label prefix | start the appendix: this and the following slides are labelled `A1`, `A2` … (`appendix=S` → `S1` …) in `{{slide.label}}` (the default page number) and are not counted in `{{slide.total}}`. Only the first one counts (`appendix-again`) |
 | `section` | flag or a title | start a section at this slide (§9.2) |
 | `level` | int≥1 | the section's level (§9.2); only on a slide that starts a section (`section-level`) |
 | `toc` | text | the section's short name in tables of contents |
@@ -498,7 +499,7 @@ Cascade, low to high: engine defaults → theme tokens → theme styles → them
 
 ### 7.3 Master elements
 
-The theme's `master.elements` (page number, text) are drawn on every slide whose master is shown (§6.1). Their `content` is a template read with the deck context (`{{slide.number}} / {{slide.total}}`, `{{section.title}}`).
+The theme's `master.elements` (page number, text) are drawn on every slide whose master is shown (§6.1). Their `content` is a template read with the deck context (`{{slide.number}} / {{slide.total}}`, `{{section.title}}`); a `page-number` element without `content` shows `{{slide.label}}`.
 
 ### 7.4 Layout looks, slot templates, theme components
 
@@ -598,7 +599,9 @@ The data read by `{{…}}`, built per slide at P7:
 | Field | Value |
 |---|---|
 | `slide.index` | 0-based position in the output |
-| `slide.number` / `slide.total` | page number and page count, not counting hidden slides |
+| `slide.number` / `slide.total` | page number (counting every shown slide) and the number of main slides (not hidden, not in the appendix) |
+| `slide.label` | the page label: the number, or `A1`, `A2` … in the appendix (§5.2). The default content of a `page-number` master element |
+| `slide.appendix` | `true` on appendix slides |
 | `slide.id` | `::slide{#id}`, else `""` |
 | `section.*` | the current (deepest) section; before the first section `index` is -1 and strings are empty |
 | `outline.sections[].state` | `done` / `current` / `ancestor` (encloses the current one) / `upcoming` |
@@ -742,6 +745,7 @@ Severity: **E** error, **W** warning, **I** info. Origin: **C** compile (`slider
 | `box` | W | C | an invalid or unknown box attribute | 5.5 |
 | `box-overlap` | W | R | a placed box covers slot text | 5.5 |
 | `box-outside` | W | R | a box extends past the slide | 5.5 |
+| `appendix-again` | W | C | `appendix` on a slide after the appendix started | 5.2 |
 | `box-frame-missing` | W | R | `frame=#id` names no element of the slide | 5.5 |
 | `box-overflow` | W | R | box content taller than its `h` | 5.5 |
 | `box-reserve` | W | R | a reserving box overlaps no slot | 5.5 |

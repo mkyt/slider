@@ -164,6 +164,7 @@ function directives(data: CompletionData, layout: string): DirectiveInfo[] {
     bg: attr("Background: an image path or a color."),
     footer: attr("`false` hides the theme's master elements (footer) on this slide.", ["false", "true"]),
     hidden: attr("Leave this slide out of the output.", ["true"]),
+    appendix: attr("Start the appendix here: this and the following slides are labelled A1, A2 … (or `appendix=S` → S1) and left out of `{{slide.total}}`.", ["true"]),
     toc: attr("Short name of the section in the table of contents."),
     section: attr("Start a section at this slide (`section` alone: titled by the slide's title; `section=\"Title\"`)."),
     level: attr("Section level: `2` puts the section inside the previous chapter.", ["2", "3"]),

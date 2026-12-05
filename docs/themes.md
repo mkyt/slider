@@ -212,7 +212,7 @@ The left and right columns of `two-col` / `compare` are always computed from `ra
 | `x` / `y` | offset from the anchor (logical px; negative values move inward from the right / bottom) |
 | `w` / `h` | fixed size (logical px). `h` also sets the line height, so the text is centered vertically and `text-align` works; overflowing text ends with an ellipsis. An element with a size is drawn **even when its text is empty** (a band: a footer segment that stays on slides without a section); without a size, an empty element is left out |
 | `style` | paragraph style |
-| `content` | a template: the contents of a `text` element (`{{section.title}}`, `{{title}}` etc.); for `page-number` the format (default `{{slide.number}}`, e.g. `"{{slide.number}} / {{slide.total}}"`) |
+| `content` | a template: the contents of a `text` element (`{{section.title}}`, `{{title}}` etc.); for `page-number` the format (default `{{slide.label}}`: the number, `A1` … in the appendix; e.g. `"{{slide.label}} / {{slide.total}}"`) |
 | `class` | extra class names (space-separated) to style one element: `.master-el.foot-course { … }` |
 
 They are hidden on `title` / `section` layouts by default (a slide can set `footer=true|false`).
@@ -225,7 +225,7 @@ master:
     - { type: text, anchor: bottom-left, x: 0, w: 655, h: 63, class: "foot foot-1", content: "{{title}}" }
     - { type: text, anchor: bottom-left, x: 600, w: 695, h: 63, class: "foot foot-2", content: "{{course}}" }
     - { type: text, anchor: bottom-left, x: 1240, w: 680, h: 63, class: "foot foot-3", content: "{{section.title}}" }
-    - { type: page-number, anchor: bottom-right, w: 150, h: 63, class: foot, content: "{{slide.number}} / {{slide.total}}" }
+    - { type: page-number, anchor: bottom-right, w: 150, h: 63, class: foot, content: "{{slide.label}} / {{slide.total}}" }
 ```
 
 ```css

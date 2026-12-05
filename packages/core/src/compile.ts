@@ -73,7 +73,7 @@ export interface CompileOptions {
   sourceLines?: boolean;
 }
 
-const SLIDE_ATTRS = new Set(["layout", "id", "class", "style", "bg", "footer", "hidden", "toc", "section", "level", "step-style"]);
+const SLIDE_ATTRS = new Set(["layout", "id", "class", "style", "appendix", "bg", "footer", "hidden", "toc", "section", "level", "step-style"]);
 
 export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
   const file = path.resolve(opts.file);
@@ -258,11 +258,29 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
 
   // ---- outline (deck context, design §4.1) ---------------------------------
   // Page numbers count only non-hidden slides, so preview (includeHidden) and export agree.
-  const total = visible.filter((d) => !isTrue(d.attrs.hidden)).length;
+  // From the first `::slide{appendix}` on, slides are the appendix (design §2.2): labelled A1, A2 …
+  // (or the attribute's value as the prefix) and left out of the total
+  const appendixAt = visible.findIndex((d) => d.attrs.appendix !== undefined && !isFalse(d.attrs.appendix));
+  const appendixValue = appendixAt < 0 ? "" : visible[appendixAt]!.attrs.appendix!;
+  const appendixPrefix = appendixValue && appendixValue !== "true" ? appendixValue : "A";
+  for (const [i, d] of visible.entries()) {
+    if (d.attrs.appendix !== undefined && i !== appendixAt) {
+      diagnostics.push({ severity: "warning", code: "appendix-again", message: "the appendix already started on an earlier slide; `appendix` here has no effect", slide: i, source: d.source });
+    }
+  }
+  const isAppendix = (i: number) => appendixAt >= 0 && i >= appendixAt;
+  const total = visible.filter((d, i) => !isTrue(d.attrs.hidden) && !isAppendix(i)).length;
   const numbers: number[] = [];
+  const labels: string[] = [];
   {
     let shown = 0;
-    for (const d of visible) numbers.push(isTrue(d.attrs.hidden) ? shown : ++shown);
+    let extra = 0;
+    for (const [i, d] of visible.entries()) {
+      const hidden = isTrue(d.attrs.hidden);
+      numbers.push(hidden ? shown : ++shown);
+      if (isAppendix(i)) labels.push(`${appendixPrefix}${hidden ? extra : ++extra}`);
+      else labels.push(String(numbers[i]));
+    }
   }
   const outline: OutlineSection[] = [];
   const sectionOfDraft = new Map<Draft, OutlineSection>();
@@ -356,7 +374,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     const ctx: TemplateContext = {
       ...meta,
       meta,
-      slide: { index, number: numbers[index]!, total, id: d.attrs.id ?? "" },
+      slide: { index, number: numbers[index]!, label: labels[index]!, total, appendix: isAppendix(index), id: d.attrs.id ?? "" },
       section,
       outline: { sections },
     };
@@ -1328,7 +1346,7 @@ function masterHast(elements: MasterElement[], ctx: TemplateContext, onMissing: 
   const slideFrame: ElementContent[] = [];
   const contentFrame: ElementContent[] = [];
   for (const el of elements) {
-    const template = el.content ?? (el.type === "page-number" ? "{{slide.number}}" : "");
+    const template = el.content ?? (el.type === "page-number" ? "{{slide.label}}" : "");
     const text = interpolate(template, ctx, onMissing);
     // an element with a size is a band: it stays even when its text is empty
     const sized = el.w !== undefined || el.h !== undefined;
