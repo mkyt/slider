@@ -500,3 +500,19 @@ describe("media layout and bleeding slots (design §3.3)", () => {
     expect(slot(d.html, "caption")).toContain("grid-column:7 / 13");
   });
 });
+
+describe("crop (language §5.9)", () => {
+  it("cuts the image with object-view-box, as a figure or in a box; 1 to 4 values as in CSS", async () => {
+    const d = await compile("# T\n\n![A](a.png){crop=0,50,50,0}\n\n![](b.png){crop=10% w=400}\n\n![](c.png){crop=5,10}\n");
+    expect(d.html).toContain('<figure data-figure=""><img src="/@deck/a.png" alt="A" style="object-view-box:inset(0% 50% 50% 0%)">');
+    expect(d.html).toMatch(/<div class="box" data-media=""[^>]*><div class="box-inner"><p data-figure=""><img src="\/@deck\/b.png" alt="" style="object-view-box:inset\(10% 10% 10% 10%\)">/);
+    expect(d.html).toContain("inset(5% 10% 5% 10%)");
+    expect(d.diagnostics.filter((x) => x.code === "block-attrs")).toEqual([]);
+  });
+  it("warns on an invalid crop and on crop outside a single image", async () => {
+    const d = await compile("# T\n\n![](a.png){crop=60,0,50}\n\nText {crop=10}\n\n![](a.png){crop=1,2,3,4,5}\n");
+    expect(d.diagnostics.filter((x) => x.code === "block-attrs")).toHaveLength(3);
+    expect(d.html).not.toContain("object-view-box");
+    expect(d.html).not.toContain('crop="');
+  });
+});

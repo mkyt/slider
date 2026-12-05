@@ -131,6 +131,7 @@ make help                  # ほかのターゲット
 | 図 | `:::diagram{type=process\|cards\|matrix\|cycle\|hierarchy}` + 箇条書き、` ```mermaid ` |
 | 数式 | `$...$` / `$$...$$` |
 | キャプションつきの図 | 1 行に `![キャプション](fig.png)`(alt がキャプションになる) |
+| 画像の一部 | `![](fig.png){crop=0,50,50,0}`(上・右・下・左から切る %) |
 | 下付き・上付き | `H~2~O`、`10^-3^`(取り消し線は `~~…~~`) |
 | 変数 | `{{title}}`、`{{slide.number}}`、`{{section.title}}` |
 | 任意のスライドで章を開始 | `::slide{section="第2章"}`(以降のスライドが `{{section.title}}` を引き継ぐ) |

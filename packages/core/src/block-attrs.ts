@@ -122,6 +122,15 @@ export function remarkBlockAttrs() {
       }
       node.data ??= {};
       (node.data as { blockAttrs?: BlockAttrs }).blockAttrs = attrs;
+      // crop= belongs to the image itself, whether the paragraph stays a figure or becomes a box
+      if (node.type === "paragraph" && "crop" in attrs.attrs) {
+        const inl = node.children.filter((c) => !(c.type === "text" && !c.value.trim()));
+        const img = inl.length === 1 && (inl[0]!.type === "image" || inl[0]!.type === "imageReference") ? inl[0]! : undefined;
+        if (img) {
+          img.data = { ...img.data, sliderCrop: attrs.attrs.crop } as never;
+          delete attrs.attrs.crop;
+        }
+      }
     });
     visit(tree, "listItem", (item: ListItem) => {
       const first = item.children[0];

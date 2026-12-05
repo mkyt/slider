@@ -432,6 +432,8 @@ Where a figure sits across, the first that applies:
 
 Text is not affected (use a paragraph style for centered text).
 
+**Crop**: `![](fig.png){crop=0,50,50,0}` cuts percentages of the image from the top, right, bottom and left, in CSS order (1 to 4 values as in `inset` / `margin`; `%` optional; `crop=10` cuts 10% everywhere). The rest is shown as if it were the whole image: the figure takes its shape, `w` sizes it, and it shrinks, aligns and takes a caption like any figure. It goes with other image attributes (`{crop=… w=600}`). Values that leave nothing (top + bottom or left + right ≥ 100), more than 4 values, or `crop` on anything but a paragraph of one image give `block-attrs` and are ignored. Chromium only (slider renders with it; other browsers show the whole image).
+
 **Caption**: when the image has alt text, the figure is a `<figure>` and the alt text is its caption (`<figcaption>`, below the image), as in Pandoc. Markup in the alt text is kept (`![Li~2~MnO~3~, *in situ*](f.png)`); the `alt` attribute gets the plain text. The caption takes the theme's paragraph style `caption` when the theme has one. Write no alt text (`![](f.png)`) for a figure without a caption.
 
 - The caption belongs to the figure: it shrinks with it and is aligned with it, and a figure with a caption is one cell in a flow container

@@ -119,7 +119,7 @@ Principle: **text flows, figures are placed**. Flow (slots, flow containers, `::
 - `wrap` is left or right only: wrapping on both sides of a centered figure is impossible (Chromium does not implement CSS Exclusions); use three `cols`
 - `target` for `wrap` is decided at compile time, before anything is measured, so it cannot follow the box's position
 - Unknown attributes pass through as `data-*` and invalid values fall back: rendering never stops on a box
-- Planned image adjustment: `crop=l,t,r,b` (cut each side by %); not implemented
+- **Crop** (`crop=t,r,b,l`, %): journal clubs show one panel of a paper's figure on almost every slide, and making a cut image per panel was the only way. Implemented with CSS `object-view-box: inset(…)`, which changes the image's intrinsic size to the cut area, so figure sizing, `w`, captions and `fit` need nothing new. The attribute moves from the paragraph to the image when the attributes are read, so it works whether the image stays a figure or becomes a box, and alone it does not make a box. CSS order (top first, 1 to 4 values) rather than the planned `l,t,r,b`: it is the order writers know from `margin` and `inset`. Rejected: a wrapper with `overflow: hidden` and an aspect ratio (needs the image's size at compile time), pixel values (depend on the file's resolution). Chromium only, which is the renderer; other browsers show the whole image. Stepping through panels needs nothing new: a `:::swap` of the same image with different crops
 
 ### 2.5 Styles (language §2.4, §5.8, §7.1)
 

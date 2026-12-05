@@ -1092,6 +1092,11 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
       if (issue) p.diagnostics.push({ severity: "warning", code: "block-attrs", message: issue, slide: p.slide, source: pos(p.file, node) });
       const attrs = (node.data as { blockAttrs?: BlockAttrs } | undefined)?.blockAttrs;
       if (attrs) checkTemplateAttrs({ ...attrs.attrs, id: attrs.id, class: attrs.classes.join(" ") }, "attributes", node, p);
+      // crop= left on the paragraph: not a single image (a lone image's crop moved to the image)
+      if (attrs && "crop" in attrs.attrs) {
+        p.diagnostics.push({ severity: "warning", code: "block-attrs", message: `"crop" ignored: it works only on a single image (\`![](fig.png){crop=0,50,50,0}\`)`, slide: p.slide, source: pos(p.file, node) });
+        delete attrs.attrs.crop;
+      }
       // box attributes on a paragraph that is not a lone image (the image shorthand did not apply)
       const boxOnly = node.type === "paragraph" && !issue ? Object.keys(attrs?.attrs ?? {}).filter((k) => BOX_ONLY_ATTRS.has(k)) : [];
       if (boxOnly.length) {
@@ -1132,6 +1137,12 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
     }
     if ((node.type === "image" || node.type === "link" || node.type === "definition") && node.url.includes("{{")) {
       p.diagnostics.push({ severity: "warning", code: "template-attr", message: `"${node.url}": {{…}} is not replaced in URLs (only in text)`, slide: p.slide, source: pos(p.file, node) });
+    }
+    if ((node.type === "image" || node.type === "imageReference") && (node.data as { sliderCrop?: string } | undefined)?.sliderCrop !== undefined) {
+      const raw = (node.data as { sliderCrop: string }).sliderCrop;
+      const inset = cropInset(raw);
+      if (inset) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, style: `object-view-box:inset(${inset})` } };
+      else p.diagnostics.push({ severity: "warning", code: "block-attrs", message: `crop="${raw}": write 1 to 4 percentages, top,right,bottom,left as in CSS (crop=0,50,50,0 keeps the top-left quarter); ignored`, slide: p.slide, source: pos(p.file, node) });
     }
     if (node.type === "image") {
       node.url = resolveDeckUrl(
@@ -1385,6 +1396,19 @@ function extractBoxes(root: Root, grid: DeckGrid, warn: (m: string, n: RootConte
   };
   walk(root, undefined, undefined, true);
   return out;
+}
+
+/**
+ * `crop=t,r,b,l` (language §5.9): percentages cut from each side, 1 to 4 values as in CSS `inset`.
+ * Returns the `inset()` arguments, or undefined when invalid (out of range, nothing left).
+ */
+export function cropInset(raw: string): string | undefined {
+  const parts = raw.split(/[\s,]+/).filter(Boolean).map((s) => s.replace(/%$/, ""));
+  if (parts.length < 1 || parts.length > 4 || parts.some((s) => !/^\d+(\.\d+)?$/.test(s))) return undefined;
+  const n = parts.map(Number);
+  const [t, r = t, b = t, l = r] = n as [number, number?, number?, number?];
+  if (t! + b! >= 100 || r! + l! >= 100) return undefined;
+  return [t, r, b, l].map((v) => `${v}%`).join(" ");
 }
 
 /** A paragraph whose only content is one image (whitespace and line breaks aside). */

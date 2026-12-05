@@ -154,6 +154,7 @@ Two blocks, so wrapped in :::block
 ```
 
 - `:::block` stays in the flow: groups blocks, frames them (`style=callout`; `minimal`: `callout`, `card`, `stamp`, `caption`), forms a cell. Takes `w` / `h` / `style` / `fit` / `align` only (placement attributes warn `block`)
+- One panel of a figure: `![](fig2.png){crop=0,50,50,0}` (percent cut from top, right, bottom, left, as in CSS; the top-left quarter here). No need to make cut image files; step through panels with a `:::swap` of the same image with different crops
 - Centering figures: `![](f.svg){align=center}` (one figure), `align=center` on a block or a `cols` / `grid` (the figures inside), `::slide{figure-align=center}` or frontmatter `tokens: { figure-align: center }` (all figures)
 - **Cells** of `cols` / `grid` / `swap`: the items of a single list, otherwise each block. **A cell of several blocks is a `:::block`**. Images side by side: as a list (`- ![](a.svg)`); images on consecutive lines are one cell (`flow-images`)
 - `cols`: `ratio=2:1` / `1:2:1` (default equal; cells ≠ parts gives `cols-count`, usually a missing `:::block`)

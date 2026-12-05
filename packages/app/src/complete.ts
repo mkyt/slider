@@ -263,7 +263,8 @@ function directives(data: CompletionData, layout: string): DirectiveInfo[] {
 /** The image shorthand `![](…){…}`: an image whose attribute block holds box attributes. */
 function imageShorthand(data: CompletionData, layout: string): DirectiveInfo {
   const box = directives(data, layout).find((d) => d.name === "box")!;
-  return { ...box, name: "image", kinds: ["text"], detail: "image shorthand", doc: "Box attributes after an image (alone in its paragraph) make it a placed box: `![](fig.png){x=1120 y=360 w=640}`." };
+  const crop = attr("Cut the image: percentages from top, right, bottom, left as in CSS (`crop=0,50,50,0` keeps the top-left quarter; 1 to 4 values). The figure takes the cropped part's shape.", [], "t,r,b,l %");
+  return { ...box, attributes: { ...box.attributes, crop }, name: "image", kinds: ["text"], detail: "image shorthand", doc: "Box attributes after an image (alone in its paragraph) make it a placed box: `![](fig.png){x=1120 y=360 w=640}`." };
 }
 
 /** Layout of the slide around `pos`: the nearest `::slide{layout=…}` above, up to the slide break. */
