@@ -100,6 +100,14 @@ describe(":::box in a deck", () => {
     );
     expect(codes).not.toContain("unknown-directive");
   });
+  it("an image with only style= is an in-flow box with that box style; align= alone stays a figure", async () => {
+    const { d, codes } = await deck("# T\n\n![](a.png){style=card}\n\n![](a.png){align=center}\n");
+    const html = d.slides[0]!.slots[1]!.html;
+    expect(html).toContain('<div class="box bs-card" data-media=""><div class="box-inner"><p data-figure="">');
+    expect(html).toContain('<p align="center" data-figure="">');
+    expect(html).not.toContain('style="card"');
+    expect(codes).toEqual([]);
+  });
   it("a block is a styled container in the flow", async () => {
     const { d, codes } = await deck("# T\n\n:::block{style=callout}\nNote\n:::\n");
     expect(d.slides[0]!.slots[1]!.html).toBe('<div class="box bs-callout block"><div class="box-inner"><p>Note</p></div></div>');

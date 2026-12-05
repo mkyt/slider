@@ -117,7 +117,7 @@ token      = "." ident | "#" ident | key "=" value ;     (* a value is required,
 |---|---|---|---|
 | A1 paragraph / heading | the element | `Key point {.lead}` · `# Title {#intro}` | the **end** of the paragraph, one block, after a space (none needed right after an image or link). It may stand alone on the next line |
 | A2 list item | the `<li>` | `- Item {data-state=done}` | the end of the item's **first paragraph** |
-| A3 image shorthand | a placed box around the image (§5.5) | `![](f.png){x=1120 w=640 reserve=right}` | the paragraph is **one image** and the block holds a box attribute. `{.c}` / `{#i}` / `style=` alone stay A1 |
+| A3 image shorthand | a placed box around the image (§5.5) | `![](f.png){x=1120 w=640 reserve=right}` | the paragraph is **one image** and the block holds a box attribute (`style=` alone too: an in-flow box with that box style). `{.c}` / `{#i}` / `align=` / `crop=` alone stay A1 (a figure, §5.9) |
 | A4 code block | the `<pre>` and the highlight | ```` ```ts {2-3\|5 at=3 lines=true} ```` | the info string after the language (§5.7) |
 
 What A1 / A2 tokens mean is in §5.8. A trailing `{…}` that looks like attributes (`.x`, `#x` or `key=` inside) but was not read gives `block-attrs`, with the reason: no space before `{`; a second block in the paragraph; a `:name` inside (remark-directive has already read it as a text directive); box attributes on a paragraph that is not a lone image.

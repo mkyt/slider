@@ -83,7 +83,9 @@ export function imageBox(n: RootContent): (ContainerDirective & RootContent) | u
   if (n.type !== "paragraph") return undefined;
   const data = n.data as { blockAttrs?: { id?: string; classes: string[]; attrs: Record<string, string> }; sliderStep?: number } | undefined;
   const ba = data?.blockAttrs;
-  if (!ba || !Object.keys(ba.attrs).some((k) => KNOWN.has(k) && !PARAGRAPH_ATTRS.has(k))) return undefined;
+  // `style=` alone makes a box too (an image with a box style: `{style=avatar}`); id, class and
+  // align alone keep the plain figure
+  if (!ba || !Object.keys(ba.attrs).some((k) => KNOWN.has(k) && (k === "style" || !PARAGRAPH_ATTRS.has(k)))) return undefined;
   const inl = n.children.filter((c) => !(c.type === "text" && !c.value.trim()));
   if (inl.length !== 1 || (inl[0]!.type !== "image" && inl[0]!.type !== "imageReference")) return undefined;
   const attributes: Record<string, string> = { ...ba.attrs };
