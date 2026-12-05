@@ -349,7 +349,7 @@ The frontmatter's `insert:` adds slides `before:` / `after:` every slide matchin
 | `<style>` + `img[alt~=x] { position: absolute; … }` | `![](x.png){frame=slide anchor=top-right x=-30 y=105 w=645 reserve=right}`; a small figure the text flows around: `![](x.png){wrap=right w=300}` |
 | an image centered on a slide of its own | `:::box{frame=slot:body anchor=center w=1500}` + the image + `:::/box` |
 | `{.class}` (markdown-it-attrs) | ` {.class}` with a space before `{`; the class must be a paragraph style of the theme |
-| `<table>` with inline styles | a GFM table; size it with a box style (`:::block{style=compact}`) |
+| `<table>` with inline styles | a GFM table (minimal: as wide as its slot or cell, header row shaded; align columns with `\|--:\|`). Narrower: put it in `:::block{w=900}` |
 | fragmented lists (`*` bullets, `1)`) | `:::steps` + the list + `:::/steps` |
 | code highlight ` ```ts {2,4-5} ` / Slidev ` ```ts {2-3\|5\|all} ` | the same (`at=` for Slidev's `{at:3}`, `lines=true start=5` for `{lines:true,startLine:5}`) |
 | `<br>` for spacing | a blank line (a new paragraph) |

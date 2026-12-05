@@ -51,3 +51,10 @@
 /* box styles avatar / logo (theme.yaml): the image inside */
 .bs-avatar img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
 .bs-logo img { display: block; height: 2.2em; width: auto; max-width: 100%; object-fit: contain; }
+
+/* tables: the width of where they are (a narrower one: put it in a :::block{w=…}), text a little
+   smaller than body text, a header row */
+.slot-inner table { width: 100%; font-size: 0.9em; }
+.slot-inner th, .slot-inner td { padding: 0.3em 0.7em; }
+.slot-inner th { font-weight: 700; border-bottom: 0.08em solid currentColor; }
+.slot-inner thead { background: color-mix(in srgb, var(--color-accent) 6%, transparent); }
