@@ -33,6 +33,8 @@ paragraph-styles:
   lead: { font-size: 1.2em, color: var(--color-accent), font-weight: 500 }
   caption: { font-size: 0.6em, color: var(--color-muted) }
   statement: { font-size: 1.8em, font-weight: 700, text-align: center, line-height: 1.35 }
+  # a big number (3.2×, 98%): pair it with a caption line in a :::block
+  kpi: { font-size: 2.6em, font-weight: 700, color: var(--color-accent), line-height: 1.1, margin-bottom: 0.1em, font-variant-numeric: tabular-nums }
 char-styles:
   accent: { color: var(--color-accent), font-weight: 700 }
   muted: { color: var(--color-muted) }
@@ -42,6 +44,12 @@ box-styles:
   card: { background: var(--color-bg), border: "2px solid color-mix(in srgb, var(--color-fg) 15%, transparent)", padding: 0.6em 0.9em, border-radius: 0.4em, box-shadow: "0 0.2em 0.8em rgb(0 0 0 / 0.08)" }
   stamp: { color: var(--color-accent), border: 0.08em solid currentColor, padding: 0.1em 0.5em, font-weight: 700, letter-spacing: 0.08em, border-radius: 0.15em }
   caption: { font-size: 0.6em, color: var(--color-muted) }
+  # the card to point at (the recommended plan): accent border and a stronger shadow
+  card-accent: { background: var(--color-bg), border: "3px solid var(--color-accent)", padding: 0.6em 0.9em, border-radius: 0.4em, box-shadow: "0 0.3em 1.2em color-mix(in srgb, var(--color-accent) 25%, transparent)" }
+  # ![](face.jpg){style=avatar w=240}: a round, square-cropped photo (extra.css)
+  avatar: { border-radius: 50%, overflow: hidden }
+  # ![](logo.svg){style=logo}: every logo the same height, whatever its shape (extra.css)
+  logo: { display: flex, align-items: center, justify-content: center }
 # ::slide{style=inverse}: whole-slide looks. Token names set tokens for the slide, other keys are CSS
 slide-styles:
   inverse: { color-bg: "#111827", color-fg: "#f9fafb", color-accent: "#93c5fd", color-muted: "#9ca3af" }

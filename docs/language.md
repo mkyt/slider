@@ -488,7 +488,7 @@ A theme is a `theme.yaml` (+ CSS); its format is in [themes.md](themes.md). This
 | step styles | `step-styles` | `.ss-<n>` | `style=n` on `steps` / `step`, `step-style` | warning |
 | slide styles | `slide-styles` | `.sls-<n>` on the slide | `::slide{style=n}` | warning; class added |
 
-A step style sets the look of the step states `past` and `current` (§10.1). A slide style is a set of token values (and CSS) for one slide: `::slide{style=inverse}` is the same as writing its colors as slide tokens one by one. The built-in theme `minimal` defines `title` `subtitle` `body` `lead` `caption` … (paragraph), `accent` `muted` `mark` (character), `dim` `highlight` `focus` (step), `inverse` `accent` `on-photo` (slide); `slider styleguide <theme>` shows every name of a theme.
+A step style sets the look of the step states `past` and `current` (§10.1). A slide style is a set of token values (and CSS) for one slide: `::slide{style=inverse}` is the same as writing its colors as slide tokens one by one. The built-in theme `minimal` defines `title` `subtitle` `body` `lead` `caption` `statement` `kpi` (paragraph), `accent` `muted` `mark` (character), `callout` `card` `card-accent` `stamp` `caption` `avatar` `logo` (box), `dim` `highlight` `focus` (step), `inverse` `accent` `on-photo` (slide); `slider styleguide <theme>` shows every name of a theme.
 
 ### 7.2 Tokens
 

@@ -155,7 +155,7 @@ Two blocks, so wrapped in :::block
 :::/swap
 ```
 
-- `:::block` stays in the flow: groups blocks, frames them (`style=callout`; `minimal`: `callout`, `card`, `stamp`, `caption`), forms a cell. Takes `w` / `h` / `style` / `fit` / `align` only (placement attributes warn `block`)
+- `:::block` stays in the flow: groups blocks, frames them (`style=callout`; `minimal`: `callout`, `card`, `card-accent`, `stamp`, `caption`), forms a cell. Takes `w` / `h` / `style` / `fit` / `align` only (placement attributes warn `block`)
 - One panel of a figure: `![](fig2.png){crop=0,50,50,0}` (percent cut from top, right, bottom, left, as in CSS; the top-left quarter here). No need to make cut image files; step through panels with a `:::swap` of the same image with different crops
 - Centering figures: `![](f.svg){align=center}` (one figure), `align=center` on a block or a `cols` / `grid` (the figures inside), `::slide{figure-align=center}` or frontmatter `tokens: { figure-align: center }` (all figures)
 - **Cells** of `cols` / `grid` / `swap`: the items of a single list, otherwise each block. **A cell of several blocks is a `:::block`**. Images side by side: as a list (`- ![](a.svg)`); images on consecutive lines are one cell (`flow-images`)
@@ -265,9 +265,9 @@ Option B
 
 | Kind | Written as | minimal defines |
 |---|---|---|
-| paragraph styles | ` {.lead}` at the end of a paragraph | `title`, `subtitle`, `body`, `lead` (larger, accent), `caption` (small, gray), `statement` |
+| paragraph styles | ` {.lead}` at the end of a paragraph | `title`, `subtitle`, `body`, `lead` (larger, accent), `caption` (small, gray), `statement`, `kpi` (a big accent number; a blank line, then a `{.caption}` label, in a `:::block` per number) |
 | character styles | `:accent[text]` | `accent` (accent color, bold), `muted` (gray), `mark` (highlighter) |
-| box styles | `style=callout` on `:::block` / `:::box` | `callout`, `card`, `stamp`, `caption` |
+| box styles | `style=callout` on `:::block` / `:::box` | `callout`, `card`, `card-accent` (the card to point at), `stamp`, `caption`; for images `![](face.jpg){style=avatar w=240}` (round, square-cropped) and `![](logo.svg){style=logo}` (same height for every logo, e.g. in a `:::grid{cols=4}`) |
 | step styles | `:::steps{style=dim}`, `step-style: dim` | `dim`, `highlight`, `focus` |
 | slide styles | `::slide{style=inverse}` | `inverse` (dark), `accent` (accent background), `on-photo` (dimmed photo, white text) |
 | tokens | `tokens:` / `::slide{color-accent=…}` | `color-fg`, `color-bg`, `color-accent`, `color-muted`, `font-sans`, `font-mono`, `size-base`, `space-s/m/l` |
