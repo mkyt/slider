@@ -97,7 +97,7 @@ make help                  # ほかのターゲット
 | `slider doctor deck.md [--no-render] [--fit-below 0.9]` | 点検: コンパイル・描画の警告、字形欠け、リモート画像、未使用ファイル。`--fit-below` で fit が縮小したスロットの一覧 |
 | `slider steps deck.md [--range 3-5] [--json]` | スライドごとに各 step で何が起きるかを行番号つきで一覧(ブラウザ不要) |
 | `slider styleguide [theme] [-o styleguide.md]` | テーマの全レイアウト・スタイルを並べたデッキを書き出す |
-| `slider mcp [deck] [--root dir]` | AI エージェント向けの MCP サーバ(stdio): スライドの読み書き・点検・描画([docs/mcp.md](docs/mcp.md)、英語) |
+| `slider mcp [deck] [--root dir]` | AI エージェント向けの MCP サーバ(stdio): スライドの点検・描画([docs/mcp.md](docs/mcp.md)、英語) |
 
 ### 発表中のキー
 
@@ -157,7 +157,7 @@ make help                  # ほかのターゲット
 
 ### MCP サーバ
 
-`slider mcp` は、スライド単位で働くツールをエージェントに渡す: デッキの目次、1 枚の読み出しと置き換え、挿入と削除、スライドを画像に描画して見せる、step の一覧、`slider doctor` の点検。スキルの本文も配るので、スキルのファイルやシェルがないクライアント(Claude Desktop)でも使える。Claude Code なら:
+`slider mcp` は、スライド単位で働くツールをエージェントに渡す: デッキの目次、スライドを画像に描画して見せる、step の一覧、`slider doctor` の点検。サーバはファイルを変更しない。デッキの編集はエージェント自身の機能で行う。スキルのファイルがないエージェント向けに、本文も配る。Claude Code なら:
 
 ```sh
 claude mcp add slider -- slider mcp slides.md

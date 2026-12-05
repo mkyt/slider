@@ -44,7 +44,6 @@ packages/
     src/doctor.ts      checks
     src/steps.ts       slider steps (the step map as text / JSON)
     src/mcp.ts         slider mcp (MCP server on stdio: tools over compile / doctor / render)
-    src/slide-edit.ts  replacing / inserting / deleting one slide in a file by its span
     src/styleguide.ts  theme style guide deck
     src/init.ts        project scaffolding (copies templates/)
     src/paths.ts       where run-time assets are (renderer, editor, themes, templates, version). Look them up nowhere else

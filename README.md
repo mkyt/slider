@@ -98,7 +98,7 @@ make help                  # other targets
 | `slider doctor deck.md [--no-render] [--fit-below 0.9]` | check: compile and render warnings, missing glyphs, remote images, unused files; `--fit-below` lists slots that fit shrank |
 | `slider steps deck.md [--range 3-5] [--json]` | what happens at each step of each slide, with source lines (no browser) |
 | `slider styleguide [theme] [-o styleguide.md]` | write a deck showing every layout and style of a theme |
-| `slider mcp [deck] [--root dir]` | MCP server for AI agents (stdio): read, edit, check and render slides ([docs/mcp.md](docs/mcp.md)) |
+| `slider mcp [deck] [--root dir]` | MCP server for AI agents (stdio): check and render slides ([docs/mcp.md](docs/mcp.md)) |
 
 ### Keys while presenting
 
@@ -158,7 +158,7 @@ The agent reads the skill, writes the deck, and checks it with `slider doctor` a
 
 ### MCP server
 
-`slider mcp` gives agents tools that work slide by slide: an outline of the deck, reading and replacing one slide, inserting and deleting slides, rendering a slide to an image the agent can look at, listing steps, and the checks of `slider doctor`. It also serves the skill's text, so it works in clients without the skill files or a shell (Claude Desktop). For Claude Code:
+`slider mcp` gives agents tools that work slide by slide: an outline of the deck, rendering a slide to an image the agent can look at, listing steps, and the checks of `slider doctor`. The server changes no files: agents edit the deck with their own tools. It also serves the skill's text, for agents without the skill files. For Claude Code:
 
 ```sh
 claude mcp add slider -- slider mcp slides.md

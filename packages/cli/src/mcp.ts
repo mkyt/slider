@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import type { Browser } from "playwright";
@@ -8,13 +8,13 @@ import { doctorDeck } from "./doctor.js";
 import { openDeckPage } from "./export.js";
 import { htmlText } from "./notes-text.js";
 import { packageInfo, templatesDir } from "./paths.js";
-import { baseCompileOptions, contentVersion, EDITABLE } from "./server.js";
-import { deleteSlide, insertSlide, replaceSlide, SlideEditError, slideText, type EditResult } from "./slide-edit.js";
+import { baseCompileOptions } from "./server.js";
 import { STEP_CODES } from "./steps.js";
 
 /**
  * `slider mcp` (design §8.6): a Model Context Protocol server on stdio, so AI agents can read,
- * edit, check and look at a deck slide by slide without knowing the CLI. The tools wrap the same
+ * check and look at a deck slide by slide without knowing the CLI. It writes nothing: editing the
+ * files is the job of the agent's own harness. The tools wrap the same
  * code as the commands (compile, doctor, steps, the export page); the guides are the AI writing
  * skill. JSON-RPC over newline-delimited stdio, written here instead of with the MCP SDK: the
  * server needs initialize, tools and resources only, and the SDK would add a dozen dependencies
@@ -38,8 +38,9 @@ export const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "202
 
 const INSTRUCTIONS = `slider decks are Markdown files with directives (layouts, slots, styles named by the theme).
 Before writing, read the guide (get_guide, or the resources slider://guide/workflow and slider://guide/reference) once.
-Typical loop: deck_outline → read_slide → write_slide / insert_slide / delete_slide (pass the version from read_slide) → render_slide to look at the result → check_deck before finishing (aim for zero warnings).
-Slides are numbered from 1 in source order, hidden slides included. Edit tools return the compile problems of the edited slides; render problems (overflow, fonts) need render_slide or check_deck.`;
+The server does not change files: edit the deck with your own file tools (deck_outline gives the lines of each slide).
+Typical loop: deck_outline → edit → render_slide to look at the result → check_deck before finishing (aim for zero warnings).
+Slides are numbered from 1 in source order, hidden slides included. Render problems (overflow, fonts) need render_slide or check_deck.`;
 
 interface ToolResult {
   content: ({ type: "text"; text: string } | { type: "image"; data: string; mimeType: string })[];
@@ -59,10 +60,6 @@ class ToolError extends Error {}
 
 const deckProp = { deck: { type: "string", description: "Deck Markdown file, relative to the server's root (optional when the server was started with a deck)" } };
 const slideProp = { slide: { type: "integer", minimum: 1, description: "Slide number: 1-based, in source order, hidden slides included (see deck_outline)" } };
-const versionProp = {
-  version: { type: "string", description: "The version read_slide returned for this slide's file. The edit is refused if the file changed since (re-read it then)" },
-};
-
 const GUIDES: Record<string, { file: string; title: string; description: string }> = {
   workflow: { file: "SKILL.md", title: "Writing slider decks", description: "Workflow, writing guidelines, choosing layouts, common mistakes" },
   reference: { file: "reference.md", title: "slider language reference", description: "Syntax and vocabulary by layer: directives, slots, layouts, styles, steps, components, diagnostics" },
@@ -124,7 +121,7 @@ export class SliderMcp {
         const tool = this.tools.find((t) => t.name === params.name);
         if (!tool) throw new RpcError(-32602, `unknown tool: ${String(params.name)}`);
         const args = (params.arguments ?? {}) as Record<string, unknown>;
-        // one call at a time: edits read, write and recompile the same files
+        // one call at a time: they share the browser and compile the same files
         const run = this.queue.then(() => this.call(tool, args));
         this.queue = run.catch(() => {});
         return run;
@@ -151,8 +148,8 @@ export class SliderMcp {
     try {
       return await tool.run(args);
     } catch (e) {
-      // expected problems (bad arguments, changed files) are tool errors the model can act on
-      const message = e instanceof ToolError || e instanceof SlideEditError ? e.message : ((e as Error).stack ?? String(e));
+      // expected problems (bad arguments) are tool errors the model can act on
+      const message = e instanceof ToolError ? e.message : ((e as Error).stack ?? String(e));
       return { content: [{ type: "text", text: message }], isError: true };
     }
   }
@@ -202,52 +199,6 @@ export class SliderMcp {
     return { severity: d.severity, code: d.code, message: d.message, ...(slide !== undefined ? { slide } : {}), ...(d.source ? { at: this.at(d.source) } : {}) };
   }
 
-  private editable(s: SlideOutput, n: number): NonNullable<SlideOutput["span"]> {
-    if (!s.span) {
-      throw new ToolError(
-        `slide ${n} has no source lines of its own: it is made by an insert rule (frontmatter \`insert:\`), or it starts in one file and ends in an \`::include\`d one. Edit the file at ${this.at(s.source)} instead`,
-      );
-    }
-    if (!EDITABLE.has(path.extname(s.span.file).toLowerCase()) || !inside(this.opts.root, s.span.file)) {
-      throw new ToolError(`slide ${n} is written in ${s.span.file}, which this server does not edit (outside the root)`);
-    }
-    return s.span;
-  }
-
-  /** Read the slide's file, checking the version the caller read. */
-  private readChecked(file: string, version: unknown): string {
-    const text = readFileSync(file, "utf8");
-    if (typeof version === "string" && version && version !== contentVersion(text)) {
-      throw new ToolError(`${this.rel(file)} changed since it was read (version ${version}, now ${contentVersion(text)}); read the slide again`);
-    }
-    return text;
-  }
-
-  /** Write an edit, recompile, and report the slides now in the written lines. */
-  private async afterEdit(deckFile: string, file: string, edit: EditResult, what: string): Promise<ToolResult> {
-    writeFileSync(file, edit.text);
-    const deck = await this.compile(deckFile);
-    const touched = deck.slides
-      .map((s, i) => ({ s, n: i + 1 }))
-      .filter(({ s }) => s.span && s.span.file === file && s.span.start <= Math.max(edit.end, edit.start) && s.span.end >= edit.start);
-    const result = {
-      ok: true,
-      did: what,
-      file: this.rel(file),
-      version: contentVersion(edit.text),
-      slideCount: deck.slides.length,
-      slides: touched.map(({ s, n }) => ({
-        slide: n,
-        title: titleOf(s),
-        lines: `${s.span!.start}-${s.span!.end}`,
-        problems: this.problemsOf(deck, s).map((d) => this.problem(d)),
-      })),
-      deckErrors: deck.diagnostics.filter((d) => d.severity === "error").length,
-      hint: "render_slide to look at it; check_deck for overflow and other render problems",
-    };
-    return json(result);
-  }
-
   private getBrowser(): Promise<Browser> {
     if (!this.browser) {
       this.browser = launchBrowser(this.opts.browser);
@@ -260,7 +211,6 @@ export class SliderMcp {
 
   private defineTools(): Tool[] {
     const RO = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
-    const WRITE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
     return [
       {
         name: "get_guide",
@@ -290,7 +240,7 @@ export class SliderMcp {
               ...(s.hidden ? { hidden: true } : {}),
               ...(s.steps ? { steps: s.steps } : {}),
               lines: s.span ? `${this.rel(s.span.file)}:${s.span.start}-${s.span.end}` : null,
-              ...(!s.span ? { note: "no lines of its own (insert rule or split across an include): not editable with the slide tools" } : {}),
+              ...(!s.span ? { note: "no lines of its own (insert rule or split across an include)" } : {}),
               ...(problems.length ? { problems: problems.length } : {}),
             };
           });
@@ -309,7 +259,7 @@ export class SliderMcp {
       {
         name: "read_slide",
         title: "Read a slide",
-        description: "The Markdown source of one slide (between its `---` breaks), its file lines, the file version (pass it to the edit tools), its speaker notes as text, and its compile problems.",
+        description: "The Markdown source of one slide (between its `---` breaks), its file lines, its speaker notes as text, and its compile problems.",
         inputSchema: { type: "object", properties: { ...deckProp, ...slideProp }, required: ["slide"] },
         annotations: RO,
         run: async (a) => {
@@ -325,78 +275,15 @@ export class SliderMcp {
             problems: this.problemsOf(deck, s).map((d) => this.problem(d)),
           };
           if (!s.span) {
-            return json({ ...meta, editable: false, source: this.at(s.source), note: "made by an insert rule or split across an include: read the file at `source`" });
+            return json({ ...meta, source: this.at(s.source), note: "made by an insert rule or split across an include: read the file at `source`" });
           }
           const src = readFileSync(s.span.file, "utf8");
           return {
             content: [
-              { type: "text", text: JSON.stringify({ ...meta, file: this.rel(s.span.file), lines: `${s.span.start}-${s.span.end}`, version: contentVersion(src) }, null, 2) },
-              { type: "text", text: slideText(src, s.span) },
+              { type: "text", text: JSON.stringify({ ...meta, file: this.rel(s.span.file), lines: `${s.span.start}-${s.span.end}` }, null, 2) },
+              { type: "text", text: sliceLines(src, s.span) },
             ],
           };
-        },
-      },
-      {
-        name: "write_slide",
-        title: "Replace a slide",
-        description: "Replace the Markdown of one slide (everything between its `---` breaks, including `::slide{…}`, notes and `::include` lines). To split it into several slides, separate them with a `---` line (blank lines around it). Do not include the breaks around the slide. Returns the problems of the slides written.",
-        inputSchema: {
-          type: "object",
-          properties: { ...deckProp, ...slideProp, markdown: { type: "string", description: "The new Markdown of the slide" }, ...versionProp },
-          required: ["slide", "markdown"],
-        },
-        annotations: WRITE,
-        run: async (a) => {
-          const file = this.deckFile(a);
-          const deck = await this.compile(file);
-          const span = this.editable(this.slideOf(deck, a.slide), a.slide as number);
-          const src = this.readChecked(span.file, a.version);
-          return this.afterEdit(file, span.file, replaceSlide(src, span, String(a.markdown ?? "")), `replaced slide ${a.slide}`);
-        },
-      },
-      {
-        name: "insert_slide",
-        title: "Insert a slide",
-        description: "Insert new slides after slide `after` (0 = before the first slide). The Markdown may hold several slides separated by `---` lines. The new slides go into the same file as the slide `after` (for 0, the first slide).",
-        inputSchema: {
-          type: "object",
-          properties: {
-            ...deckProp,
-            after: { type: "integer", minimum: 0, description: "Insert after this slide number (0 = at the start)" },
-            markdown: { type: "string", description: "Markdown of the new slide(s)" },
-            ...versionProp,
-          },
-          required: ["after", "markdown"],
-        },
-        annotations: WRITE,
-        run: async (a) => {
-          const file = this.deckFile(a);
-          const deck = await this.compile(file);
-          const after = a.after;
-          if (typeof after !== "number" || !Number.isInteger(after) || after < 0) throw new ToolError("`after` must be an integer >= 0");
-          const n = after === 0 ? 1 : after;
-          const span = this.editable(this.slideOf(deck, n), n);
-          const src = this.readChecked(span.file, a.version);
-          const edit = insertSlide(src, span, String(a.markdown ?? ""), after === 0 ? "before" : "after");
-          return this.afterEdit(file, span.file, edit, after === 0 ? "inserted at the start" : `inserted after slide ${after}`);
-        },
-      },
-      {
-        name: "delete_slide",
-        title: "Delete a slide",
-        description: "Delete one slide and one of the `---` breaks around it.",
-        inputSchema: { type: "object", properties: { ...deckProp, ...slideProp, ...versionProp }, required: ["slide"] },
-        annotations: WRITE,
-        run: async (a) => {
-          const file = this.deckFile(a);
-          const deck = await this.compile(file);
-          if (deck.slides.length < 2) throw new ToolError("the deck has only one slide");
-          const span = this.editable(this.slideOf(deck, a.slide), a.slide as number);
-          const src = this.readChecked(span.file, a.version);
-          const edit = deleteSlide(src, span);
-          writeFileSync(span.file, edit.text);
-          const after = await this.compile(file);
-          return json({ ok: true, did: `deleted slide ${a.slide}`, file: this.rel(span.file), version: contentVersion(edit.text), slideCount: after.slides.length });
         },
       },
       {
@@ -565,6 +452,11 @@ function text(t: string): ToolResult {
 
 function json(v: unknown): ToolResult {
   return text(JSON.stringify(v, null, 2));
+}
+
+/** The lines of a slide's span, without the blank lines around it. */
+function sliceLines(text: string, span: { start: number; end: number }): string {
+  return text.split("\n").slice(span.start - 1, span.end).join("\n").replace(/^(\s*\n)+/, "").trimEnd();
 }
 
 function titleOf(s: SlideOutput): string {
