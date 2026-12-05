@@ -58,3 +58,6 @@
 .slot-inner th, .slot-inner td { padding: 0.3em 0.7em; }
 .slot-inner th { font-weight: 700; border-bottom: 0.08em solid currentColor; }
 .slot-inner thead { background: color-mix(in srgb, var(--color-accent) 6%, transparent); }
+
+/* statement: a list is centered like the text, without bullets */
+.layout-statement .slot-body :is(ul, ol) { list-style: none; padding-left: 0; }
