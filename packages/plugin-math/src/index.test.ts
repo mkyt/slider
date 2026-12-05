@@ -9,6 +9,9 @@ const compile = (source: string) =>
   compileDeck({ file, source, builtinThemes: { minimal: path.join(root, "themes/minimal") }, plugins: { math }, defaultPlugins: ["math"] });
 
 describe("plugin-math", () => {
+  it("has a client that shrinks wide display formulas", () => {
+    expect(math.client).toMatch(/client\.js$/);
+  });
   it("renders inline and display math, reports errors", async () => {
     const d = await compile("# T\n\n$x_1$ and $\\frac{$\n\n$$\na^2\n$$\n");
     const body = d.slides[0]!.slots[1]!.html;
@@ -31,7 +34,7 @@ describe("plugin-math", () => {
   it("ships KaTeX CSS in the plugin layer", async () => {
     const d = await compile("# T\n");
     expect(d.css).toMatch(/@layer plugin \{[\s\S]*\.katex/);
-    expect(d.plugins).toEqual([{ name: "math", client: undefined }]);
+    expect(d.plugins).toEqual([{ name: "math", client: expect.stringMatching(/client\.js$/) }]);
   });
   it("math: false keeps dollars as text", async () => {
     const d = await compile("---\nmath: false\n---\n\n# T\n\n$x$\n");

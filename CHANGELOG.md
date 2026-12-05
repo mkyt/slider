@@ -8,6 +8,7 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Changed
 
+- **A wide display formula shrinks alone**: a `$$…$$` wider than its slot or cell scales down to fit (to half size at most), and the text around it keeps its size. Before, fit shrank the whole slot for it
 - **minimal: a list in `statement` is centered without bullets**, like the text around it (the bullets used to stay at the left edge)
 - **minimal: tables fill the width of their slot or cell**, with text at 0.9× body size (was 0.8×) and a shaded header row. Before, a table sat small at the top left. Put a table in `:::block{w=…}` to keep it narrower
 - **A figure takes the height left in the slot, and the text keeps its size.** A paragraph of one image (directly in a slot, in a `:::block`, or in a `cols` / `grid` / `swap` cell) shrinks to fit under and beside the other blocks, keeping its aspect ratio, down to the new token `figure-min-height` (default `4em`). Before, a large figure made fit shrink the whole slot, often to 0.5 with unreadable captions, or overflow. Figures in list items, slots with a `wrap` box, placed boxes and boxes with `h` keep their size

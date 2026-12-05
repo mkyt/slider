@@ -93,4 +93,6 @@ export default definePlugin<Options, undefined>({
     math: (node: Math, ctx) => render(node, ctx, true),
     inlineMath: (node: InlineMath, ctx) => render(node, ctx, false),
   },
+  // a display formula wider than its place shrinks alone, before fit (design §7.2)
+  client: fileURLToPath(new URL("./client.js", import.meta.url)),
 });

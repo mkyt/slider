@@ -76,12 +76,13 @@ describe("dev server", () => {
   it("serves plugin clients listed in the page config", async () => {
     server = await serveDeck({ file: path.join(root, "examples/demo.md") });
     const page = await (await fetch(server.url)).text();
-    expect(page).toContain('"plugins":[{"name":"highlight","url":"/@plugin/highlight/client.js"},{"name":"diagram","url":"/@plugin/diagram/client.js"},{"name":"mermaid","url":"/@plugin/mermaid/client.js"}]');
+    expect(page).toContain('"plugins":[{"name":"math","url":"/@plugin/math/client.js"},{"name":"highlight","url":"/@plugin/highlight/client.js"},{"name":"diagram","url":"/@plugin/diagram/client.js"},{"name":"mermaid","url":"/@plugin/mermaid/client.js"}]');
     const res = await fetch(new URL("/@plugin/highlight/client.js", server.url));
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("javascript");
     expect(await res.text()).toContain("pre.shiki");
-    expect((await fetch(new URL("/@plugin/math/client.js", server.url))).status).toBe(404);
+    expect((await fetch(new URL("/@plugin/math/client.js", server.url))).status).toBe(200);
+    expect((await fetch(new URL("/@plugin/nope/client.js", server.url))).status).toBe(404);
   });
 
   it("GUI file API: read, save with version check, only deck files", { timeout: 15_000 }, async () => {
