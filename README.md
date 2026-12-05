@@ -141,6 +141,7 @@ make help                  # other targets
 | split files | `::include{src=sections/02.md}` |
 | components | write `components/<name>.md`, call it with `:::name{...}` |
 | place a figure | `![](fig.png){x=1120 y=360 w=640}` (`anchor`, `col=8..12 row=2..5`, `reserve=right`, `wrap=right`); `:::box{x y w}` … `:::/box` for anything else |
+| label on a figure | `![](fig.png){#fig}` + `:::box{frame=#fig x=62% y=20%}` … `:::/box` (follows the figure) |
 | framed block | `:::block{style=callout}` … `:::/block` |
 | columns / cards inside a slot | `:::cols{ratio=2:1}` … `:::/cols`, `:::grid{cols=3}` … `:::/grid` (cells: the items of a list, else each block; a cell of several blocks is a `:::block`) |
 | replace in place at each step | `:::swap` + a list of figures (one shows at a time) |

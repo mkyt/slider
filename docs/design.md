@@ -434,6 +434,9 @@ params:
   - `anchor=bottom` measures the slot height to compute the spacer height (before fit, and again after fit because a caption inside the box may shrink)
   - spacer and box are in px, so fit (text scale) does not affect them
 - `reserve` is implemented as padding on the slot (in logical px, so fit does not change it); overflow checks measure the slot's content box
+- **`frame=#id`**: the compiler puts the box in the slide's box layer with `data-frame="#id"`; after fit (and the clients' measure phase) the renderer wraps it in a `.box-frame` laid over the element in logical px, so `x y w h anchor` and `%` mean what they mean for any frame, and the editor's drag (which measures the box's parent) works unchanged. For an image, a figure or a media box the frame is the area the picture covers, computed from the natural size, `object-fit`, `object-position` and `object-view-box` (crop), not the letterboxed element box
+  - Why: annotations on a figure (an arrow at a peak, a frame around panel A, ① on a screenshot) were boxes placed in slide px by hand, and drifted whenever the figure moved or shrank (figures now shrink to the space left, §2.4). The reference only needs an id, which the attribute block already gives
+  - Rejected: drawing arrows and shapes (a box style or a plugin's job; the engine keeps placement only), placing the box inside the target (an `img` has no children, and the box would join the flow), resolving at compile time (sizes are known only after layout and fit)
 
 ### 6.3 Overlap detection
 

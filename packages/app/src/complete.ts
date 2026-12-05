@@ -86,7 +86,7 @@ function boxAttrs(boxStyles: string[], slots: string[]): Record<string, AttrInfo
     ...sizeAttrs(boxStyles, true),
     anchor: attr("Reference point of the frame that `x` / `y` offset from (default `top-left`).", ANCHORS),
     frame: attr(
-      "Reference area: `content` (default; inside the margins), `slide` (the whole slide, for bleeds) or `slot:<name>` (a slot's grid area).",
+      "Reference area: `content` (default; inside the margins), `slide` (the whole slide, for bleeds), `slot:<name>` (a slot's grid area) or `#<id>` (an element of the slide, e.g. a figure with `{#fig}`: annotations follow it).",
       ["content", "slide", ...slots.map((s) => `slot:${s}`)],
       undefined,
       { content: "the area inside the margins (default)", slide: "the whole slide, for bleeds" },

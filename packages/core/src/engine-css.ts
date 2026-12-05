@@ -245,6 +245,9 @@ export function engineCss(size: { width: number; height: number }, grid: { cols:
   .box-placed { position: absolute; min-width: 0; }
   .slide-boxes { position: absolute; inset: 0; pointer-events: none; }
   .slide-boxes > .box { pointer-events: auto; }
+  /* frame=#id: the renderer puts the box in a frame over that element (logical px) */
+  .box-frame { position: absolute; pointer-events: none; }
+  .box-frame > .box { pointer-events: auto; }
   .box-inner { display: flow-root; min-width: 0; }
   .box-inner > :first-child { margin-top: 0; }
   .box-inner > :last-child { margin-bottom: 0; }

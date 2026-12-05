@@ -507,7 +507,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
       await prepareMdast(root, prep);
       const hast = toSlotHast(root);
       slotHasts.push(hast);
-      (b.spec.frame.kind === "slide" ? slideBoxes : contentEl.children).push(...(hast.children as ElementContent[]));
+      (b.spec.frame.kind === "slide" || b.spec.frame.kind === "element" ? slideBoxes : contentEl.children).push(...(hast.children as ElementContent[]));
     }
 
     const steps = countSteps(slotHasts);

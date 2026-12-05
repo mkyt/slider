@@ -22,7 +22,7 @@ export interface Len {
   unit: "px" | "%";
 }
 
-export type BoxFrame = { kind: "content" } | { kind: "slide" } | { kind: "slot"; slot: string };
+export type BoxFrame = { kind: "content" } | { kind: "slide" } | { kind: "slot"; slot: string } | { kind: "element"; id: string };
 export type Side = "left" | "right" | "top" | "bottom";
 
 export interface BoxSpec {
@@ -162,7 +162,9 @@ export function parseBox(attrs: Record<string, string | null | undefined> | null
     const f = a.frame!;
     if (f === "content" || f === "slide") spec.frame = { kind: f };
     else if (f.startsWith("slot:") && f.length > 5) spec.frame = { kind: "slot", slot: f.slice(5) };
-    else warn(`box: unknown frame "${f}" (content, slide, slot:<name>); using content`);
+    // an element of the slide by id (`![](f.svg){#fig1}`): placed by the renderer, after fit
+    else if (/^#[A-Za-z_][\w-]*$/.test(f)) spec.frame = { kind: "element", id: f.slice(1) };
+    else warn(`box: unknown frame "${f}" (content, slide, slot:<name>, #<id>); using content`);
   }
 
   if ("col" in a || "row" in a) {
@@ -314,7 +316,7 @@ export function boxProperties(spec: BoxSpec, o: { area?: GridArea; index?: numbe
     if (spec.z !== undefined) style.push(`z-index:${spec.z}`);
     if (spec.mode === "reserve") props.dataReserve = spec.side;
     if (spec.target) props.dataTarget = spec.target;
-    props.dataFrame = spec.frame.kind === "slot" ? `slot:${spec.frame.slot}` : spec.frame.kind;
+    props.dataFrame = spec.frame.kind === "slot" ? `slot:${spec.frame.slot}` : spec.frame.kind === "element" ? `#${spec.frame.id}` : spec.frame.kind;
   } else if (spec.mode === "wrap") {
     const side = spec.side!;
     const inner = side === "right" ? "left" : "right";

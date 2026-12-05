@@ -343,7 +343,7 @@ Placement attributes and other box-only attributes on a block give `block` and a
 |---|---|---|
 | `x` `y` `w` `h` | logical px (default) or `%` | position and size. Without `h` the height follows the content |
 | `anchor` | `top-left` (default) `top` `top-right` `left` `center` `right` `bottom-left` `bottom` `bottom-right` | the reference point; `x` `y` are offsets from it. Spelled-out forms (`bottom-center`, `left-top`) are aliases |
-| `frame` | `content` (default) / `slide` / `slot:<name>` | the reference area: inside the margins / the whole slide / a slot's grid area |
+| `frame` | `content` (default) / `slide` / `slot:<name>` / `#<id>` | the reference area: inside the margins / the whole slide / a slot's grid area / an element of the slide with that id, as laid out (an image or figure: the area its picture covers). `#<id>` is resolved by the renderer after fit: annotations on a figure (`![](f.svg){#fig}` + `:::box{frame=#fig x=62% y=20%}`) follow it when it moves or shrinks. No such element: `box-frame-missing` (render), placed against the slide |
 | `col=a..b` `row=c..d` | grid cells, 1-based, inclusive | place on the standard grid (§10.3); `x y w h anchor` then work inside those cells |
 | `z` | integer | stacking order (default: source order). Negative: behind the slot text |
 | `fit` | `shrink` / `contain` / `cover` / `fill` | `shrink`: fit the text into a fixed `h`. Others: a single image in a fixed `h` (`object-fit`, default `contain`) |
@@ -742,6 +742,7 @@ Severity: **E** error, **W** warning, **I** info. Origin: **C** compile (`slider
 | `box` | W | C | an invalid or unknown box attribute | 5.5 |
 | `box-overlap` | W | R | a placed box covers slot text | 5.5 |
 | `box-outside` | W | R | a box extends past the slide | 5.5 |
+| `box-frame-missing` | W | R | `frame=#id` names no element of the slide | 5.5 |
 | `box-overflow` | W | R | box content taller than its `h` | 5.5 |
 | `box-reserve` | W | R | a reserving box overlaps no slot | 5.5 |
 | `overflow` | W | R | a slot still overflows at its `min-scale` | 10.2 |

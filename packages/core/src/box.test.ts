@@ -108,6 +108,12 @@ describe(":::box in a deck", () => {
     expect(html).not.toContain('style="card"');
     expect(codes).toEqual([]);
   });
+  it("frame=#id goes to the slide layer with data-frame, for the renderer to lay over the element", async () => {
+    const { slide, codes } = await deck("# T\n\n![](a.png){#fig}\n\n:::box{frame=#fig x=10% y=20% w=30%}\nA\n:::/box\n\n:::box{frame=#1bad}\nB\n:::/box\n");
+    expect(slide(0)).toMatch(/<div class="slide-boxes"><div class="box box-placed" data-frame="#fig"[^>]*style="left:10%;top:20%;width:30%"/);
+    expect(slide(0)).toContain('<p id="fig" data-figure="">');
+    expect(codes).toEqual(["box"]);
+  });
   it("a block is a styled container in the flow", async () => {
     const { d, codes } = await deck("# T\n\n:::block{style=callout}\nNote\n:::\n");
     expect(d.slides[0]!.slots[1]!.html).toBe('<div class="box bs-callout block"><div class="box-inner"><p>Note</p></div></div>');

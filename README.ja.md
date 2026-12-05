@@ -140,6 +140,7 @@ make help                  # ほかのターゲット
 | ファイル分割 | `::include{src=sections/02.md}` |
 | コンポーネント | `components/<name>.md` に書いて `:::name{...}` で呼ぶ |
 | 図の配置 | `![](fig.png){x=1120 y=360 w=640}`(`anchor`、`col=8..12 row=2..5`、`reserve=right`、`wrap=right`)。画像以外は `:::box{x y w}` … `:::/box` |
+| 図の上の注記 | `![](fig.png){#fig}` + `:::box{frame=#fig x=62% y=20%}` … `:::/box`(図が動いても付いていく) |
 | 枠付きのブロック | `:::block{style=callout}` … `:::/block` |
 | スロットの中の段組み・カード | `:::cols{ratio=2:1}` … `:::/cols`、`:::grid{cols=3}` … `:::/grid`(セルは箇条書きの項目、なければブロック 1 つずつ。複数のブロックのセルは `:::block` で包む) |
 | 段階ごとにその場で差し替え | `:::swap` + 図の箇条書き(1 つずつ表示) |

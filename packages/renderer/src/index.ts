@@ -333,6 +333,61 @@ function sizeWrapSpacers(root: HTMLElement) {
   }
 }
 
+/**
+ * `frame=#id` (design §6.2): after fit, put the box in a `.box-frame` laid over the element with
+ * that id, so its `x y w h anchor` (and %) work against the element as against any frame. For an
+ * image, or a figure / media box holding one, the frame is the area the picture covers (not the
+ * letterboxed element box of `object-fit: contain`).
+ */
+function frameBoxesToElements(root: HTMLElement, warnings: RenderWarning[]) {
+  for (const slide of root.querySelectorAll<HTMLElement>(":scope > .slide")) {
+    const layer = slide.querySelector<HTMLElement>(":scope > .slide-boxes");
+    if (!layer) continue;
+    for (const box of [...layer.querySelectorAll<HTMLElement>(':scope > .box-placed[data-frame^="#"]')]) {
+      const id = box.dataset.frame!.slice(1);
+      const target = [...slide.querySelectorAll<HTMLElement>(`#${CSS.escape(id)}`)].find((el) => el !== box && !box.contains(el));
+      if (!target) {
+        warnings.push({ code: "box-frame-missing", message: `slide ${Number(slide.dataset.index) + 1}: ${boxLabel(box)}: no element #${id} on the slide; placed against the slide`, slide: Number(slide.dataset.index) });
+        continue;
+      }
+      const r = pictureRect(target, slide) ?? logicalRect(target, slide);
+      const frame = document.createElement("div");
+      frame.className = "box-frame";
+      frame.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.right - r.left}px;height:${r.bottom - r.top}px`;
+      layer.insertBefore(frame, box);
+      frame.append(box);
+    }
+  }
+}
+
+/** The area an image draws in (object-fit contain / cover, object-position, object-view-box). */
+function pictureRect(target: HTMLElement, slide: HTMLElement): Rect | undefined {
+  const img = target instanceof HTMLImageElement ? target : target.matches("[data-figure], .box[data-media]") ? target.querySelector("img") : null;
+  if (!img || !img.naturalWidth || !img.naturalHeight) return undefined;
+  const b = logicalRect(img, slide);
+  const bw = b.right - b.left;
+  const bh = b.bottom - b.top;
+  const cs = getComputedStyle(img);
+  let nw = img.naturalWidth;
+  let nh = img.naturalHeight;
+  const view = /inset\(([^)]*)\)/.exec(cs.getPropertyValue("object-view-box"));
+  if (view) {
+    const [t = 0, r = t, bo = t, l = r] = view[1]!.split(/\s+/).map((v) => parseFloat(v) / 100);
+    nw *= 1 - l - r;
+    nh *= 1 - t - bo;
+  }
+  const fit = cs.objectFit;
+  if (fit === "fill" || fit === "cover") return b;
+  const s = fit === "none" ? 1 : Math.min(bw / nw, bh / nh, fit === "scale-down" ? 1 : Infinity);
+  const rw = nw * s;
+  const rh = nh * s;
+  const [px = "50%", py = "50%"] = cs.objectPosition.split(/\s+/);
+  const at = (v: string, free: number) => (v.endsWith("%") ? (free * parseFloat(v)) / 100 : parseFloat(v) || 0);
+  const ox = at(px, bw - rw);
+  const oy = at(py, bh - rh);
+  return { left: b.left + ox, top: b.top + oy, right: b.left + ox + rw, bottom: b.top + oy + rh };
+}
+
 /** Overlay boxes over slot text (§6.3), and boxes that leave the slide. */
 function detectOverlaps(root: HTMLElement, warnings: RenderWarning[]) {
   for (const slide of root.querySelectorAll<HTMLElement>(":scope > .slide")) {
@@ -805,6 +860,7 @@ function start(): SliderApi {
     sizeWrapSpacers(stage); // the box's caption may have shrunk with the slot
     await runClients("measure", await clients, stage, mode, warnings);
     reapplySteps();
+    frameBoxesToElements(stage, warnings);
     detectOverlaps(stage, warnings);
     await new Promise((r) => requestAnimationFrame(() => r(undefined)));
     const result = { fitScales, warnings };

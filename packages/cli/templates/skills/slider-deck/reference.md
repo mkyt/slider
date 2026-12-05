@@ -181,7 +181,7 @@ The shorthand is an image **alone in its paragraph** with all its attributes in 
 |---|---|
 | `x y w h` | logical px (1920×1080 for 16:9) or `%` of the frame. Without `h` the height follows the content |
 | `anchor` | `top-left` (default) `top` `top-right` `left` `center` `right` `bottom-left` `bottom` `bottom-right`; `x y` are offsets from it (`anchor=bottom-right x=-40 y=-40`) |
-| `frame` | `content` (default, inside the margins) / `slide` (bleeds) / `slot:<name>` (full `:::box` form only: in the shorthand `:name` is read as a directive) |
+| `frame` | `content` (default, inside the margins) / `slide` (bleeds) / `slot:<name>` (full `:::box` form only: in the shorthand `:name` is read as a directive) / `#<id>` (an element of the slide: annotations on a figure, `![](f.svg){#fig}` + `:::box{frame=#fig x=62% y=20% style=stamp}`; they follow the figure when it shrinks) |
 | `col=8..12 row=2..5` | grid cells instead of px (`row=2` without an end: height follows the content) |
 | `reserve=left\|right\|top\|bottom` | shrink the overlapped slot on that side so text clears the box |
 | `wrap=left\|right` | text flows around the box (`y` from the top of the slot; `gap`, `shape=alpha\|circle\|ellipse`, `target=<slot>`) |
