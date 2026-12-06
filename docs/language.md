@@ -421,7 +421,7 @@ Tokens of A1 / A2 (§2.4):
 A paragraph that is one image (with or without an in-flow `w` from the image shorthand) is a **figure**. Its width comes from the image (`w`, or the image's own width up to the width of where it is); its height is at most **the height left in the slot** after the other blocks, so a large figure gets smaller and the text around it keeps its size. The figure keeps its aspect ratio (`object-fit: contain`, aligned top-left).
 
 - Only when the rest no longer fits does fit shrink the text (§10, renderer). The figure does not get smaller than the token `figure-min-height` (default `4em`, so it shrinks with the text), or its own height if that is smaller
-- A figure may sit directly in a slot, in an in-flow `:::block` or box, or in a cell of `cols` / `grid` / `swap` (at any depth of those). An image inside a list item or a table keeps its size
+- A figure may sit directly in a slot, in a `:::step`, in an in-flow `:::block` or box, or in a cell of `cols` / `grid` / `swap`. A step reserves the same space before and after it is revealed, so the figure size stays constant while advancing. An image inside a list item or a table keeps its size
 - Not in a slot that holds a `wrap` box (the text flows around floats there): figures keep their size
 - A placed box (`x` / `y` …) and a box with `h` keep their size; use them for an image that must not change
 

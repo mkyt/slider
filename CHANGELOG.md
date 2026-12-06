@@ -85,6 +85,8 @@ Specification: [docs/design.md](docs/design.md). Release procedure: [docs/releas
 
 ### Fixed
 
+- Figures in their own paragraphs inside `:::step` shrink to the space available before fit reduces the slot's text size. Figure positions and slot scales stay fixed as the steps are revealed.
+
 - A line break in a title (`# A<br>B`, also in `:::title`) came through as the raw tag in section titles, `::agenda` and `{{slide.title}}`; it is now a space (other raw HTML in a title is left out)
 - Right-aligned and centered table columns (`|--:|`, `|:-:|`) were drawn left-aligned: the engine's `text-align: left` on cells overrode GFM's alignment
 - An attribute block at the end of an inner line of a paragraph (`3.2× {.kpi}` ⏎ `label {.caption}`) was shown as text without a warning; it now gives `block-attrs` (put a blank line after the line)

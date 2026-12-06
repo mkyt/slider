@@ -46,6 +46,10 @@ css: ./extra.css
 
 The base may extend another theme; a cycle or a missing base gives `theme-extends`. Paths in each theme.yaml stay relative to its own directory.
 
+### Adding a base to an existing theme
+
+Adding `extends: minimal` also inherits omitted slots and their content templates, as well as the base stylesheet. For example, an omitted `title.meta` slot can start rendering `{{author}}` and `{{date}}`. Set that slot's `content: ""` to keep it empty when those fields are absent. The base stylesheet can also change the appearance of existing slots, such as title text on a dark band. Export a title slide and a representative content slide before and after adding the base. Use `slider doctor` to find missing variables and compare the PNGs to catch changes in appearance.
+
 ## How themes are found
 
 The frontmatter `theme:`:

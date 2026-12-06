@@ -212,7 +212,7 @@ Appears with the first, gone at step 3
 :::/step
 ```
 
-- Step 0 = right after entering the slide. Not-yet-shown elements keep their space
+- Step 0 = right after entering the slide. Not-yet-shown elements keep their space. For a captioned figure in a `:::step`, put the image in its own paragraph so it can shrink to fit the space left by the text
 - `at=n` sets the step (default: the next); `until=n` hides again from step n; `style=dim` names a step style
 - Other step sources: `steps` on `cols` / `grid` / `diagram` (cells or nodes one by one), `:::swap` layers, `{data-step=2}` on a paragraph, code highlights `{2-3|5}`
 - Check with `slider steps deck.md` (`+` appears, `-` hidden again, `→` swap layer, `*` code highlight, `✎` notes part). Warnings: `step-empty` (nothing changes at a step), `note-step`; info `swap-follow` (a swap that changes only after the list: add `at=`)

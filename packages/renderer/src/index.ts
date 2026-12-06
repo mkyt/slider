@@ -140,7 +140,7 @@ function overflows(slot: HTMLElement, inner: HTMLElement): boolean {
  */
 function figureOverflows(inner: HTMLElement): boolean {
   if (!inner.querySelector("[data-figure]")) return false;
-  const path = [inner, ...inner.querySelectorAll<HTMLElement>(":is(.box, .box-inner, .cell, .flow):has([data-figure])")];
+  const path = [inner, ...inner.querySelectorAll<HTMLElement>(":is(.box, .box-inner, .cell, .step[data-step], .flow):has([data-figure])")];
   return path.some((el) => el.scrollHeight > el.clientHeight + OVERFLOW_TOLERANCE);
 }
 

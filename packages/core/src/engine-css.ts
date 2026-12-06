@@ -137,21 +137,21 @@ ${Object.entries(ENGINE_TOKEN_DEFAULTS).map(([k, v]) => `    --${k}: ${v};\n`).j
   /* figures in the flow (design §2.4): a paragraph of one image ([data-figure]) takes the height
      left in the slot before fit shrinks the text, down to --figure-min-height (or its own height,
      measured by the renderer as --figure-natural). Every container on the way from the slot to
-     the figure (in-flow blocks and boxes, flow containers and their cells) can shrink; the other
+     the figure (steps, in-flow boxes, flow containers and their cells) can shrink; the other
      blocks keep their size. Not in slots with a wrap box (floats). :where() keeps the
      specificity low, so themes can override */
   :where(.slot-inner:not(:has(.box-wrap))):has([data-figure]) { flex: 0 1 auto; }
   :where(.slot-inner:not(:has(.box-wrap))):has([data-figure]),
-  :where(.slot-inner:not(:has(.box-wrap)) :is(.box:not(.box-placed, [data-h]), .box-inner, .cell)):has([data-figure]) {
+  :where(.slot-inner:not(:has(.box-wrap)) :is(.box:not(.box-placed, [data-h]), .box-inner, .cell, .step[data-step])):has([data-figure]) {
     display: flex;
     flex-direction: column;
     min-height: 0;
   }
   :where(.slot-inner:not(:has(.box-wrap))):has([data-figure]) > :where(:not([data-figure], :has([data-figure]))),
-  :where(.slot-inner:not(:has(.box-wrap)) :is(.box:not(.box-placed, [data-h]), .box-inner, .cell)):has([data-figure]) > :where(:not([data-figure], :has([data-figure]))) {
+  :where(.slot-inner:not(:has(.box-wrap)) :is(.box:not(.box-placed, [data-h]), .box-inner, .cell, .step[data-step])):has([data-figure]) > :where(:not([data-figure], :has([data-figure]))) {
     flex: none;
   }
-  :where(.slot-inner:not(:has(.box-wrap)) :is(.box:not(.box-placed, [data-h]), .box-inner, .cell, .flow)):has([data-figure]) {
+  :where(.slot-inner:not(:has(.box-wrap)) :is(.box:not(.box-placed, [data-h]), .box-inner, .cell, .step[data-step], .flow)):has([data-figure]) {
     flex: 0 1 auto;
     min-height: 0;
   }
