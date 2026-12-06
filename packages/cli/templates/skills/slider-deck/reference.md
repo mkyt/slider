@@ -218,6 +218,35 @@ Appears with the first, gone at step 3
 - Check with `slider steps deck.md` (`+` appears, `-` hidden again, `→` swap layer, `*` code highlight, `✎` notes part). Warnings: `step-empty` (nothing changes at a step), `note-step`; info `swap-follow` (a swap that changes only after the list: add `at=`)
 - Export shows every step on one page by default; `--steps=all` gives one page per step
 
+#### Synchronize a figure with its explanation
+
+Set the same `at=` on the swap and the list. The swap starts with an overview at step 0. Step 1 replaces it with the first detail and reveals the first bullet. Step 2 shows the second detail and adds the second bullet.
+
+```markdown
+::slide{layout=two-col}
+
+# How the signal changes
+
+:::left
+:::swap{at=1}
+![Overview](images/overview.svg)
+
+![Before filtering](images/before.svg)
+
+![After filtering](images/after.svg)
+:::/swap
+:::/left
+
+:::right
+:::steps{at=1}
+- The raw signal contains high-frequency noise.
+- Filtering makes the underlying trend visible.
+:::/steps
+:::/right
+```
+
+Without an explicit `at=`, a container starts at the next available step in source order, across slots. Run `slider steps deck.md` or the MCP tool `list_steps` and check that steps 1 and 2 each list a swap and a bullet reveal. Use `slider export deck.md --png --steps=all` to inspect the overview and both transitions.
+
 ### Code block attributes
 
 - ` ```ts {2,4-5} ` lights those lines (others dimmed); ` ```ts {2-3|5|all} ` moves the highlight one step per `|` (`at=3`: the step of the first change). `all` / `none`. Lines count from 1 within the block

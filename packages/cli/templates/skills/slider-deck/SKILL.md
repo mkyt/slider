@@ -66,6 +66,7 @@ Text that does not fit its slot is shrunk automatically (fit, down to `min-scale
 ### Available parts
 
 - Steps: `:::steps` (list items one at a time), `:::step` (any block), `until=n` to hide again, `style=dim` / `step-style: dim` to dim past steps, `[step]` markers in notes. Up to about 5 steps per slide
+- To change a figure and reveal its matching bullet on the same advance, give both `:::swap` and `:::steps` the same `at=`. The first figure is visible at step 0. See the [complete example](reference.md#synchronize-a-figure-with-its-explanation).
 - Diagrams: `:::diagram{type=process|cards|matrix|cycle|hierarchy}` + a bullet list (first line = label, following lines = description). Flowcharts and sequence diagrams: ` ```mermaid `
 - Math `$...$` / `$$...$$` (KaTeX), code ` ```ts ` (Shiki)
 - A small figure can use the space left in its slot with `![](fig.png){upscale align=center}`. Put it in its own paragraph directly in the slot. The whole figure stays visible, with room for its caption.
