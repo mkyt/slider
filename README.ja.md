@@ -146,6 +146,8 @@ make help                  # ほかのターゲット
 | 段階ごとにその場で差し替え | `:::swap` + 図の箇条書き(1 つずつ表示) |
 | ブロックを閉じる | `:::/name` で、開いている一番内側の `name` を閉じる(推奨。`:::` だけなら一番内側のブロックを閉じる)。コロンの数を数えずに入れ子にできる |
 
+`![](fig.png){upscale align=center}` で図全体をスロットの空き領域まで拡大し、`::slide{layout=media side=left ratio=2:1}` で写真と本文の左右比を指定できます。
+
 レイアウトは `title` / `section` / `content`(既定)/ `two-col` / `compare` / `media` / `statement` / `agenda` / `blank`。詳しくは [デッキの書き方(AI 向けスキル)](packages/cli/templates/skills/slider-deck/reference.md) と [言語リファレンス(英語)](docs/language.md)。完全な例は [examples/demo.md](examples/demo.md)。
 
 ## AI に書かせる

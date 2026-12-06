@@ -172,6 +172,12 @@ ${Object.entries(ENGINE_TOKEN_DEFAULTS).map(([k, v]) => `    --${k}: ${v};\n`).j
   .slot-inner .figure-measure { flex: none !important; min-height: 0 !important; }
   :where([data-figure] > figcaption) { flex: none; }
 
+  /* An opt-in figure takes the remaining height after the other blocks. Its image starts from
+     the slot width, can shrink vertically, and keeps its own height when width is the limit. */
+  :where(.slot-inner):has(> [data-figure-upscale]) { flex-grow: 1; }
+  :where(.slot-inner > [data-figure-upscale]) { flex: 1 1 0; max-height: max-content; }
+  :where(.slot-inner > [data-figure-upscale]:not(.figure-measure) > img) { width: 100%; }
+
   /* a bleeding slot (slot spec bleed: true, design §3.3) reaches the slide's edge through negative
      margins (set inline); painted first, so slots over it stay on top (side=full), and dimmed with
      bg-dim like the background. A lone image in it covers the slot (fit=contain on the image: shown whole) */

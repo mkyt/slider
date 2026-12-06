@@ -179,7 +179,7 @@ export const LAYOUTS: Record<string, LayoutContract> = {
   content: { slots: ["title", "body"], defaultSlot: "body", params: [] },
   "two-col": { slots: ["title", "left", "right"], defaultSlot: "left", params: ["ratio"] },
   compare: { slots: ["title", "left-head", "left", "right-head", "right"], defaultSlot: "left", params: ["ratio"] },
-  media: { slots: ["title", "media", "caption", "body"], defaultSlot: "body", params: ["side"] },
+  media: { slots: ["title", "media", "caption", "body"], defaultSlot: "body", params: ["side", "ratio"] },
   statement: { slots: ["body"], defaultSlot: "body", params: ["align"] },
   agenda: { slots: ["title", "body"], defaultSlot: "body", params: [] },
   blank: { slots: [], defaultSlot: null, params: [] },

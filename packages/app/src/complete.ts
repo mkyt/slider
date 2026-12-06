@@ -36,7 +36,7 @@ export interface DirectiveInfo {
 }
 
 /** Attributes usually written without a value (`::slide{hidden}`, `:::cols{steps}`): completed bare */
-const BARE = new Set(["hidden", "steps", "section"]);
+const BARE = new Set(["hidden", "steps", "section", "upscale"]);
 
 const GAPS = ["s", "m", "l"];
 const VALIGNS = ["top", "center", "bottom"];
@@ -171,7 +171,11 @@ function directives(data: CompletionData, layout: string): DirectiveInfo[] {
     "step-style": attr("Step style of the theme for this slide's steps (`none` turns the deck's off).", ["none", ...stepStyles]),
     style: attr("Slide style of the theme (`slide-styles`): a named look for the whole slide, e.g. `inverse` (dark) or `on-photo`.", v?.slideStyles ?? []),
   };
-  for (const p of layouts[layout]?.params ?? []) slideAttrs[p] ??= attr(`Parameter of the \`${layout}\` layout.`);
+  for (const p of layouts[layout]?.params ?? []) {
+    slideAttrs[p] ??= p === "ratio"
+      ? attr("Left-to-right grid column ratio (default: 1:1). On media, applies to side=left or side=right.", ["1:1", "2:1", "1:2"], "left:right")
+      : attr(`Parameter of the \`${layout}\` layout.`);
+  }
   for (const t of v?.tokens ?? []) slideAttrs[t] ??= attr("Theme token override for this slide.", [], "token");
   const flowAttrs = (extra: Record<string, AttrInfo>): Record<string, AttrInfo> => ({
     ...extra,
@@ -265,7 +269,8 @@ function directives(data: CompletionData, layout: string): DirectiveInfo[] {
 function imageShorthand(data: CompletionData, layout: string): DirectiveInfo {
   const box = directives(data, layout).find((d) => d.name === "box")!;
   const crop = attr("Cut the image: percentages from top, right, bottom, left as in CSS (`crop=0,50,50,0` keeps the top-left quarter; 1 to 4 values). The figure takes the cropped part's shape.", [], "t,r,b,l %");
-  return { ...box, attributes: { ...box.attributes, crop }, name: "image", kinds: ["text"], detail: "image shorthand", doc: "Box attributes after an image (alone in its paragraph) make it a placed box: `![](fig.png){x=1120 y=360 w=640}`." };
+  const upscale = attr("Enlarge a standalone image to the space left in its slot, preserving its aspect ratio and caption.");
+  return { ...box, attributes: { ...box.attributes, crop, upscale }, name: "image", kinds: ["text"], detail: "image shorthand", doc: "Box attributes after an image (alone in its paragraph) make it a placed box: `![](fig.png){x=1120 y=360 w=640}`." };
 }
 
 /** Layout of the slide around `pos`: the nearest `::slide{layout=…}` above, up to the slide break. */

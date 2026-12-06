@@ -59,7 +59,7 @@ Text that does not fit its slot is shrunk automatically (fit, down to `min-scale
 | ordinary body (the default; no need to write it) | `content` |
 | text and a figure, two topics | `two-col` (`ratio=1:1\|2:1\|1:2`) |
 | comparing A and B (with headings) | `compare` |
-| the image is the point | `media` (`side=left\|right\|full`; minimal: photo to the edges; `{fit=contain}` for a page or screenshot) |
+| the image is the point | `media` (`side=left\|right\|full`, e.g. `side=left ratio=2:1`; minimal: photo to the edges; `{fit=contain}` for a page or screenshot) |
 | a single statement | `statement` |
 | nothing | `blank` |
 
@@ -68,6 +68,7 @@ Text that does not fit its slot is shrunk automatically (fit, down to `min-scale
 - Steps: `:::steps` (list items one at a time), `:::step` (any block), `until=n` to hide again, `style=dim` / `step-style: dim` to dim past steps, `[step]` markers in notes. Up to about 5 steps per slide
 - Diagrams: `:::diagram{type=process|cards|matrix|cycle|hierarchy}` + a bullet list (first line = label, following lines = description). Flowcharts and sequence diagrams: ` ```mermaid `
 - Math `$...$` / `$$...$$` (KaTeX), code ` ```ts ` (Shiki)
+- A small figure can use the space left in its slot with `![](fig.png){upscale align=center}`. Put it in its own paragraph directly in the slot. The whole figure stays visible, with room for its caption.
 - Figure with a caption: `![Conductivity at 300 K (n = 5)](images/fig2.svg)` — the alt text of an image on its own line is the caption below it (keeps `~sub~`, `*italic*`). No alt text, no caption. Do not write the caption as a separate `{.caption}` paragraph
 - Subscript / superscript in text: `H~2~O`, `10^-3^`, `Author^1,2^` (no spaces inside; not Unicode ₂ ⁻³, which most fonts lack). Strikethrough is `~~…~~`
 - Shapes that repeat become components (`components/<name>.md`). Look for an existing component first

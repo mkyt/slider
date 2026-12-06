@@ -97,7 +97,7 @@ layouts:
       left: { row: 3..6, style: body, fit: shrink, min-scale: 0.5 }
       right-head: { row: 2, style: subtitle, valign: bottom, fit: shrink, min-scale: 0.6 }
       right: { row: 3..6, style: body, fit: shrink, min-scale: 0.5 }
-  # media: the photo takes one half to the paper's edges (side=left|right) or the whole slide
+  # media: the photo reaches the paper's edges (side=left|right, ratio=left:right) or takes the whole slide
   # (side=full: title and body over it; add style=on-photo for light text on a dimmed photo)
   media:
     params: { side: { default: right } }

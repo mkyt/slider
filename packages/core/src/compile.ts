@@ -455,10 +455,13 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
     const contentEl = h("div", { className: ["slide-content"] }, []);
     const themeLayout = theme?.layouts[d.layout];
     const specOf = (slotName: string): SlotSpec => ({ ...DEFAULT_SLOT_SPECS[d.layout]?.[slotName], ...themeLayout?.slots[slotName] });
+    const layoutWarnings = new Set<string>();
     const areaOf = (slotName: string) =>
-      slotArea(d.layout, slotName, specOf(slotName), d.params, grid, specOf("media").row, (m) =>
-        diagnostics.push({ severity: "warning", code: "layout-param", message: m, slide: index, source: d.source }),
-      );
+      slotArea(d.layout, slotName, specOf(slotName), d.params, grid, specOf("media").row, (m) => {
+        if (layoutWarnings.has(m)) return;
+        layoutWarnings.add(m);
+        diagnostics.push({ severity: "warning", code: "layout-param", message: m, slide: index, source: d.source });
+      });
 
     // wrap boxes float at the start of their slot's flow (design §6.2)
     for (const b of placed.filter((b) => b.spec.mode === "wrap").reverse()) {
@@ -491,7 +494,7 @@ export async function compileDeck(opts: CompileOptions): Promise<CompiledDeck> {
       }
 
       const root: Root = { type: "root", children: structuredClone(nodes) as Root["children"] };
-      await prepareMdast(root, prep);
+      await prepareMdast(root, { ...prep, upscaleFigures: !spec.bleed && !nodes.some((n) => boxSpecOf(n)?.mode === "wrap") });
       const hast = toSlotHast(root);
       slotHasts.push(hast);
       const html = toHtml(hast, { allowDangerousHtml: true });
@@ -926,11 +929,11 @@ function slotArea(
       col = slot.startsWith("left") ? l : r;
     }
   } else if (layout === "media") {
-    // media takes one half; the slots beside it in its rows take the other (the title too when the
-    // media slot reaches the top), the rest span the slide. side=full: every slot spans the slide
+    // The ratio divides left and right, with media on the selected side. Slots in the media rows
+    // take the opposite side; the others span the slide or sit under media.
     const side = params.side ?? "right";
     if (slot === "media" && side !== "left" && side !== "right" && side !== "full") warn(`invalid side "${side}", using right`);
-    const [l, r] = splitColumns(grid.cols, [1, 1]);
+    const [l, r] = splitColumns(grid.cols, side === "full" ? [1, 1] : ratioOf());
     const [mediaCol, otherCol] = side === "left" ? [l, r] : [r, l];
     const m = parseRange(mediaRow, [1, grid.rows]);
     if (side === "full") col = full;
@@ -946,6 +949,7 @@ function slotArea(
 }
 
 interface PrepareCtx {
+  upscaleFigures?: boolean;
   ctx: TemplateContext;
   onMissing: (name: string, node?: { position?: unknown }) => void;
   theme: LoadedTheme | undefined;
@@ -1142,6 +1146,13 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
       if (issue) p.diagnostics.push({ severity: "warning", code: "block-attrs", message: issue, slide: p.slide, source: pos(p.file, node) });
       const attrs = (node.data as { blockAttrs?: BlockAttrs } | undefined)?.blockAttrs;
       if (attrs) checkTemplateAttrs({ ...attrs.attrs, id: attrs.id, class: attrs.classes.join(" ") }, "attributes", node, p);
+      const figure = node.type === "paragraph" && isLoneImage(node);
+      const upscale = isTrue(attrs?.attrs.upscale);
+      const canUpscale = figure && parent === root && p.upscaleFigures;
+      if (attrs) delete attrs.attrs.upscale;
+      if (upscale && !canUpscale) {
+        p.diagnostics.push({ severity: "warning", code: "block-attrs", message: "`upscale` needs an image in its own paragraph directly in a non-bleeding slot with no wrap box or explicit image box; ignored", slide: p.slide, source: pos(p.file, node) });
+      }
       // crop= left on the paragraph: not a single image (a lone image's crop moved to the image)
       if (attrs && "crop" in attrs.attrs) {
         p.diagnostics.push({ severity: "warning", code: "block-attrs", message: `"crop" ignored: it works only on a single image (\`![](fig.png){crop=0,50,50,0}\`)`, slide: p.slide, source: pos(p.file, node) });
@@ -1168,8 +1179,8 @@ async function prepareMdast(root: Root, p: PrepareCtx): Promise<void> {
       }
       // a paragraph of one image is a figure: it takes the height left in the slot (design §2.4);
       // with alt text it is a <figure> whose caption is the alt (language §5.9)
-      if (node.type === "paragraph" && isLoneImage(node)) {
-        node.data = { ...node.data, hProperties: { ...node.data?.hProperties, dataFigure: "" } };
+      if (figure) {
+        node.data = { ...node.data, hProperties: { ...node.data?.hProperties, dataFigure: "", ...(upscale && canUpscale ? { dataFigureUpscale: "" } : {}) } };
         const img = node.children.find((c) => c.type === "image" || c.type === "imageReference") as (PhrasingContent & { alt?: string | null; data?: { altChildren?: PhrasingContent[] } }) | undefined;
         if (img?.alt?.trim()) {
           const caption = img.data?.altChildren?.length ? structuredClone(img.data.altChildren) : [{ type: "text", value: img.alt } as Text];

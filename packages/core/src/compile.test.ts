@@ -495,8 +495,19 @@ describe("media layout and bleeding slots (design §3.3)", () => {
     expect(slot(left.html, "media")).toContain("margin-left");
     expect(slot(left.html, "title")).toContain("grid-column:7 / 13");
   });
+  it("uses left:right grid columns for both media sides", async () => {
+    const left = await compile(src("left ratio=2:1"));
+    expect(slot(left.html, "media")).toContain("grid-column:1 / 9");
+    expect(slot(left.html, "body")).toContain("grid-column:9 / 13");
+    const right = await compile(src("right ratio=1:2"));
+    expect(slot(right.html, "media")).toContain("grid-column:5 / 13");
+    expect(slot(right.html, "body")).toContain("grid-column:1 / 5");
+    const bad = await compile(src("left ratio=0:1"));
+    expect(slot(bad.html, "media")).toContain("grid-column:1 / 7");
+    expect(bad.diagnostics.filter((x) => x.code === "layout-param")).toHaveLength(1);
+  });
   it("side=full: every slot spans the slide; an invalid side warns once", async () => {
-    const d = await compile(src("full"));
+    const d = await compile(src("full ratio=2:1"));
     for (const s of ["media", "title", "body"]) expect(slot(d.html, s)).toContain("grid-column:1 / 13");
     const bad = await compile(src("top"));
     expect(bad.diagnostics.filter((x) => x.code === "layout-param")).toHaveLength(1);
@@ -507,6 +518,28 @@ describe("media layout and bleeding slots (design §3.3)", () => {
     expect(slot(d.html, "title")).toContain("grid-column:1 / 13");
     expect(slot(d.html, "body")).toContain("grid-column:1 / 7");
     expect(slot(d.html, "caption")).toContain("grid-column:7 / 13");
+  });
+});
+
+describe("upscale (language §5.9)", () => {
+  it("marks a standalone figure with its caption and preserves plain figures", async () => {
+    const d = await compile("# T\n\n![Caption](a.png){upscale align=center crop=5}\n\n![](b.png)\n\n![](c.png){upscale=false}\n");
+    expect(d.html).toContain('<figure align="center" data-figure="" data-figure-upscale="">');
+    expect(d.html).toContain('object-view-box:inset(5% 5% 5% 5%)');
+    expect(d.html).toContain('<figcaption class="ps-caption">Caption</figcaption>');
+    expect(d.html).toContain('<p data-figure=""><img src="/@deck/b.png"');
+    expect(d.html).toContain('<p data-figure=""><img src="/@deck/c.png"');
+    expect(d.diagnostics.filter((x) => x.code === "block-attrs")).toHaveLength(0);
+  });
+
+  it("reports upscale when the image is not a standalone figure in a regular slot", async () => {
+    const d = await compile([
+      "# T", "- ![](a.png){upscale}\n\n![](b.png){upscale w=100}", "---",
+      "::slide{layout=media}", ":::media\n![](c.png){upscale}\n:::/media", "---",
+      "![](d.png){wrap=right w=100}\n\n![](e.png){upscale}",
+    ].join("\n\n"));
+    expect(d.html).not.toContain("data-figure-upscale");
+    expect(d.diagnostics.filter((x) => x.code === "block-attrs" && x.message.includes("upscale"))).toHaveLength(4);
   });
 });
 

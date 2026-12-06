@@ -110,17 +110,17 @@ Four carriers share one token grammar:
 
 ```ebnf
 attr-block = "{" token { SP token } "}" ;
-token      = "." ident | "#" ident | key "=" value ;     (* a value is required, unlike directive attrs *)
+token      = "." ident | "#" ident | key "=" value | "upscale" ;
 ```
 
 | Carrier | Attaches to | Example | Position rule |
 |---|---|---|---|
 | A1 paragraph / heading | the element | `Key point {.lead}` · `# Title {#intro}` | the **end** of the paragraph, one block, after a space (none needed right after an image or link). It may stand alone on the next line |
 | A2 list item | the `<li>` | `- Item {data-state=done}` | the end of the item's **first paragraph** |
-| A3 image shorthand | a placed box around the image (§5.5) | `![](f.png){x=1120 w=640 reserve=right}` | the paragraph is **one image** and the block holds a box attribute (`style=` alone too: an in-flow box with that box style). `{.c}` / `{#i}` / `align=` / `crop=` alone stay A1 (a figure, §5.9) |
+| A3 image shorthand | a placed box around the image (§5.5) | `![](f.png){x=1120 w=640 reserve=right}` | the paragraph is **one image** and the block holds a box attribute (`style=` alone too: an in-flow box with that box style). `{.c}` / `{#i}` / `align=` / `crop=` / `upscale` alone stay A1 (a figure, §5.9) |
 | A4 code block | the `<pre>` and the highlight | ```` ```ts {2-3\|5 at=3 lines=true} ```` | the info string after the language (§5.7) |
 
-What A1 / A2 tokens mean is in §5.8. A trailing `{…}` that looks like attributes (`.x`, `#x` or `key=` inside) but was not read gives `block-attrs`, with the reason: no space before `{`; a second block in the paragraph; a `:name` inside (remark-directive has already read it as a text directive); box attributes on a paragraph that is not a lone image.
+What A1 / A2 tokens mean is in §5.8. A trailing `{…}` that looks like attributes (`.x`, `#x`, `key=` or `upscale` inside) but was not read gives `block-attrs`, with the reason: no space before `{`; a second block in the paragraph; a `:name` inside (remark-directive has already read it as a text directive); box attributes on a paragraph that is not a lone image.
 
 ### 2.5 Template expressions (T)
 
@@ -413,6 +413,7 @@ Tokens of A1 / A2 (§2.4):
 | `#id` | the element id |
 | `data-step=n` / `data-step-until=m` | step interval of the element (§10.1) |
 | `style=name` | (image shorthand only) a box style |
+| `upscale` | enlarge a figure in a slot (§5.9) |
 | any other `key=value` | an HTML attribute (`data-state=done`) |
 
 ### 5.9 Figures in the flow
@@ -434,6 +435,10 @@ Where a figure sits across, the first that applies:
 
 Text is not affected (use a paragraph style for centered text).
 
+**Upscale**: `![](fig.png){upscale align=center}` enlarges a figure to the space left in its slot. Width and remaining height both limit the size. The image stays whole at its aspect ratio (or the aspect ratio after an explicit `crop`), and the caption keeps its space below the image. The image is top-aligned and uses the usual horizontal figure alignment.
+
+Use `upscale` on an image in its own paragraph directly in a non-bleeding slot without a `wrap` box. In a list, flow container, explicit box, or image shorthand with box sizing or placement, it gives `block-attrs` and keeps the usual sizing. A bleeding media slot already sizes its image by `cover` or `fit=contain`.
+
 **Crop**: `![](fig.png){crop=0,50,50,0}` cuts percentages of the image from the top, right, bottom and left, in CSS order (1 to 4 values as in `inset` / `margin`; `%` optional; `crop=10` cuts 10% everywhere). The rest is shown as if it were the whole image: the figure takes its shape, `w` sizes it, and it shrinks, aligns and takes a caption like any figure. It goes with other image attributes (`{crop=… w=600}`). Values that leave nothing (top + bottom or left + right ≥ 100), more than 4 values, or `crop` on anything but a paragraph of one image give `block-attrs` and are ignored. Chromium only (slider renders with it; other browsers show the whole image).
 
 **Caption**: when the image has alt text, the figure is a `<figure>` and the alt text is its caption (`<figcaption>`, below the image), as in Pandoc. Markup in the alt text is kept (`![Li~2~MnO~3~, *in situ*](f.png)`); the `alt` attribute gets the plain text. The caption takes the theme's paragraph style `caption` when the theme has one. Write no alt text (`![](f.png)`) for a figure without a caption.
@@ -454,16 +459,18 @@ The layouts and their slots are **fixed by the engine**. A theme decides how eac
 | `title` | title, **subtitle**, meta | — | hidden |
 | `section` | title, **subtitle** | `number` | hidden |
 | `content` (default) | title, **body** | — | shown |
-| `two-col` | title, **left**, right | `ratio=1:1\|2:1\|1:2` (default `1:1`) | shown |
+| `two-col` | title, **left**, right | `ratio=left:right` (default `1:1`) | shown |
 | `compare` | title, left-head, **left**, right-head, right | `ratio` | shown |
-| `media` | title, media, caption, **body** | `side=left\|right\|full` | shown |
+| `media` | title, media, caption, **body** | `side=left\|right\|full`, `ratio=left:right` (default `1:1`) | shown |
 | `statement` | **body** | `align` | shown |
 | `agenda` | title, **body** | — | shown |
 | `blank` | — | — | shown |
 
 "Master" is whether the master elements (page number, footer; §7.3) are shown by default (`::slide{footer}` overrides it).
 
-`media`: the media slot takes one half (`side=right`, the default, or `left`); the slots in the same rows take the other half, the others span the slide. `side=full`: every slot spans the slide, so the title and body sit over the media. In `minimal` the media slot runs the full height and **bleeds** to the paper's edges (a theme's `bleed: true`, themes.md): a lone image in it covers the slot, cropped at the edges; `![](page.png){fit=contain}` shows it whole. Over a photo (`side=full`) add `style=on-photo` (§7.1) for light text on the dimmed photo. An invalid `side` gives `layout-param` and uses `right`.
+`ratio` in `two-col`, `compare` and `media` divides grid columns between left and right. Use two positive numbers such as `3:2` or `1.5:1`. The left side's column count is rounded to the nearest whole column, with at least one column on each side. Invalid ratios give `layout-param` and use `1:1`.
+
+`media`: the media slot takes the side named by `side=left` or `side=right` (default); slots in the same rows take the opposite side. For example, `side=right ratio=1:2` gives the image the wider right side. With `side=full`, the title and body sit over the full-width media and `ratio` has no effect. In `minimal` the media slot runs the full height and **bleeds** to the paper's edges (a theme's `bleed: true`, themes.md): a lone image in it covers the slot, cropped at the edges; `![](page.png){fit=contain}` shows it whole. Over a photo (`side=full`) add `style=on-photo` (§7.1) for light text on the dimmed photo. An invalid `side` gives `layout-param` and uses `right`.
 
 ### 6.2 Slot assignment (P12)
 

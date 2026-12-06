@@ -131,6 +131,7 @@ make help                  # other targets
 | code line highlight | ` ```ts {2-3\|5\|all} ` (one step per `\|`), ` ```ts {2,4 lines=true start=10} ` |
 | diagram | `:::diagram{type=process\|cards\|matrix\|cycle\|hierarchy}` + a list, ` ```mermaid ` |
 | math | `$...$` / `$$...$$` |
+| enlarge a figure in its slot | `![](fig.png){upscale align=center}` (preserves aspect ratio and room for the caption) |
 | figure with a caption | `![Caption text](fig.png)` on its own line (the alt text is the caption) |
 | footnote / citation | `text[^1]` + `[^1]: Smith 2020.` (the note goes to the bottom of the slide) |
 | part of an image | `![](fig.png){crop=0,50,50,0}` (% cut from top, right, bottom, left) |
@@ -147,7 +148,7 @@ make help                  # other targets
 | replace in place at each step | `:::swap` + a list of figures (one shows at a time) |
 | close a block | `:::/name` closes the innermost open `name` (recommended; a bare `:::` closes the innermost block), so blocks nest without counting colons |
 
-Layouts: `title` / `section` / `content` (default) / `two-col` / `compare` / `media` / `statement` / `agenda` / `blank`. Details in the [syntax reference](packages/cli/templates/skills/slider-deck/reference.md) and the [language reference](docs/language.md). A full example: [examples/demo.md](examples/demo.md).
+Layouts: `title` / `section` / `content` (default) / `two-col` / `compare` / `media` (e.g. `side=left ratio=2:1`) / `statement` / `agenda` / `blank`. Details in the [syntax reference](packages/cli/templates/skills/slider-deck/reference.md) and the [language reference](docs/language.md). A full example: [examples/demo.md](examples/demo.md).
 
 ## Writing with AI agents
 

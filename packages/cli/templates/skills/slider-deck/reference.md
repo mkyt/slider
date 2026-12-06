@@ -160,6 +160,7 @@ Two blocks, so wrapped in :::block
 - A titled frame (definition, theorem): `:::block[Definition 1]{style=callout}` — the label is the box's title
 - `:::block` stays in the flow: groups blocks, frames them (`style=callout`; `minimal`: `callout`, `card`, `card-accent`, `stamp`, `caption`), forms a cell. Takes `w` / `h` / `style` / `fit` / `align` only (placement attributes warn `block`)
 - One panel of a figure: `![](fig2.png){crop=0,50,50,0}` (percent cut from top, right, bottom, left, as in CSS; the top-left quarter here). No need to make cut image files; step through panels with a `:::swap` of the same image with different crops
+- Enlarging a standalone figure: `![](f.svg){upscale align=center}` uses the available width and height, keeping the whole image and room for its caption. Use it directly in a non-bleeding slot, without box sizing or placement.
 - Centering figures: `![](f.svg){align=center}` (one figure), `align=center` on a block or a `cols` / `grid` (the figures inside), `::slide{figure-align=center}` or frontmatter `tokens: { figure-align: center }` (all figures)
 - **Cells** of `cols` / `grid` / `swap`: the items of a single list, otherwise each block. **A cell of several blocks is a `:::block`**. Images side by side: as a list (`- ![](a.svg)`); images on consecutive lines are one cell (`flow-images`)
 - `cols`: `ratio=2:1` / `1:2:1` (default equal; cells ≠ parts gives `cols-count`, usually a missing `:::block`)
@@ -231,12 +232,12 @@ Appears with the first, gone at step 3
 | `content` (default) | title, **body** | — |
 | `two-col` | title, **left**, right | `ratio=1:1\|2:1\|1:2` |
 | `compare` | title, left-head, **left**, right-head, right | `ratio` |
-| `media` | title, media, caption, **body** | `side=left\|right\|full` |
+| `media` | title, media, caption, **body** | `side=left\|right\|full`, `ratio=left:right` (default `1:1`) |
 | `statement` | **body** | `align` |
 | `agenda` | title, **body** | — |
 | `blank` | none | — |
 
-- `media` in minimal: the media slot is one half, edge to edge (`side=full`: the whole slide, title and body over it; add `style=on-photo`). A lone photo covers it (cropped); a page or screenshot: `![](page.png){fit=contain}`
+- `media` in minimal: the media slot reaches the edges (`ratio=2:1` gives the left side two parts and the right one; `side=full`: the whole slide, title and body over it; add `style=on-photo`). A lone photo covers it (cropped); a page or screenshot: `![](page.png){fit=contain}`
 - The first heading → `title` (unless the slide has `:::title`)
 - `:::<slot>` … `:::/<slot>` at the top level → that slot (not in the layout: `unknown-slot`, default slot)
 - Everything else → the default slot

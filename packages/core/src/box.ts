@@ -93,6 +93,11 @@ export function imageBox(n: RootContent): (ContainerDirective & RootContent) | u
   if (ba.classes.length) attributes.class = ba.classes.join(" ");
   const { blockAttrs: _b, sliderStep, ...rest } = data!;
   const para = { ...n, data: rest } as RootContent;
+  // Keep upscale on the paragraph so the compiler can warn about the combination.
+  if (attributes.upscale !== undefined) {
+    Object.assign(rest, { blockAttrs: { classes: [], attrs: { upscale: attributes.upscale } } });
+    delete attributes.upscale;
+  }
   return {
     type: "containerDirective",
     name: "box",

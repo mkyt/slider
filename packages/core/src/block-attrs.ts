@@ -19,7 +19,7 @@ export interface BlockAttrs {
   attrs: Record<string, string>;
 }
 
-const TOKEN = String.raw`(?:[.#][\w-]+|[\w-]+=(?:"[^"]*"|'[^']*'|[^\s"'}]+))`;
+const TOKEN = String.raw`(?:[.#][\w-]+|[\w-]+=(?:"[^"]*"|'[^']*'|[^\s"'}]+)|upscale(?=\s|\}|$))`;
 const TRAILING = new RegExp(String.raw`(^|\s)\{\s*(${TOKEN}(?:\s+${TOKEN})*)\s*\}\s*$`);
 const TOKEN_G = new RegExp(TOKEN, "g");
 
@@ -29,6 +29,7 @@ export function parseAttrTokens(src: string): BlockAttrs {
     const tok = m[0];
     if (tok.startsWith(".")) out.classes.push(tok.slice(1));
     else if (tok.startsWith("#")) out.id = tok.slice(1);
+    else if (tok === "upscale") out.attrs.upscale = "";
     else {
       const eq = tok.indexOf("=");
       let v = tok.slice(eq + 1);
@@ -56,7 +57,7 @@ export function extractTrailingAttrs(node: Paragraph | Heading): BlockAttrs | un
  * A trailing `{...}` that looks like attributes but was not read as such (design §2.5). Without
  * this, the braces stay in the text with no other sign; the reason says how to fix it.
  */
-const LOOKS_LIKE_ATTRS = /(^|[\s\S])\{(\s*(?:[.#][\w-]|[\w-]+=)[^{}\n]*)\}\s*$/;
+const LOOKS_LIKE_ATTRS = /(^|[\s\S])\{(\s*(?:[.#][\w-]|[\w-]+=|upscale\b)[^{}\n]*)\}\s*$/;
 
 function unreadAttrsReason(node: Paragraph | Heading, source: string): string | undefined {
   const end = node.position?.end.offset;
